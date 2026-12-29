@@ -1,0 +1,55 @@
+:root{color-scheme:light;--ink:#1d2b3a;--cream:#fff6df;--gold:#ffc53d;--teal:#0e6f7c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ee;overscroll-behavior:none}
+body{font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;color:var(--ink)}
+#stage{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  --t:env(safe-area-inset-top,0px);--r:env(safe-area-inset-right,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px)}
+/* phone held upright: the whole game is turned so it is always landscape */
+#stage.turned{transform-origin:0 0;--t:env(safe-area-inset-right,0px);--r:env(safe-area-inset-bottom,0px);--b:env(safe-area-inset-left,0px);--l:env(safe-area-inset-top,0px)}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#view.look{cursor:grabbing}
+/* soft storybook vignette, kept underneath the controls */
+#hud,#title{z-index:1}#tools{z-index:2}#hud{position:absolute;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 58%,#4a2a1a3d 100%)}
+button{font:700 17px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:var(--cream);border:2px solid var(--ink);border-radius:12px;min-height:44px;padding:0 18px;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#tools{position:absolute;top:calc(14px + var(--t));left:calc(14px + var(--l));display:flex;gap:10px}
+#mana{width:141px;height:12px;margin-top:7px;border-radius:6px;border:2px solid var(--ink);background:linear-gradient(#5cc8f2,#2f8fd8) 0 0/calc(var(--full,1)*100%) 100% no-repeat #1d2b3a99}
+#spells{position:absolute;right:calc(24px + var(--r));bottom:calc(136px + var(--b));display:flex;gap:10px}
+#spells button{position:relative;width:58px;height:58px;padding:0;border-radius:50%;overflow:hidden;background:var(--c)}
+#spells .s1{--c:#ffb23e}#spells .s2{--c:#9fe5fa}#spells .s3{--c:#c3afff}#spells .s4{--c:#ffa08c}
+#spells button::after{content:"";position:absolute;inset:0;background:conic-gradient(#13202ccc calc(var(--left,0)*360deg),#0000 0)}
+#spells .poor{background:#8f9aa3}
+#spells svg{width:32px;height:32px;display:block;margin:auto;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#spells span{position:absolute;left:0;right:0;bottom:2px;font-size:13px}
+#spells .no{animation:no .3s}
+@keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.pop{position:absolute;left:0;top:0;font:700 30px/1 "Alegreya Sans",system-ui,sans-serif;font-variant-numeric:lining-nums;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;will-change:transform}
+.pop.crit{font-size:44px;color:var(--gold)}
+.pop.heal{font-size:36px;color:#9df07a}
+.pop.ouch{font-size:36px;color:#ff6a55}
+#map{position:absolute;top:calc(14px + var(--t));right:calc(14px + var(--r));width:140px;height:140px;border-radius:50%;border:3px solid var(--ink);box-shadow:0 0 0 3px var(--gold);pointer-events:none}
+#place{position:absolute;top:calc(20px + var(--t));left:0;right:0;margin:0 auto;width:max-content;font:600 38px/1.05 "Grenze Gotisch",Georgia,serif;color:var(--cream);text-shadow:0 2px 0 var(--ink),0 0 14px #1d2b3a99;opacity:0;transition:opacity .6s;pointer-events:none}
+#place.on{opacity:1}
+#joy{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:#1d2b3a55;border:3px solid #fff6dfcc;pointer-events:none}
+#knob{position:absolute;left:35px;top:35px;width:52px;height:52px;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}
+#acts{position:absolute;right:calc(24px + var(--r));bottom:calc(24px + var(--b));display:flex;align-items:flex-end;gap:14px}
+#acts button{border-radius:50%;padding:0;width:74px;height:74px}
+#acts #hit{width:98px;height:98px;background:var(--gold)}
+#vitals{position:absolute;top:calc(68px + var(--t));left:calc(16px + var(--l));color:var(--cream);text-shadow:0 1px 3px #000a;font-weight:700;font-variant-numeric:lining-nums}
+#vitals p{margin:4px 0 0}
+#hearts{display:flex;gap:5px}
+#hearts i{width:24px;height:22px;background:#1d2b3a99;clip-path:path('M12 21C4 15 1 11 1 7A6 6 0 0 1 12 4A6 6 0 0 1 23 7C23 11 20 15 12 21Z')}
+#hearts .full{background:#f0503f}
+#acts button[aria-pressed=true],#acts button:active{background:var(--teal);color:var(--cream)}
+#keys{position:absolute;left:0;right:0;bottom:calc(18px + var(--b));margin:0 auto;width:fit-content;max-width:calc(100% - 640px);text-align:center;line-height:1.7;color:var(--cream);text-shadow:0 1px 3px #000a;pointer-events:none;transition:opacity 1s}
+kbd{font:inherit;font-weight:700;background:var(--cream);color:var(--ink);text-shadow:none;border-radius:5px;padding:1px 7px;margin-right:3px}
+#title{position:absolute;left:0;bottom:0;padding:0 24px calc(32px + var(--b)) calc(40px + var(--l));max-width:560px;color:var(--cream);text-shadow:0 2px 10px #13202ccc}
+h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0;text-shadow:0 3px 0 var(--ink),0 0 24px #13202c99}
+#intro{font-size:19px;margin:8px 0 18px}
+#play{font-size:21px;min-height:56px;padding:0 34px;background:var(--gold);text-shadow:none}
+#play:disabled{background:var(--cream);cursor:progress}
+@media(pointer:coarse){#spells span{display:none}}
+@media(pointer:coarse),(max-width:900px){#keys{display:none}}
+@media(max-height:480px),(max-width:480px){#map{width:108px;height:108px}#place{font-size:30px}}

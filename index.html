@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lanternvale</title>
+<meta name="claude:search" content="Lanternvale is an original 3D anime-style fantasy exploration game in the browser. The player walks, runs, jumps, swims and fights slimes with a katana and four magic spells, with original music and sound, in a sunny magic kingdom with a village, rice terraces, a lake, a windmill and a hilltop castle, seen from a third-person camera. Plays with WASD, mouse, or an on-screen joystick, in landscape on phones.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" aria-label="3D view of the kingdom of Lanternvale"></canvas>
+  <div id="hud" hidden>
+    <canvas id="map" width="280" height="280" aria-label="Map"></canvas>
+    <div id="pops" aria-hidden="true"></div>
+    <div id="vitals"><div id="hearts" role="img"></div><div id="mana" role="progressbar" aria-label="Mana" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div><p id="count">Slimes defeated: 0</p></div>
+    <p id="place" role="status"></p>
+    <div id="joy" aria-hidden="true"><i id="knob"></i></div>
+    <div id="spells">
+      <button type="button" class="s1" aria-label="Firefly Flare" title="Firefly Flare"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="15" cy="17" r="6"/><path d="M19 11 27 4M14 9l2-6M22 17l7-2"/></svg><span>1</span></button>
+      <button type="button" class="s2" aria-label="Frost Bloom" title="Frost Bloom"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3v26M5 9.5l22 13M27 9.5l-22 13M12 5l4 4 4-4M12 27l4-4 4 4"/></svg><span>2</span></button>
+      <button type="button" class="s3" aria-label="Storm Call" title="Storm Call"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18 3 7 18h8l-2 11 12-16h-8z"/></svg><span>3</span></button>
+      <button type="button" class="s4" aria-label="Hearth Glow" title="Hearth Glow"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28C7 21 4 17 4 12a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-3 9-12 16zM16 13v8M12 17h8"/></svg><span>4</span></button>
+    </div>
+    <div id="acts">
+      <button id="run" type="button" aria-pressed="false">Sprint</button>
+      <button id="jump" type="button">Jump</button>
+      <button id="hit" type="button">Attack</button>
+    </div>
+    <p id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Shift</kbd> sprint &nbsp; <kbd>Space</kbd> jump &nbsp; click or <kbd>J</kbd> attack &nbsp; <kbd>1</kbd>–<kbd>4</kbd> magic &nbsp; drag to look, scroll to zoom</p>
+  </div>
+  <div id="tools"><button id="full" type="button">Full screen</button><button id="sound" type="button" aria-pressed="true">Sound on</button></div>
+  <div id="title">
+    <h1>Lanternvale</h1>
+    <p id="intro">Take the road north to the castle of Highspire. Watch for slimes in the fields.</p>
+    <button id="play" type="button" disabled>Building the kingdom…</button>
+  </div>
+</div>
+<script>
+// If the 3D library cannot load, say so instead of leaving a dead button.
+addEventListener('error',e=>{if(!window.lanternReady){document.getElementById('intro').textContent='The game could not start. Check your connection and that this browser supports WebGL 2, then reload.';document.getElementById('play').hidden=true}},true);
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
