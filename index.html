@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Lanternvale</title>
-<meta name="claude:search" content="Lanternvale is an original 3D anime-style fantasy exploration game in the browser. The player walks, runs, jumps, swims and fights slimes with a katana and four magic spells, with original music and sound, in a sunny magic kingdom with a village, rice terraces, a lake, a windmill and a hilltop castle, seen from a third-person camera. Plays with WASD, mouse, or an on-screen joystick, in landscape on phones.">
+<meta name="claude:search" content="Lanternvale is an original 3D anime-style fantasy exploration game in the browser. The player walks, runs, jumps, swims and fights slimes, goblins, wolves and three bosses with a katana and four magic spells, with original music and sound, in a sunny magic kingdom with a village, rice terraces, a lake, a windmill and a hilltop castle, seen from a third-person camera. Plays with WASD, mouse, or an on-screen joystick, in landscape on phones.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -15,8 +15,9 @@
   <div id="hud" hidden>
     <canvas id="map" width="280" height="280" aria-label="Map"></canvas>
     <div id="pops" aria-hidden="true"></div>
-    <div id="vitals"><div id="health" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="hp">100 / 100</span></div><div id="mana" role="progressbar" aria-label="Mana" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div><div id="exp" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="expText">Level 1 · 0%</span></div><p id="count">Slimes defeated: 0</p></div>
+    <div id="vitals"><div id="health" role="progressbar" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><span id="hp">100 / 100</span></div><div id="mana" role="progressbar" aria-label="Mana" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div><div id="exp" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="expText">Level 1 · 0%</span></div><p id="count">Monsters defeated: 0</p></div>
     <p id="place" role="status"></p>
+    <div id="boss" hidden><b id="bossName"></b><div id="bossBar" role="progressbar" aria-labelledby="bossName" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div></div>
     <div id="joy" aria-hidden="true"><i id="knob"></i></div>
     <div id="spells">
       <button type="button" class="s1" aria-label="Firefly Flare" title="Firefly Flare"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="15" cy="17" r="6"/><path d="M19 11 27 4M14 9l2-6M22 17l7-2"/></svg><span>1</span></button>
@@ -34,7 +35,7 @@
   <div id="tools"><button id="full" type="button">Full screen</button><button id="sound" type="button" aria-pressed="true">Sound on</button></div>
   <div id="title">
     <h1>Lanternvale</h1>
-    <p id="intro">Take the road north to the castle of Highspire. Watch for slimes in the fields.</p>
+    <p id="intro">Take the road north to the castle of Highspire. Slimes, goblins and wolves roam the fields, and three bosses wait at the edges of the map.</p>
     <button id="play" type="button" disabled>Building the kingdom…</button>
   </div>
 </div>

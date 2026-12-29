@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
-import { makeSlimes } from './slimes.js';
+import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeSpells, SPELLS } from './spells.js';
 
@@ -31,7 +31,11 @@ const PATHS = [
 const PLACES = [
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
+  ['Gloop Hollow', 90, -130, 20, true], ['Bramble Camp', 152, 112, 24, true], ['Winterhowl Den', -96, 162, 24, true], ['Goblin Fields', 122, 86, 30], ['Wolf Woods', -146, 98, 38],
 ];
+// bosses fight on cleared ground
+const arena = (x, z) => Math.min(...BOSSES.map(b => Math.hypot(x - b.x, z - b.z)));
+const wayDist = (x, z) => Math.min(pathDist(x, z), arena(x, z) - 8.5);
 const riverZ = x => -48 + 10 * Math.sin(x * .03);
 function pathDist(x, z) {
   let best = 1e9;
@@ -221,7 +225,7 @@ const field = new Float32Array(N * N * 4); // height and grass amount, read by t
     c = blend(c, SAND, 1 - smooth(-.9, -.1, h));
     const pd = Math.hypot(x - POND.x, z - POND.z); if (pd < 12) c = blend(MUD, c, smooth(9.5, 12, pd + wob));
     if (Math.hypot(x, z) > 200) { cliff = smooth(.4, .8, slope); c = blend(c, blend(ROCK, ROCK2, .5 + .5 * Math.sin(h * .3 + wob * 2)), cliff); }
-    const path = pathDist(x, z) + wob * .7, o = (j * TEX + i) * 4, yard = inCastle(x, z), b = yard ? PAVE : c;
+    const path = wayDist(x, z) + wob * .7, o = (j * TEX + i) * 4, yard = inCastle(x, z), b = yard ? PAVE : c;
     base.set([b[0], b[1], b[2], 255], o); splat.set([255 * (1 - smooth(1.9, 4.3, path)), 255 * cliff, yard ? 255 : 0, 255], o);
     c = blend(blend(DIRT, DIRT2, smooth(-.3, .8, wob)), c, smooth(2.6, 3.5, path));
     if (yard) c = (Math.floor(x / 2) + Math.floor(z / 2)) & 1 ? PAVE : PAVE2;
@@ -230,7 +234,7 @@ const field = new Float32Array(N * N * 4); // height and grass amount, read by t
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = i * CELL - HALF, z = j * CELL - HALF, h = heights[j * N + i], o = (j * N + i) * 4;
     field[o] = h;
-    field[o + 1] = inCastle(x, z, 1) || Math.hypot(x, z) > 225 || Math.hypot(x - POND.x, z - POND.z) < 9.5 ? 0 : smooth(2.6, 4.6, pathDist(x, z)) * smooth(-.4, .2, h);
+    field[o + 1] = inCastle(x, z, 1) || Math.hypot(x, z) > 225 || Math.hypot(x - POND.x, z - POND.z) < 9.5 ? 0 : smooth(2.6, 4.6, wayDist(x, z)) * smooth(-.4, .2, h);
   }
   const pos = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2), idx = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -373,6 +377,13 @@ const sails = new THREE.Group();
   for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4; b.cyl(WOOD, .16, .18, 3.2, Math.cos(a) * 3.5, .2, Math.sin(a) * 3.5, 6); post(TERRACE.x - 4 + Math.cos(a) * 3.5, TERRACE.z + Math.sin(a) * 3.5, .2); }
   b.cone('#0e6f7c', 5, 1.8, 0, 3.3, 0, 8).cone('#0e6f7c', 2.6, 2, 0, 4.6, 0, 8); glow.at(TERRACE.x - 4, y, TERRACE.z).ball(LIGHT, .45, 0, 2.8, 0);
 }
+{ // arena dressing: goblin tents and stakes, mushrooms in the hollow, standing ice at the den
+  const [gloop, chief, elder] = BOSSES;
+  for (let i = 0; i < 5; i++) { const a = -1.2 + i * .75, x = chief.x + Math.cos(a) * 13, z = chief.z + Math.sin(a) * 13, y = ground(x, z); town.at(x, y, z, a).cone(i % 2 ? '#b5653f' : '#d9a860', 2, 3, 0, -.2, 0, 7); for (let k = 0; k < 3; k++) town.box('#7a4e2d', .09, 1.2, .09, Math.sin(k * 2.1) * .12, 2.5, Math.cos(k * 2.1) * .12, 0, Math.cos(k * 2.1) * .3, -Math.sin(k * 2.1) * .3); post(x, z, 1.7); }
+  for (let i = 0; i < 16; i++) { const a = 2.6 + i * .13, x = chief.x + Math.cos(a) * 14, z = chief.z + Math.sin(a) * 14; if (i > 6 && i < 10) continue; town.at(x, ground(x, z), z).cyl('#7a4e2d', .16, .2, 1.9, 0, -.2, 0, 7).cone('#a8703f', .16, .4, 0, 1.7, 0, 7); post(x, z, .25); }
+  for (let i = 0; i < 12; i++) { const a = i * .52, r = 14 + (i % 3), s = .6 + (i % 4) * .3, x = gloop.x + Math.cos(a) * r, z = gloop.z + Math.sin(a) * r; town.at(x, ground(x, z), z).cyl('#fff1d6', .22 * s, .3 * s, 1.5 * s, 0, -.2, 0, 9).ball(i % 2 ? '#d8503a' : '#3fa894', .85 * s, 0, 1.35 * s, 0, .55); for (let k = 0; k < 4; k++) town.ball('#fff1d6', .12 * s, Math.cos(k * 1.7) * .5 * s, 1.68 * s, Math.sin(k * 1.7) * .5 * s, .6); post(x, z, .85 * s); }
+  for (let i = 0; i < 11; i++) { const a = i * .57, x = elder.x + Math.cos(a) * 13.5, z = elder.z + Math.sin(a) * 13.5, s = 1 + (i % 3) * .5; town.at(x, ground(x, z), z, a).ball('#a9aca3', .9 * s, 0, .2, 0, .8).cone('#a9dcf0', .38 * s, 2.2 * s, .1, .3, 0, 6).cone('#c9effa', .26 * s, 1.4 * s, .5 * s, .2, .2, 6); post(x, z, .8 * s); }
+}
 const townMesh = town.mesh();
 
 // castle of Highspire: ivory walls, teal roofs, golden star-rings round the great spire
@@ -460,7 +471,7 @@ function scatter(b, spots, shadow = true) {
   spots.forEach((_, i) => { const v = .88 + (i * .618 % 1) * .22, w = (i * .37 % 1) * .14; m.setColorAt(i, tint.setRGB(v + w, v + w * .3, v - w * .5)); }); // no two trees quite the same green
   m.castShadow = shadow; m.receiveShadow = shadow; m.frustumCulled = false; scene.add(m);
 }
-const wild = (x, z, m) => ground(x, z) > .1 && pathDist(x, z) > m + 2.5 && Math.hypot(x - TERRACE.x, z - TERRACE.z) > 64 && !inCastle(x, z, 6) && Math.hypot(x - POND.x, z - POND.z) > 12 && Math.hypot(x - ELDER.x, z - ELDER.z) > 17 && !nearSolid(x, z, m);
+const wild = (x, z, m) => ground(x, z) > .1 && pathDist(x, z) > m + 2.5 && arena(x, z) > 14 && Math.hypot(x - TERRACE.x, z - TERRACE.z) > 64 && !inCastle(x, z, 6) && Math.hypot(x - POND.x, z - POND.z) > 12 && Math.hypot(x - ELDER.x, z - ELDER.z) > 17 && !nearSolid(x, z, m);
 function spots(n, m, s1, s2, r, zone = () => true) {
   const out = [];
   for (let t = 0; t < n * 40 && out.length < n; t++) {
@@ -579,7 +590,7 @@ const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
 const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, burst: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
-const slimes = makeSlimes({ scene, ground, pushOut, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
+const monsters = makeMonsters({ scene, ground, pushOut, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
 me.p.y = ground(me.p.x, me.p.z);
 
@@ -588,12 +599,13 @@ let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0];
 const looks = new Map(); let tap = null;
 const local = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top = y + 'px'; };
-const showHealth = () => { const n = Math.ceil(fight.hp), bar = $('health'); bar.style.setProperty('--full', n / 100); bar.classList.toggle('low', n <= 30); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n} / 100`; };
+const maxHp = () => 100 + 12 * (fight.level - 1);
+const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n} / ${max}`; };
 showHealth();
 function attack() { if (fight.cast) return; if (fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
-  sound.swing(combo === 2); const s = slimes.nearest(me.p, 4.2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
+  sound.swing(combo === 2); const s = monsters.nearest(me.p, 4.2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
   if (me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
 }
 function combat(dt) {
@@ -601,34 +613,34 @@ function combat(dt) {
   if (fight.t >= 0) {
     fight.t += dt / SWING[fight.combo];
     if (!fight.struck && fight.t > .34) {
-      fight.struck = true; const hits = slimes.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2);
+      fight.struck = true; const hits = monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2);
       if (hits.length) { fight.shake = fight.combo === 2 ? .8 : .45; hits.forEach(landed); fight.mana = Math.min(100, fight.mana + 4); }
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
   }
-  if (fight.hp < 100 && (fight.rest += dt) > 7) { const before = Math.ceil(fight.hp); fight.hp = Math.min(100, fight.hp + 6 * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
+  if (fight.hp < maxHp() && (fight.rest += dt) > 7) { const before = Math.ceil(fight.hp); fight.hp = Math.min(maxHp(), fight.hp + maxHp() * .06 * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
 }
 // experience: the bar runs from 0% to 100%, then the hero gains a level and the rest carries over
 const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
-function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; slimes.setPower(1 + .08 * (fight.level - 1)); }
+function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; monsters.setPower(1 + .08 * (fight.level - 1)); }
 function gainExp(n) {
   fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
-  if (fight.level > old) { fight.hp = fight.mana = 100; showHealth(); sound.levelUp(); spells.celebrate(me); say(`Level ${fight.level}!`); }
+  if (fight.level > old) { fight.hp = maxHp(); fight.mana = 100; showHealth(); sound.levelUp(); spells.celebrate(me); say(`Level ${fight.level}!`); }
   showExp(); try { localStorage.setItem('lanternvale-hero', JSON.stringify({ level: fight.level, exp: fight.exp })); } catch {}
 }
-try { const old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old?.level >= 1 && old.exp >= 0) { fight.level = Math.floor(old.level); fight.exp = +old.exp; } } catch {}
-showExp();
+try { const old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old?.level >= 1 && old.exp >= 0) { fight.level = Math.floor(old.level); fight.exp = +old.exp; fight.hp = maxHp(); } } catch {}
+showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
-  if (h.burst) { sound.burst(); fight.burst++; fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); $('count').textContent = `Slimes defeated: ${fight.burst}`; }
+  if (h.burst) { sound.burst(); fight.burst++; fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } $('count').textContent = `Monsters defeated: ${fight.burst}`; }
 }
-const spells = makeSpells({ scene, ground, blocked, slimes, sound, onHit: h => { landed(h); fight.shake = Math.max(fight.shake, .5); }, onHeal: () => { fight.hp = Math.min(100, fight.hp + 40); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, '+40', 'heal'); } });
+const spells = makeSpells({ scene, ground, blocked, monsters, sound, onHit: h => { landed(h); fight.shake = Math.max(fight.shake, .5); }, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
 function castSpell(i) {
   const spell = SPELLS[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
   if (fight.waits[i] > 0 || fight.mana < spell.cost || me.swim) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
   fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose };
-  if (i === 0) { const s = slimes.nearest(me.p, 14); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); }
+  if (i === 0) { const s = monsters.nearest(me.p, 14); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); }
   spells.begin(i, me);
 }
 const spellButtons = [...document.querySelectorAll('#spells button')];
@@ -651,9 +663,14 @@ function floatPops(dt) {
     o.el.style.transform = `translate(${(spot.x * .5 + .5) * W}px,${(.5 - spot.y * .5) * H}px) translate(-50%,-50%) scale(${grow})`; o.el.style.opacity = spot.z > 1 ? 0 : Math.min(1, (1 - o.life) * 3);
   }
 }
-function bumped(x, z, level) {
-  if (fight.safe > 0 || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .1 * (level - 1))); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
-  if (fight.hp <= 0) { fight.hp = 100; fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
+let foeShown = null, foeHp = -1;
+function showBoss() {
+  const b = playing ? monsters.boss : null; if (b !== foeShown) { foeShown = b; $('boss').hidden = !b; if (b) { $('bossName').textContent = `${b.boss.name} · Lv ${b.level}`; foeHp = -1; } }
+  if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); } }
+}
+function bumped(x, z, level, mult = 1) {
+  if (fight.safe > 0 || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   showHealth();
 }
 const setKnob = (x, y) => { knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
@@ -803,7 +820,7 @@ function drawMap() {
   const s = 280, z = 1.75, k = TEX / SIZE; mapCtx.fillStyle = '#7a8782'; mapCtx.fillRect(0, 0, s, s);
   const span = s / z; mapCtx.drawImage(mapImg, (me.p.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
   mapCtx.fillStyle = '#ffc53d'; mapCtx.strokeStyle = '#1d2b3a'; mapCtx.lineWidth = 4;
-  for (const [, x, y] of PLACES) { let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > 122) { dx *= 122 / d; dy *= 122 / d; } mapCtx.beginPath(); mapCtx.arc(140 + dx, 140 + dy, 7, 0, 7); mapCtx.stroke(); mapCtx.fill(); }
+  for (const [, x, y, , boss] of PLACES) { mapCtx.fillStyle = boss ? '#f0503f' : '#ffc53d'; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > 122) { dx *= 122 / d; dy *= 122 / d; } mapCtx.beginPath(); mapCtx.arc(140 + dx, 140 + dy, 7, 0, 7); mapCtx.stroke(); mapCtx.fill(); }
   mapCtx.save(); mapCtx.translate(140, 140); mapCtx.rotate(Math.PI - me.face); mapCtx.beginPath(); mapCtx.moveTo(0, -17); mapCtx.lineTo(12, 13); mapCtx.lineTo(0, 6); mapCtx.lineTo(-12, 13); mapCtx.closePath(); mapCtx.fillStyle = '#fff'; mapCtx.stroke(); mapCtx.fill(); mapCtx.restore();
 }
 
@@ -813,7 +830,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   let left = Math.min(real, .1); while (left > 1e-5) { const dt = Math.min(left, 1 / 60); time.value += dt; step(dt); left -= dt; }
-  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); slimes.update(dt, me.p, camera, bumped, sound.hop); spells.update(dt, me, t, renderer.domElement.height * .9); floatPops(dt); sound.tick(dt, playing ? slimes.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); monsters.update(dt, me.p, camera, bumped, sound.hop); spells.update(dt, me, t, renderer.domElement.height * .9); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(me.p); g.mid.value.set(me.p.x - Math.sin(cam.yaw) * 22, me.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);
@@ -829,5 +846,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing }));
-window.lantern = { me, cam, renderer, fight, slimes, hero, sound, castSpell }; // handy in the console
+window.lantern = { me, cam, renderer, fight, monsters, hero, sound, castSpell }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

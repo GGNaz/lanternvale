@@ -1,4 +1,4 @@
-// Lantern magic: four spells, their light and their effects on slimes.
+// Lantern magic: four spells, their light and their effects on monsters.
 import * as THREE from 'three';
 
 export const SPELLS = [
@@ -11,7 +11,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
 const canvasTexture = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function makeSpells({ scene, ground, blocked, slimes, sound, onHit, onHeal }) {
+export function makeSpells({ scene, ground, blocked, monsters, sound, onHit, onHeal }) {
   // sparks: one pool of glowing points for every spell
   const N = 420, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), look = new Float32Array(N * 2), sparks = Array.from({ length: N }, () => ({ life: 0 })), tone = new THREE.Color(); let next = 0;
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('tone', new THREE.BufferAttribute(col, 3)); pg.setAttribute('look', new THREE.BufferAttribute(look, 2));
@@ -50,8 +50,8 @@ export function makeSpells({ scene, ground, blocked, slimes, sound, onHit, onHea
     const segs = path.slice(1).map((p, i) => [path[i], p, .075]); for (const k of [3, 6]) { const p = path[k], q = [p[0] + rand(-1.6, 1.6), p[1] - 1.3, p[2] + rand(-1.6, 1.6)]; segs.push([p, q, .03]); } bolts.push({ life: 1, segs });
   }
 
-  const damage = (s, dmg, from, push, freeze = 0) => { const crit = Math.random() < .12; onHit(slimes.hurt(s, Math.round(dmg * (crit ? 1.7 : 1)), crit, (s.x - from.x), (s.z - from.z), push, freeze)); };
-  const alive = (p, r) => slimes.all.filter(s => !s.dead && Math.hypot(s.x - p.x, s.z - p.z) < r).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+  const damage = (s, dmg, from, push, freeze = 0) => { const crit = Math.random() < .12; onHit(monsters.hurt(s, Math.round(dmg * (crit ? 1.7 : 1)), crit, (s.x - from.x), (s.z - from.z), push, freeze)); };
+  const alive = (p, r) => monsters.all.filter(s => !s.dead && Math.hypot(s.x - p.x, s.z - p.z) < r).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
 
   function begin(i, me) { circle.material.color.set(SPELLS[i].color); circleLife = 1; circle.position.set(me.p.x, me.p.y + .06, me.p.z); }
   function release(i, me) {
@@ -79,7 +79,7 @@ export function makeSpells({ scene, ground, blocked, slimes, sound, onHit, onHea
       if (f.life > 0) {
         f.life -= dt; const s = f.target; if (s && !s.dead) { const ax = s.x - f.x, ay = s.y + .5 - f.y, az = s.z - f.z, l = Math.hypot(ax, ay, az) || 1, k = 1 - Math.exp(-9 * dt); f.vx += (ax / l * 15 - f.vx) * k; f.vy += (ay / l * 15 - f.vy) * k; f.vz += (az / l * 15 - f.vz) * k; }
         f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (!s) f.y = Math.max(f.y, ground(f.x, f.z) + .8); spray(f.x, f.y, f.z, 2, '#ff9f38', .7, .2, .45, .3, 0);
-        if (f.life <= 0 || f.y < ground(f.x, f.z) || blocked(f.x, f.z, f.y) || slimes.all.some(q => !q.dead && Math.hypot(q.x - f.x, q.y + .5 - f.y, q.z - f.z) < .55 * q.size + .3)) explode(f);
+        if (f.life <= 0 || f.y < ground(f.x, f.z) || blocked(f.x, f.z, f.y) || monsters.all.some(q => !q.dead && Math.hypot(q.x - f.x, q.y + .5 - f.y, q.z - f.z) < .55 * q.size + .3)) explode(f);
       }
       f.big.visible = f.small.visible = f.life > 0; f.big.position.set(f.x || 0, f.y || 0, f.z || 0); f.small.position.copy(f.big.position); f.big.scale.setScalar(1.6 + Math.sin(t * 30) * .2);
     }
