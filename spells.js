@@ -67,6 +67,7 @@ export function makeSpells({ scene, ground, blocked, slimes, sound, onHit, onHea
       const hit = alive(me.p, 13).slice(0, 5); for (let k = 0; k < Math.max(3, hit.length); k++) strikes.push({ t: k * .11, s: hit[k], x: x + dx * 5 + rand(-3, 3), z: z + dz * 5 + rand(-3, 3), from: { x, z } });
     } else { wave.material.color.set('#ffcf7a'); wave.position.set(x, y + .1, z); waveLife = 1; waveSize = 5; for (let k = 0; k < 5; k++) spray(x, y + .2 + k * .3, z, 12, k % 2 ? '#ffe9a8' : '#ffb75a', 1.3, .24, 1.3, 1.6, -.6); sound.heal(); onHeal(); }
   }
+  function celebrate(me) { const { x, y, z } = me.p; begin(3, me); wave.material.color.set('#ffd257'); wave.position.set(x, y + .1, z); waveLife = 1; waveSize = 8; spray(x, y + .3, z, 70, '#ffd257', 4, .26, 1.4, 4, 3); }
   function explode(f) {
     f.life = 0; spray(f.x, f.y, f.z, 34, '#ffb03a', 5.5, .28, .6, 1); burst(f.x, f.y, f.z, '#ffb648', 4); sound.boom();
     alive(f, 1.9).forEach((s, k) => damage(s, k ? rand(9, 12) : rand(18, 24), { x: f.x - f.vx * .1, z: f.z - f.vz * .1 }, 5));
@@ -93,5 +94,5 @@ export function makeSpells({ scene, ground, blocked, slimes, sound, onHit, onHea
     sparks.forEach((p, i) => { if (p.life > 0) { p.life -= dt * p.rate; p.vy -= p.fall * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; look[i * 2] = p.size; } look[i * 2 + 1] = Math.max(0, Math.min(1, p.life * 1.6)); if (p.life <= 0) look[i * 2] = 0; });
     pg.attributes.position.needsUpdate = pg.attributes.look.needsUpdate = true;
   }
-  return { begin, release, update };
+  return { begin, release, celebrate, update };
 }

@@ -77,6 +77,7 @@ export const sound = {
   frost: go(t => { hiss(t, .5, .28, 7500, 2500, 'highpass', 1); [98, 95, 91, 103, 100, 96, 105].forEach((n, i) => note('sine', hz(n), t + i * .045, .7, .075, .002, fx)); note('triangle', 160, t, .25, .3, .004, fx, .6); }),
   thunder: go(t => { hiss(t, .09, .7, 6500, 1500, 'highpass', .7); hiss(t + .02, .75, .5, 800, 70, 'lowpass', .8); note('sawtooth', 95, t, .3, .22, .002, fx, .4); }),
   heal: go(t => [62, 66, 69, 74, 78, 81].forEach((n, i) => { note('sine', hz(n + 12), t + i * .075, 1, .12, .02, fx); note('triangle', hz(n), t + i * .075, .7, .07, .02, fx); })),
+  levelUp: go(t => [62, 66, 69, 74, 69, 74, 78].forEach((n, i) => { const at = t + [0, .1, .2, .3, .5, .6, .7][i], l = i === 6 ? 1.3 : .35; note('triangle', hz(n), at, l, .2, .01, fx); note('sine', hz(n + 12), at, l, .09, .01, fx); })),
   fizzle: go(t => { hiss(t, .14, .14, 1200, 350); note('triangle', 210, t, .14, .12, .005, fx, .6); }),
   jump: go(t => { note('sine', 270, t, .16, .16, .008, fx, 1.8); hiss(t, .12, .1, 700, 1600); }),
   land: go(t => { note('sine', 110, t, .12, .3, .003, fx, .5); hiss(t, .1, .16, 700, 250, 'lowpass'); }),

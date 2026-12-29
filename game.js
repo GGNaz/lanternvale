@@ -577,7 +577,7 @@ const me = { p: new THREE.Vector3(0, 0, 146), vx: 0, vz: 0, vy: 0, face: Math.PI
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9 };
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 5, safe: 0, rest: 0, burst: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, burst: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
 const slimes = makeSlimes({ scene, ground, pushOut, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
@@ -588,8 +588,8 @@ let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0];
 const looks = new Map(); let tap = null;
 const local = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top = y + 'px'; };
-const hearts = $('hearts'), showHearts = () => { hearts.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < fight.hp ? 'full' : ''}"></i>`).join(''); hearts.setAttribute('aria-label', `Health ${fight.hp} of 5`); };
-showHearts();
+const showHealth = () => { const n = Math.ceil(fight.hp), bar = $('health'); bar.style.setProperty('--full', n / 100); bar.classList.toggle('low', n <= 30); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n} / 100`; };
+showHealth();
 function attack() { if (fight.cast) return; if (fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
@@ -606,13 +606,23 @@ function combat(dt) {
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
   }
-  if (fight.hp < 5 && (fight.rest += dt) > 7) { fight.rest = 4; fight.hp++; showHearts(); }
+  if (fight.hp < 100 && (fight.rest += dt) > 7) { const before = Math.ceil(fight.hp); fight.hp = Math.min(100, fight.hp + 6 * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
 }
+// experience: the bar runs from 0% to 100%, then the hero gains a level and the rest carries over
+const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
+function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; slimes.setPower(1 + .08 * (fight.level - 1)); }
+function gainExp(n) {
+  fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
+  if (fight.level > old) { fight.hp = fight.mana = 100; showHealth(); sound.levelUp(); spells.celebrate(me); say(`Level ${fight.level}!`); }
+  showExp(); try { localStorage.setItem('lanternvale-hero', JSON.stringify({ level: fight.level, exp: fight.exp })); } catch {}
+}
+try { const old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old?.level >= 1 && old.exp >= 0) { fight.level = Math.floor(old.level); fight.exp = +old.exp; } } catch {}
+showExp();
 function landed(h) { // any hit, from sword or spell
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
-  if (h.burst) { sound.burst(); fight.burst++; fight.mana = Math.min(100, fight.mana + 12); $('count').textContent = `Slimes defeated: ${fight.burst}`; }
+  if (h.burst) { sound.burst(); fight.burst++; fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); $('count').textContent = `Slimes defeated: ${fight.burst}`; }
 }
-const spells = makeSpells({ scene, ground, blocked, slimes, sound, onHit: h => { landed(h); fight.shake = Math.max(fight.shake, .5); }, onHeal: () => { fight.hp = Math.min(5, fight.hp + 2); showHearts(); pop(me.p.x, me.p.y + 2, me.p.z, '+2', 'heal'); } });
+const spells = makeSpells({ scene, ground, blocked, slimes, sound, onHit: h => { landed(h); fight.shake = Math.max(fight.shake, .5); }, onHeal: () => { fight.hp = Math.min(100, fight.hp + 40); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, '+40', 'heal'); } });
 function castSpell(i) {
   const spell = SPELLS[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
@@ -641,10 +651,10 @@ function floatPops(dt) {
     o.el.style.transform = `translate(${(spot.x * .5 + .5) * W}px,${(.5 - spot.y * .5) * H}px) translate(-50%,-50%) scale(${grow})`; o.el.style.opacity = spot.z > 1 ? 0 : Math.min(1, (1 - o.life) * 3);
   }
 }
-function bumped(x, z) {
-  if (fight.safe > 0 || !playing) return; fight.hp--; fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, '−1', 'ouch');
-  if (fight.hp <= 0) { fight.hp = 5; fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
-  showHearts();
+function bumped(x, z, level) {
+  if (fight.safe > 0 || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .1 * (level - 1))); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.hp <= 0) { fight.hp = 100; fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
+  showHealth();
 }
 const setKnob = (x, y) => { knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 function resize() {

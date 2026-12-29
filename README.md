@@ -25,6 +25,10 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Magic | 1 to 4 | Round spell buttons |
 | Sound | M | Sound button |
 
+## Levels
+
+Defeated monsters give experience, and higher-level monsters give more. When the EXP bar passes 100% Wren gains a level: health and mana refill and all damage rises by 8%. Slimes get stronger the farther you go from the starting road.
+
 ## Files
 
 - `index.html`, `style.css`: page and on-screen controls
