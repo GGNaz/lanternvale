@@ -115,6 +115,11 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 #play:disabled{background:var(--cream);cursor:progress}
 @media(pointer:coarse){#acts kbd{display:none}}
 @media(pointer:coarse),(max-width:900px){#keys{display:none}}
+#loot{position:absolute;top:calc(100% + 6px);left:0;display:flex;gap:6px;white-space:nowrap;font-size:max(14px,calc(17*var(--u)));line-height:1}
+.chip{display:flex;align-items:center;gap:5px;padding:4px 9px 4px 6px;border:2px solid #2a1a12;border-radius:9px;background:#4a2d1be6;box-shadow:inset 0 0 0 1.5px #b98a48;color:#ffe7b0;font-weight:700}
+.chip[hidden]{display:none}.chip svg{width:1.2em;height:1.2em}
+#weapon{padding-left:9px;box-shadow:inset 0 0 0 1.5px var(--glow,#b98a48)}
+.pop.gold{font-size:28px;color:#ffd23f}
 @media(max-height:480px),(max-width:480px){#stage{--plank:124px;--u:.64px;--chart:136px}#tools button{font-size:15px;gap:5px}#bossName{font-size:17px}#place{top:calc(58px + var(--t));font-size:28px}#joy{width:148px;height:148px;margin:-74px 0 0 -74px}#knob{left:45px;top:45px;width:58px;height:58px}#acts button{width:76px;height:76px}#acts kbd{right:-10px;top:-11px;font-size:11px}#acts #hit{width:100px;height:100px}#spells{bottom:calc(136px + var(--b));gap:4px}#spells button{width:66px;height:66px}#title{padding-bottom:calc(16px + var(--b));width:min(600px,74%)}h1{font-size:46px}#picks{margin-top:4px}#picks legend{margin-bottom:4px;font-size:17px}#picks label{padding:8px 12px;font-size:15px}#picks b{font-size:23px}#hint{margin:6px 0;font-size:15px}#name,#play{height:48px;min-height:48px;font-size:17px}#play{padding:0 18px}}
 /* small screens: the card takes the panel's place, so it never covers the buttons it talks about */
 @media(max-height:480px),(max-width:480px){
@@ -122,6 +127,6 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 #lesson{left:calc(20px + var(--plank) + var(--l));right:calc(26px + var(--chart) + var(--r));display:flex;align-items:center;gap:12px;width:auto;max-width:460px;min-width:0;margin:0;padding:8px 12px;font-size:15px}
 #lesson [role=status]{flex:1}#lesson small{font-size:13px}#lesson h2{font-size:22px}#lesson p{margin-top:2px;line-height:1.25}
 #lesson .row{flex-direction:column-reverse;gap:6px;margin:0}#lesson button{flex:none;font-size:15px;padding:0 12px}
-.bars #lesson{top:calc(26px + 160*var(--u) + var(--t))}
+.bars #lesson{top:calc(56px + 160*var(--u) + var(--t))}
 .hunt #lesson{left:calc(32px + var(--plank) + 320*var(--u) + var(--l));flex-wrap:wrap;gap:2px 8px;padding:6px 10px}.hunt #lesson [role=status]{flex:1 0 100%}.hunt #lesson small,.hunt #lessonText{display:none}.hunt #lessonWay{flex:1}
 .learn #place{top:calc(150px + var(--t))}}

@@ -27,7 +27,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 
 ## Characters
 
-Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level.
+Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and weapon.
 
 | | Swordsman | Diwata Archer | Wizard |
 |---|---|---|---|
@@ -57,6 +57,21 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 | King Shokoy, shokoy boss in Mirror Lake | 20 | Whirlpool, rolling tide |
 | King Tikbalang, tikbalang boss | 25 | Charge, thunder neigh |
 
+## Loot
+
+Every monster drops gold coins, and higher levels drop more: about 6 gold at level 1, 26 at level 10 and 48 at level 20. Walk near the coins to collect them.
+
+Bosses drop either a weapon for the character you are playing or a pile of gold worth ten times as much. The chance is half and half. A boss whose weapon is no better than yours always drops gold. Picking up a weapon equips it.
+
+| Boss | Swordsman | Diwata Archer | Wizard | Damage |
+|---|---|---|---|---|
+| King Duwende | Mosscap Blade | Mosscap Bow | Mosscap Staff | +10% |
+| King Tiyanak | Wailing Blade | Wailing Bow | Wailing Staff | +20% |
+| King Shokoy | Tidebreaker Blade | Tidebreaker Bow | Tidebreaker Staff | +30% |
+| King Tikbalang | Stormhoof Blade | Stormhoof Bow | Stormhoof Staff | +45% |
+
+Gold and weapons are saved for each character.
+
 ## Files
 
 - `index.html`, `style.css`: page and on-screen controls
@@ -68,6 +83,7 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
 - `cat.js`: the archer, a cat diwata
 - `bow.js`: the archer's arrows and skills
+- `loot.js`: gold, boss weapons and picking them up
 - `tutorial.js`: the first-time tutorial
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills

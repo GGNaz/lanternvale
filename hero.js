@@ -172,7 +172,7 @@ export function makeHero(scene, type = 'sword') {
   const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
   return m => { if (skin.map !== moods[m]) skin.map = moods[m]; };
   };
-  const kit = { grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }, { head, mood, skirts, tail, scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, wings, ears } = (wizard ? makeWizard : archer ? makeCat : makeWolf)(kit);
+  const kit = { grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }, { head, mood, skirts, tail, scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, light, wings, ears } = (wizard ? makeWizard : archer ? makeCat : makeWolf)(kit);
 
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(shine ?? S, edgeMat); glint.visible = false; blade?.add(glint);
 
@@ -196,14 +196,19 @@ export function makeHero(scene, type = 'sword') {
   }
   scene.add(root);
 
-  let drawn = 0, blink = 2;
+  let drawn = 0, blink = 2, charm = 0;
+  // a weapon won from a boss is a little larger and glows in its own colour
+  function wear(color, tier) {
+    if (!tier) return; const size = 1 + tier * .04; charm = .16 + tier * .05;
+    edgeMat.color.set(color); if (blade) blade.scale.setScalar(size); if (bow) { bow.scale.setScalar(size); light.color.set(color); } if (staff) { staff.scale.setScalar(size); flame.material.color.set(color); flame.children[0].material.color.set(color); }
+  }
   /* swing: null, or { combo: 0|1|2, u: 0..1 }; cast: null, or { pose: 'aim'|'sky', u: 0..1 } */
   function act(swing, cast, ready, t, dt) {
     if (wizard) return conjure(swing, cast, t, dt); if (bow) return shoot(swing, cast, ready, t, dt);
     const move = cast; cast = null; // sword skills reuse the swings, held or stretched
     if (move) { const u = move.u; swing = move.pose === 'slash' ? { combo: 0, u } : move.pose === 'whirl' ? { combo: 0, u: .22 + Math.min(.3, u) } : move.pose === 'dash' ? { combo: 1, u: Math.min(.5, .1 + u) } : { combo: 2, u: u < .68 ? .1 + u * .2 : Math.min(.95, .3 + (u - .68) * 2) }; }
     const want = swing || ready ? 1 : 0; if (want !== drawn) { drawn = want; (want ? A[0][2] : hip).add(blade); blade.position.set(0, 0, 0); blade.rotation.set(0, 0, 0); }
-    const k = 1 - Math.exp(-18 * dt); edgeMat.opacity += ((swing ? .55 : 0) - edgeMat.opacity) * k; glint.visible = edgeMat.opacity > .02;
+    const k = 1 - Math.exp(-18 * dt); edgeMat.opacity += ((swing ? .55 : charm) - edgeMat.opacity) * k; glint.visible = edgeMat.opacity > .02;
     if (drawn) blade.rotation.x += ((swing ? 2.75 : 1.85) - blade.rotation.x) * k;
     arc.visible = !!swing;
     if (swing) {
@@ -264,5 +269,5 @@ export function makeHero(scene, type = 'sword') {
   function express(busy, t, dt) {
     blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const feel = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; mood(feel);
   }
-  return { root, hips, chest, head, L, A, tail, scarf, act, rest };
+  return { root, hips, chest, head, L, A, tail, scarf, act, rest, wear };
 }

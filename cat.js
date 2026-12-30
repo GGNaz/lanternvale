@@ -107,5 +107,5 @@ export function makeCat({ grp, part, turned: smooth, lock, join, soft, S: ball, 
     cord.forEach((m, i) => { from.set(0, TIP[1] * (i ? 1 : -1), TIP[2]); mark.set(0, 0, -nock); m.position.copy(from).add(mark).multiplyScalar(.5); mark.sub(from); m.scale.y = mark.length(); m.quaternion.setFromUnitVectors(UP, mark.normalize()); });
     dart.visible = loaded; dart.position.z = -nock;
   }
-  return { head, mood, skirts, tail, A, L, bow, string, wings, ears };
+  return { head, mood, skirts, tail, A, L, bow, string, light, wings, ears };
 }

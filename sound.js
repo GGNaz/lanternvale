@@ -58,6 +58,7 @@ function schedule() {
   }
 }
 
+const ping = { up: 0, last: 0 }; // coins picked up quickly climb a scale
 const go = f => (...a) => { if (ctx && on && ctx.state === 'running') f(ctx.currentTime, ...a); };
 const jitter = v => v * (.93 + Math.random() * .14);
 export const sound = {
@@ -93,6 +94,8 @@ export const sound = {
   bow: go((t, strong) => { note('triangle', jitter(strong ? 250 : 330), t, .13, .34, .002, fx, .55); hiss(t, .16, strong ? .3 : .2, 1500, 5200, 'bandpass', 1.6); if (strong) note('sine', 880, t + .02, .3, .09, .005, fx, 1.5); }),
   vine: go(t => { hiss(t, .5, .4, 300, 1500, 'bandpass', 1.1); [0, 1, 2, 3].forEach(i => note('triangle', jitter(150 + i * 45), t + i * .07, .14, .18, .01, fx, 1.6)); note('sine', 80, t, .35, .4, .01, fx, .7); }),
   petals: go(t => [86, 83, 90, 81, 88, 78, 85, 81].forEach((n, i) => note('sine', hz(n), t + .3 + i * .13, .5, .07, .004, fx))),
+  coin: go(t => { const now = performance.now(); if (now - ping.last < 45) return; ping.up = now - ping.last < 400 ? Math.min(7, ping.up + 1) : 0; ping.last = now; const n = [86, 88, 90, 93, 95, 98, 100, 102][ping.up]; note('sine', hz(n), t, .28, .11, .002, fx); note('triangle', hz(n + 7), t + .05, .32, .06, .002, fx); }),
+  prize: go(t => [74, 78, 81, 86, 90].forEach((n, i) => { note('sine', hz(n), t + i * .08, .9, .13, .01, fx); note('triangle', hz(n - 12), t + i * .08, .5, .07, .01, fx); })),
   jump: go(t => { note('sine', 270, t, .16, .16, .008, fx, 1.8); hiss(t, .12, .1, 700, 1600); }),
   land: go(t => { note('sine', 110, t, .12, .3, .003, fx, .5); hiss(t, .1, .16, 700, 250, 'lowpass'); }),
   step: go((t, ground) => { if (ground === 'water') hiss(t, .2, .16, jitter(900), 1700, 'bandpass', 1); else if (ground === 'stone') { hiss(t, .045, .2, jitter(2100), 1300, 'bandpass', 2); note('sine', 150, t, .05, .12, .002, fx, .6, false); } else hiss(t, ground === 'grass' ? .1 : .07, .13, jitter(ground === 'grass' ? 2600 : 900), 500, 'bandpass', .8); }),
