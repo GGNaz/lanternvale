@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
+import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeSpells, SPELLS } from './spells.js';
@@ -182,31 +183,9 @@ class Batch {
   mesh(mat = solid, shadow = true) { const m = new THREE.Mesh(this.geometry(), mat); m.castShadow = m.receiveShadow = shadow; scene.add(m); return m; }
 }
 
-// ───────── things you bump into ─────────
-const solids = [];
-const post = (x, z, r, top = 99) => solids.push({ x, z, r, top });
-const block = (x, z, w, d, ry = 0, top = 99) => solids.push({ x, z, w: w / 2, d: d / 2, c: Math.cos(ry), s: Math.sin(ry), top });
-function pushOut(p, r, y) {
-  for (const o of solids) {
-    if (y > o.top) continue;
-    const dx = p.x - o.x, dz = p.z - o.z;
-    if (o.r) {
-      const d = Math.hypot(dx, dz), m = o.r + r;
-      if (d < m && d > 1e-4) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; }
-    } else {
-      let lx = o.c * dx - o.s * dz, lz = o.s * dx + o.c * dz;
-      const px = o.w + r - Math.abs(lx), pz = o.d + r - Math.abs(lz);
-      if (px <= 0 || pz <= 0) continue;
-      if (px < pz) lx += Math.sign(lx || 1) * px; else lz += Math.sign(lz || 1) * pz;
-      p.x = o.x + o.c * lx + o.s * lz; p.z = o.z - o.s * lx + o.c * lz;
-    }
-  }
-}
-const blocked = (x, z, y) => solids.some(o => {
-  if (y > o.top) return false;
-  const dx = x - o.x, dz = z - o.z;
-  return o.r ? o.r > 1.2 && dx * dx + dz * dz < o.r * o.r : o.w > .4 && o.d > .4 && Math.abs(o.c * dx - o.s * dz) < o.w && Math.abs(o.s * dx + o.c * dz) < o.d;
-});
+// ───────── things you bump into (the rules of motion are in physics.js) ─────────
+const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
+const world = makeWorld({ floor, water: (x, z) => waterAt(x, z), edge: EDGE }), { solids, post, block } = world;
 const nearSolid = (x, z, m) => solids.some(o => Math.hypot(x - o.x, z - o.z) < (o.r || Math.hypot(o.w, o.d)) + m);
 
 // ───────── ground, painted per pixel ─────────
@@ -587,7 +566,7 @@ const folk = [
 
 // ───────── animals ─────────
 const beasts = [];
-function beast(b, x, z, o) { const m = b.mesh(); m.position.set(x, ground(x, z), z); beasts.push({ m, x, z, hx: x, hz: z, a: rnd() * 6.28, wait: rnd() * 4, go: 0, ...o }); }
+function beast(b, x, z, o) { const m = b.mesh(); m.position.set(x, ground(x, z), z); beasts.push({ m, x, y: 0, z, px: x, py: 0, pz: z, vx: 0, vz: 0, r: .3, speed: 0, hx: x, hz: z, a: rnd() * 6.28, wait: rnd() * 4, go: 0, ...o }); }
 for (const [x, z] of [[4, 103], [8, 88], [-3, 84], [9, 82], [2, 112], [27, 97], [24, 100], [-7, 50], [28, 57], [30, 60]]) {
   const c = ['#fff8ea', '#c4682f', '#8a4a28'][beasts.length % 3];
   beast(new Batch().ball(c, .19, 0, .32, 0, .95, .85, 1.2).ball(c, .1, 0, .54, .18, 1.2).cone(c, .13, .28, 0, .4, -.26, 6).ball('#e23c32', .05, 0, .67, .19, 1, .5, 1.5).box('#ffb52e', .04, .04, .09, 0, .52, .29).box('#ffb52e', .03, .18, .03, -.07, 0, 0).box('#ffb52e', .03, .18, .03, .07, 0, 0), x, z, { v: 1.1, home: 5, shy: 2.6 });
@@ -601,16 +580,40 @@ for (const [x, z] of [[-34, 120], [-40, 126], [-30, 130], [-45, 116], [-38, 134]
   beast(b, POND.x + 1, POND.z, { v: 0, home: 0, shy: 0, a: .9 }); post(POND.x + 1, POND.z, 1.4);
 }
 
+// ───────── crates, barrels and rattan balls that can be pushed, stacked and knocked about ─────────
+const props = (() => {
+  const wood = new Batch().box('#b98350', .9, .9, .9, 0, 0, 0); for (const y of [0, .78]) for (const s of [-1, 1]) wood.box('#7a4e2d', .94, .12, .06, 0, y, s * .44).box('#7a4e2d', .06, .12, .94, s * .44, y, 0); for (const a of [-1, 1]) for (const s of [-1, 1]) wood.box('#7a4e2d', .1, .9, .05, a * .41, 0, s * .45).box('#7a4e2d', .05, .9, .1, s * .45, 0, a * .41);
+  const cask = new Batch().cyl('#a5683a', .4, .33, .5, 0, 0, 0, 14).cyl('#a5683a', .33, .4, .5, 0, .5, 0, 14).cyl('#8a5530', .28, .28, .02, 0, 1, 0, 14); for (const y of [.14, .8]) cask.cyl('#5d6068', .375, .375, .07, 0, y, 0, 14); cask.cyl('#5d6068', .41, .41, .08, 0, .46, 0, 14);
+  const cane = new Batch().ball('#c98f3e', .285, 0, 0, 0); for (let i = 0; i < 6; i++) cane.add(geo('hoop', () => new THREE.TorusGeometry(.285, .028, 6, 26)), i % 2 ? '#8f5a24' : '#edc274', 0, 0, 0, 1, 1, 1, i * .9, i * 1.3, 0);
+  const kinds = { crate: [wood, { r: .45, h: .9, mass: 25, box: true, bounce: .12, grip: .6 }], cask: [cask, { r: .4, h: 1.02, mass: 35, bounce: .15, grip: .55 }], ball: [cane, { r: .3, h: .6, mass: 2.5, bounce: .62, grip: .4, roll: .035 }] };
+  const places = { crate: [], cask: [], ball: [] };
+  const clear = (x, z, m) => { for (let i = 0; i < 60; i++) { const a = i * 2.4, u = x + Math.cos(a) * i * .12, v = z + Math.sin(a) * i * .12; if (ground(u, v) > .2 && !nearSolid(u, v, m)) return [u, v]; } return [x, z]; };
+  for (const [x, z] of [[-2.6, 133], [27, 66]]) { const [u, v] = clear(x, z, 1.6), y = Math.max(ground(u - .46, v), ground(u + .46, v)); for (const [dx, up] of [[-.46, 0], [.46, 0], [0, 1]]) places.crate.push([u + dx, up ? y + .9 : ground(u + dx, v), v]); } // small stacks
+  for (const [x, z] of [[15, 52], [CASTLE.x + 8, CASTLE.z + 45], [150, 100]]) { const [u, v] = clear(x, z, .7); places.crate.push([u, ground(u, v), v]); }
+  for (const [x, z] of [[2.8, 128], [9, 63], [30, 50], [MILL.x + 7, MILL.z + 4], [-4, -27], [156, 101]]) { const [u, v] = clear(x, z, .6); places.cask.push([u, ground(u, v), v]); }
+  for (const [x, z] of [[1.8, 140], [12, 66], [-4, 96]]) { const [u, v] = clear(x, z, .5); places.ball.push([u, ground(u, v), v]); }
+  const sets = Object.entries(kinds).map(([name, [b, body]]) => { const m = new THREE.InstancedMesh(b.geometry(), solid, places[name].length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return { m, round: name === 'ball', list: places[name].map(([x, y, z]) => world.prop({ x, y, z, ...body, spin: new THREE.Quaternion() })) }; });
+  const M = new THREE.Matrix4(), at = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), axis = new THREE.Vector3(), turn = new THREE.Quaternion();
+  let quiet = 0; world.onHit = (b, v) => { if (v > 2.2 && time.value > quiet && Math.hypot(b.x - me.p.x, b.z - me.p.z) < 25) { quiet = time.value + .09; sound.knock(Math.min(1, v / 9), b.mass < 10); } };
+  return { show(k) { for (const { m, round, list } of sets) { let moved = false; list.forEach((p, i) => {
+    if (p.asleep && p.dx === p.x && p.dy === p.y && p.dz === p.z) return; between(p, k, at); p.dx = at.x; p.dy = at.y; p.dz = at.z; moved = true; // resting ones cost nothing
+    if (round) { const dx = at.x - (p.sx ?? at.x), dz = at.z - (p.sz ?? at.z), d = Math.hypot(dx, dz); if (d > 1e-5 && d < 3) p.spin.premultiply(turn.setFromAxisAngle(axis.set(dz / d, 0, -dx / d), d / p.r)); p.sx = at.x; p.sz = at.z; at.y += p.r; }
+    m.setMatrixAt(i, M.compose(at, p.spin, one)); }); if (moved) m.instanceMatrix.needsUpdate = true; } } };
+})();
+
 // ───────── player state and input ─────────
-const me = { p: new THREE.Vector3(0, 0, 146), vx: 0, vz: 0, vy: 0, face: Math.PI, phase: 0, ground: true, swim: false };
+const me = { // the hero's body; `p` is where physics has him, `shown.p` is where he is drawn
+  p: new THREE.Vector3(0, 0, 146), get x() { return this.p.x; }, set x(v) { this.p.x = v; }, get y() { return this.p.y; }, set y(v) { this.p.y = v; }, get z() { return this.p.z; }, set z(v) { this.p.z = v; },
+  vx: 0, vz: 0, vy: 0, r: .34, h: 1.8, mass: 90, face: Math.PI, was: Math.PI, speed: 0, phase: 0, ground: true, swim: false, wish: 0, late: 0,
+};
+const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9 };
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
 const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
-const monsters = makeMonsters({ scene, ground, pushOut, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
-const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
-me.p.y = ground(me.p.x, me.p.z);
+const monsters = makeMonsters({ scene, ground, world, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
+me.p.y = ground(me.p.x, me.p.z); world.actor(me);
 
 const stage = $('stage'), joy = $('joy'), knob = $('knob'), hud = $('hud');
 let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0];
@@ -631,7 +634,7 @@ function combat(dt) {
   if (fight.t >= 0) {
     fight.t += dt / SWING[fight.combo];
     if (!fight.struck && fight.t > .34) {
-      fight.struck = true; if (kind === 'wizard') spells.spark(me); const hits = kind === 'wizard' ? [] : monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2);
+      fight.struck = true; if (kind === 'wizard') spells.spark(me); const hits = kind === 'wizard' ? [] : monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2); if (kind === 'sword') world.blast(me.p.x, me.p.y + .5, me.p.z, 2, fight.combo === 2 ? 190 : 120, Math.sin(me.face), Math.cos(me.face));
       if (hits.length) { fight.shake = fight.combo === 2 ? .8 : .45; hits.forEach(landed); fight.mana = Math.min(100, fight.mana + 4); }
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
@@ -660,8 +663,8 @@ function landed(h) { // any hit, from sword or spell
   if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
-const spells = makeSpells({ scene, ground, blocked, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
-const arts = makeArts({ scene, ground, blocked, monsters, sound, fx: spells.fx });
+const spells = makeSpells({ blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
+const arts = makeArts({ scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
@@ -672,12 +675,12 @@ function castSpell(i) {
 }
 const spellButtons = [...document.querySelectorAll('#spells button')];
 spellButtons.forEach((b, i) => { b.addEventListener('pointerdown', e => { e.preventDefault(); castSpell(i); }); b.addEventListener('click', e => { if (!e.detail) castSpell(i); }); b.addEventListener('animationend', () => b.classList.remove('no')); });
-const shown = []; // only touch the page when a value really changes
+const drawn = []; // only touch the page when a value really changes
 function magic(dt) {
   fight.mana = Math.min(100, fight.mana + CLASSES[kind].mana * dt);
   if (fight.cast) { const c = fight.cast; c.u += dt / c.time; if (kind === 'sword') { fight.ready = 1.1; if (arts.tick(c, me)) c.u = Math.min(c.u, .7); } else if (!c.done && c.u > .36) { c.done = true; spells.release(c.i, me); } if (c.u >= 1) fight.cast = null; }
-  CLASSES[kind].skills.forEach((s, i) => { fight.waits[i] = Math.max(0, fight.waits[i] - dt); const left = Math.ceil(fight.waits[i] / s.wait * 40) / 40, poor = fight.mana < s.cost, key = left + '|' + poor; if (shown[i] !== key) { shown[i] = key; spellButtons[i].style.setProperty('--left', left); spellButtons[i].classList.toggle('poor', poor); } });
-  const m = Math.round(fight.mana); if (shown.mana !== m) { shown.mana = m; $('mana').style.setProperty('--full', m / 100); $('mana').setAttribute('aria-valuenow', m); }
+  CLASSES[kind].skills.forEach((s, i) => { fight.waits[i] = Math.max(0, fight.waits[i] - dt); const left = Math.ceil(fight.waits[i] / s.wait * 40) / 40, poor = fight.mana < s.cost, key = left + '|' + poor; if (drawn[i] !== key) { drawn[i] = key; spellButtons[i].style.setProperty('--left', left); spellButtons[i].classList.toggle('poor', poor); } });
+  const m = Math.round(fight.mana); if (drawn.mana !== m) { drawn.mana = m; $('mana').style.setProperty('--full', m / 100); $('mana').setAttribute('aria-valuenow', m); }
 }
 // numbers that float up from whatever was hurt
 const pops = [];
@@ -696,7 +699,7 @@ function showBoss() {
   if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); } }
 }
 function bumped(x, z, level, mult = 1) {
-  if (fight.safe > 0 || fight.cast?.guard || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.safe > 0 || fight.cast?.guard || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
   if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   showHealth();
 }
@@ -790,7 +793,8 @@ document.addEventListener('visibilitychange', () => sound.sleep(document.hidden)
 for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (playing) sound.begin(); });
 $('play').addEventListener('click', create);
 
-function readMove() {
+const move = { x: 0, y: 0, sprint: false };
+function readMove(dt) { // once a frame; the steps that follow use what it finds
   const k = c => input.keys.has(c) ? 1 : 0;
   let x = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), y = k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp');
   const l = Math.hypot(x, y); if (l) { x /= l; y /= l; }
@@ -798,42 +802,49 @@ function readMove() {
   let sprint = input.sprint || k('ShiftLeft') || k('ShiftRight');
   try { // a plugged-in game controller also works where the browser allows it
     const g = navigator.getGamepads?.().find?.(Boolean);
-    if (g) { const [a, b, c, d] = g.axes; if (Math.hypot(a, b) > .18) { x = a; y = b; } if (Math.hypot(c, d) > .18) { cam.yaw -= c * .045; cam.pitch = clamp(cam.pitch + d * .03, -.25, 1.25); cam.idle = 0; } if (g.buttons[0]?.pressed && !readMove.held) input.jump = true; readMove.held = g.buttons[0]?.pressed; if (g.buttons[2]?.pressed && !readMove.hit) attack(); readMove.hit = g.buttons[2]?.pressed; sprint ||= g.buttons[5]?.pressed || g.buttons[10]?.pressed; }
+    if (g) { const [a, b, c, d] = g.axes; if (Math.hypot(a, b) > .18) { x = a; y = b; } if (Math.hypot(c, d) > .18) { cam.yaw -= c * 2.7 * dt; cam.pitch = clamp(cam.pitch + d * 1.8 * dt, -.25, 1.25); cam.idle = 0; } if (g.buttons[0]?.pressed && !readMove.held) input.jump = true; readMove.held = g.buttons[0]?.pressed; if (g.buttons[2]?.pressed && !readMove.hit) attack(); readMove.hit = g.buttons[2]?.pressed; sprint ||= g.buttons[5]?.pressed || g.buttons[10]?.pressed; }
   } catch {}
-  setKnob(x, y); return [x, y, sprint];
+  setKnob(x, y); move.x = x; move.y = y; move.sprint = !!sprint;
 }
 
-// ───────── simulation step ─────────
+// ───────── one step of the game, always 1/60 s ─────────
 function step(dt) {
-  const [ix, iy, sprint] = playing ? readMove() : [0, 0, false], mag = Math.min(1, Math.hypot(ix, iy));
-  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 : sprint ? 10.5 : 6) * (fight.t >= 0 ? .3 : fight.cast ? .45 : 1);
+  world.begin(); me.was = me.face; walk(dt); combat(dt); if (playing) magic(dt);
+  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); roam(dt); world.solve();
+  me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60) me.speed = 0; // woke up somewhere else
+}
+function walk(dt) {
+  const ix = playing ? move.x : 0, iy = playing ? move.y : 0, mag = Math.min(1, Math.hypot(ix, iy));
+  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 : move.sprint ? 10.5 : 6) * (fight.t >= 0 ? .3 : fight.cast ? .45 : 1);
   const tx = (ix * cs + iy * sn) * top, tz = (-ix * sn + iy * cs) * top, k = damp(me.ground ? 11 : 3, dt);
-  me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k;
+  me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; me.ghost = fight.cast?.pose === 'dash';
   if (mag > .05 && fight.t < 0 && !fight.cast) { let d = Math.atan2(tx, tz) - me.face; d = Math.atan2(Math.sin(d), Math.cos(d)); me.face += d * damp(12, dt); }
-  const old = me.p.clone(); me.p.x += me.vx * dt; me.p.z += me.vz * dt;
-  pushOut(me.p, .34, me.p.y); pushOut(me.p, .34, me.p.y);
-  const r = Math.hypot(me.p.x, me.p.z); if (r > EDGE) { me.p.x *= EDGE / r; me.p.z *= EDGE / r; }
-  let f = floor(me.p.x, me.p.z, me.p.y); const w = waterAt(me.p.x, me.p.z) - 1.15; me.swim = f < w && me.p.y < w + .3; if (me.swim) f = w + Math.sin(time.value * 2.4) * .05;
-  if (input.jump && me.ground) { me.vy = me.swim ? 4.5 : 7.6; me.ground = false; sound.jump(); }
-  input.jump = false;
+  const feet = me.p.y; world.move(me, me.vx * dt, me.vz * dt);
+  let f = world.support(me, feet); const w = waterAt(me.p.x, me.p.z) - 1.15; me.swim = f < w && me.p.y < w + .3; if (me.swim) f = w + Math.sin(time.value * 2.4) * .05;
+  // a jump pressed just before landing, or just after stepping off a ledge, still counts
+  if (input.jump) { me.wish = .12; input.jump = false; } else me.wish -= dt; me.late = me.ground ? .1 : me.late - dt;
+  if (me.wish > 0 && (me.ground || me.late > 0 && me.vy <= 0)) { me.vy = me.swim ? 4.5 : 7.6; me.ground = false; me.wish = me.late = 0; sound.jump(); }
   if (me.ground && me.p.y - f < .7) { me.p.y += (f - me.p.y) * damp(24, dt); me.vy = 0; if (f > me.p.y + .5) me.p.y = f - .5; }
-  else { me.ground = false; me.vy -= 20 * dt; me.p.y += me.vy * dt; if (me.p.y <= f) { me.p.y = f; if (me.vy < -4) sound.land(); me.vy = 0; me.ground = true; } }
-  const speed = Math.hypot(me.p.x - old.x, me.p.z - old.z) / dt, pace = clamp(speed / 10.5, 0, 1);
-  const stride = Math.floor(me.phase / Math.PI); me.phase += speed * dt * mix(2.5, 1.35, pace);
-  if (me.ground && speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
-  hero.root.position.copy(me.p); hero.root.rotation.y = playing ? me.face : -.1; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
-  combat(dt); if (playing) magic(dt); hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
+  else { me.ground = false; me.vy -= GRAVITY * dt; me.p.y += me.vy * dt; if (me.p.y <= f) { me.p.y = f; if (me.vy < -4) sound.land(); me.vy = 0; me.ground = true; } }
+}
+// ───────── what the last step looks like, once a frame; k is how far we are into the next step ─────────
+function show(dt, k) {
+  between(me, k, shown.p); let turn = me.face - me.was; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); shown.face = me.face - turn * (1 - k);
+  const pace = clamp(me.speed / 10.5, 0, 1), stride = Math.floor(me.phase / Math.PI); me.phase += me.speed * dt * mix(2.5, 1.35, pace);
+  if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
+  hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.1; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
+  hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
   hero.root.visible = !(fight.safe > 0 && Math.sin(fight.safe * 32) > .35);
   // the camera eases round behind you while you steer, unless you just moved it yourself
-  cam.idle += dt; if (cam.idle > 1.2 && mag > .2) cam.yaw -= ix * dt * .95;
+  cam.idle += dt; if (playing && cam.idle > 1.2 && Math.hypot(move.x, move.y) > .2) cam.yaw -= move.x * dt * .95;
 }
 const eye = new THREE.Vector3(), aim = new THREE.Vector3(); let aimY = null;
 function placeCamera(dt, t) {
-  aimY = aimY === null ? me.p.y : mix(aimY, me.p.y, damp(12, dt));
+  aimY = aimY === null ? shown.p.y : mix(aimY, shown.p.y, damp(12, dt));
   const yaw = playing ? cam.yaw : -.42 + (calm ? 0 : Math.sin(t * .12) * .12), pitch = playing ? cam.pitch : .1, want = playing ? cam.dist : 4.4;
-  aim.set(me.p.x, aimY + 1.45, me.p.z); if (!playing) { aim.x -= Math.cos(yaw) * 1.5; aim.z += Math.sin(yaw) * 1.5; }
+  aim.set(shown.p.x, aimY + 1.45, shown.p.z); if (!playing) { aim.x -= Math.cos(yaw) * 1.5; aim.z += Math.sin(yaw) * 1.5; }
   const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp; let d = want;
-  for (let s = .8; s <= want; s += .3) { const x = aim.x + dx * s, y = aim.y + dy * s, z = aim.z + dz * s; if (blocked(x, z, y)) { d = Math.max(.9, s - .4); break; } }
+  for (let s = .8; s <= want; s += .3) { const x = aim.x + dx * s, y = aim.y + dy * s, z = aim.z + dz * s; if (world.inside(x, z, y)) { d = Math.max(.9, s - .4); break; } }
   cam.now = d < cam.now ? mix(cam.now, d, damp(22, dt)) : mix(cam.now, d, damp(5, dt));
   eye.set(aim.x + dx * cam.now, aim.y + dy * cam.now, aim.z + dz * cam.now); eye.y = Math.max(eye.y, Math.max(ground(eye.x, eye.z), waterAt(eye.x, eye.z)) + .35);
   if (fight.shake > 0 && !calm) { eye.x += Math.sin(t * 71) * .06 * fight.shake; eye.y += Math.cos(t * 83) * .06 * fight.shake; }
@@ -841,19 +852,24 @@ function placeCamera(dt, t) {
   const fov = 55 + (playing ? clamp((Math.hypot(me.vx, me.vz) - 6) * 1.6, 0, 7) : 0); if (Math.abs(fov - camera.fov) > .05) { camera.fov += (fov - camera.fov) * damp(5, dt); camera.updateProjectionMatrix(); }
 }
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-function life(dt, t) {
+function life(dt, t, k) {
   sails.rotation.z = t * .5; rings.forEach((r, i) => { r.rotation.y = t * (i ? -.25 : .2); });
   for (const [m, y, a] of drift) { m.position.y = y + Math.sin(t * .4 + m.position.x) * a; m.rotation.y = t * .015; }
   drift.clouds.rotation.y = t * .002;
   for (const b of balloons) { const a = b.a + t * b.v; b.m.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * .5 + b.a) * 1.5, b.z + Math.sin(a) * b.r); }
   folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, near = Math.hypot(dx, dz) < 5; let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); if (Math.hypot(dx, dz) < 70) pose(p, 0, 0, false, false, t + i * 2, dt); });
   for (const b of beasts) {
-    const dx = b.x - me.p.x, dz = b.z - me.p.z, d = Math.hypot(dx, dz); let v = 0;
+    if (Math.hypot(b.x - me.p.x, b.z - me.p.z) > 90) continue; between(b, k, spot); const v = b.speed;
+    b.m.position.set(spot.x, Math.max(ground(spot.x, spot.z), waterAt(spot.x, spot.z) - .5) + (v ? Math.abs(Math.sin(t * 14)) * .06 : 0), spot.z);
+    let turn = b.a - b.m.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); b.m.rotation.y += turn * damp(8, dt); b.m.rotation.x = !v && b.home === 5 ? Math.max(0, Math.sin(t * 2.2 + b.hx)) * .45 : 0;
+  }
+}
+function roam(dt) { // chickens, sheep and the buffalo
+  for (const b of beasts) {
+    b.px = b.x; b.pz = b.z; const dx = b.x - me.p.x, dz = b.z - me.p.z, d = Math.hypot(dx, dz); let v = 0; if (d > 90) continue;
     if (d < b.shy) { b.a = Math.atan2(dx, dz); v = b.v * 3; b.wait = 1; }
     else if ((b.wait -= dt) < 0) { v = b.v; if ((b.go -= dt) < 0) { b.wait = range(1.5, 6); b.go = range(1, 3); b.a = Math.hypot(b.x - b.hx, b.z - b.hz) > b.home ? Math.atan2(b.hx - b.x, b.hz - b.z) : range(0, 6.28); } }
-    if (v) { b.x += Math.sin(b.a) * v * dt; b.z += Math.cos(b.a) * v * dt; pushOut(b, .3, 0); }
-    const g = ground(b.x, b.z); b.m.position.set(b.x, Math.max(g, waterAt(b.x, b.z) - .5) + (v ? Math.abs(Math.sin(t * 14)) * .06 : 0), b.z);
-    let turn = b.a - b.m.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); b.m.rotation.y += turn * damp(8, dt); b.m.rotation.x = !v && b.home === 5 ? Math.max(0, Math.sin(t * 2.2 + b.hx)) * .45 : 0;
+    b.speed = v; if (v) world.move(b, Math.sin(b.a) * v * dt, Math.cos(b.a) * v * dt);
   }
 }
 
@@ -882,12 +898,13 @@ function drawMap() {
 
 // ───────── main loop ─────────
 let last = 0, frames = 0, slow = 0, here = '';
+const clock = makeClock(step);
 function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
-  let left = Math.min(real, .1); while (left > 1e-5) { const dt = Math.min(left, 1 / 60); time.value += dt; step(dt); left -= dt; }
-  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); monsters.update(dt, me.p, camera, bumped); spells.update(dt, me, t, renderer.domElement.height * .9); arts.update(dt, me); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
-  const g = grass.userData.u; g.me.value.copy(me.p); g.mid.value.set(me.p.x - Math.sin(cam.yaw) * 22, me.p.z - Math.cos(cam.yaw) * 22);
+  const dt = Math.min(real, .1), t = time.value += dt; if (playing) readMove(dt);
+  const k = clock(real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); props.show(k); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);
   if (playing && frames % 3 === 0) {
@@ -903,5 +920,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName }));
-window.lantern = { me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
+window.lantern = { world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

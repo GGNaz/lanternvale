@@ -1,5 +1,6 @@
 // Monsters: duwendes (little forest folk under mushroom caps), tiyanaks (wailing red-eyed imps), tikbalangs (tall horse-headed forest spirits) and the three bosses with their skills.
 import * as THREE from 'three';
+import { between } from './physics.js';
 
 const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
   { ...FOLK, look: 'brown', body: '#a9683a', cloth: '#7d4a3c', size: .95, hp: 30 },
@@ -169,7 +170,7 @@ function tikbalangParts(Batch, king) {
   return p;
 }
 
-export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, painted }) {
+export function makeMonsters({ scene, ground, open, world, sound, Batch, painted }) {
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
   const all = [];
   const forms = {}, form = (type, boss, kind) => forms[type + boss + (kind.look || '')] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, tiyanak: tiyanakParts, tikbalang: tikbalangParts }[type](Batch, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
@@ -177,7 +178,7 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
     const { root, body, mat, joints } = jointedBody(type, !!boss, kind); scene.add(root); const ring = boss && aura(root, boss.aura, 2.5);
     const bar = new THREE.Group(); mesh(bar, new THREE.PlaneGeometry(1, .13), new THREE.MeshBasicMaterial({ color: '#1d2b3a' }), 0, 0, 0, 1); const fill = mesh(bar, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffc53d' }), 0, 0, .01, .94, .07); bar.visible = false; scene.add(bar);
     const tag = new THREE.Sprite(tagMat), max = Math.round(kind.hp * (1 + .35 * (level - 1))), size = kind.size * (type === 'duwende' && !boss ? 1 + .05 * (level - 1) : 1); const tall = boss ? .62 : .34; tag.scale.set(tall * tagMat.userData.wide, tall, 1); tag.visible = false; scene.add(tag);
-    all.push({ type, boss, x, z, y: ground(x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, ring, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 });
+    all.push(world.actor({ r: .32 * size, h: kind.top ?? 1.3 * size, mass: (type === 'tikbalang' ? 160 : 40) * size ** 2, speed: 0, active: false, type, boss, x, z, y: ground(x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, ring, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 }));
   };
   function jointedBody(type, boss, kind) {
     const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body);
@@ -212,9 +213,11 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   const lobs = new THREE.InstancedMesh(ball, new THREE.MeshStandardMaterial({ roughness: .3, emissive: '#ffffff', emissiveIntensity: .12 }), Z); marks.frustumCulled = lobs.frustumCulled = false; marks.count = lobs.count = 0; lobs.setColorAt(0, ZC.set('#fff')); scene.add(marks, lobs);
   const zone = (s, x, z, r, delay, o = {}) => { if (zones.length < Z) zones.push({ x, z, r, delay, t: 0, level: s.level, mult: 1.3, color: '#ff4a2e', splash: '#ffb072', harm: true, ...o }); };
   function runZones(dt, me, onBump) {
-    let lobbed = 0;
     for (let i = zones.length - 1; i >= 0; i--) { const q = zones[i]; q.t += dt; if (q.t < q.delay) continue; zones.splice(i, 1); if (!q.harm) continue;
-      const y = ground(q.x, q.z), dx = me.x - q.x, dz = me.z - q.z, d = Math.hypot(dx, dz); splash({ x: q.x, y, z: q.z, kind: { body: q.color2 ?? q.color, core: q.splash } }, q.r > 3 ? 26 : 8); if (d < 22) sound.boom(); if (d < q.r + .25 && me.y - y < 1.1) onBump(dx / (d || 1), dz / (d || 1), q.level, q.mult); }
+      const y = ground(q.x, q.z), dx = me.x - q.x, dz = me.z - q.z, d = Math.hypot(dx, dz); splash({ x: q.x, y, z: q.z, kind: { body: q.color2 ?? q.color, core: q.splash } }, q.r > 3 ? 26 : 8); world.blast(q.x, y, q.z, q.r, q.r > 3 ? 260 : 130); if (d < 22) sound.boom(); if (d < q.r + .25 && me.y - y < 1.1) onBump(dx / (d || 1), dz / (d || 1), q.level, q.mult); }
+  }
+  function showZones() {
+    if (!zones.length && !marks.count) return; let lobbed = 0;
     zones.forEach((q, i) => { const y = ground(q.x, q.z), k = q.t / q.delay; marks.setMatrixAt(i, ZM.makeScale(q.r, 1, q.r).setPosition(q.x, y + .12, q.z)); ZC.set(q.color).toArray(tones, i * 3); fills[i] = k;
       if (q.from) { const r = q.lob ?? .3; lobs.setMatrixAt(lobbed, ZM.makeScale(r, r, r).setPosition(q.from.x + (q.x - q.from.x) * k, q.from.y + (y - q.from.y) * k + Math.sin(k * Math.PI) * 4.5, q.from.z + (q.z - q.from.z) * k)); lobs.setColorAt(lobbed++, ZC.set(q.color2 ?? q.color)); } });
     marks.count = zones.length; lobs.count = lobbed; if (zones.length) { marks.instanceMatrix.needsUpdate = disc.attributes.tone.needsUpdate = disc.attributes.fill.needsUpdate = true; } if (lobbed) { lobs.instanceMatrix.needsUpdate = true; lobs.instanceColor.needsUpdate = true; }
@@ -223,7 +226,7 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   // bits that fly off when a monster is hit or defeated
   const N = 90, drops = new THREE.InstancedMesh(ball, new THREE.MeshStandardMaterial({ roughness: .2 }), N), bits = Array.from({ length: N }, () => ({ life: 0 })), M = new THREE.Matrix4(), col = new THREE.Color(); let next = 0;
   drops.frustumCulled = false; bits.forEach((_, i) => { drops.setMatrixAt(i, M.makeScale(0, 0, 0)); drops.setColorAt(i, col.set('#fff')); }); scene.add(drops);
-  const splash = (s, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3.5; Object.assign(bits[next], { x: s.x, y: s.y + .5, z: s.z, vx: Math.cos(a) * v, vy: 2 + Math.random() * 4, vz: Math.sin(a) * v, life: .7, r: (.05 + Math.random() * .1) * (s.boss ? 2 : 1) }); drops.setColorAt(next, col.set(i % 3 ? s.kind.body : s.kind.core)); next = (next + 1) % N; } drops.instanceColor.needsUpdate = true; };
+  const splash = (s, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3.5; Object.assign(bits[next], { on: true, x: s.x, y: s.y + .5, z: s.z, vx: Math.cos(a) * v, vy: 2 + Math.random() * 4, vz: Math.sin(a) * v, life: .7, r: (.05 + Math.random() * .1) * (s.boss ? 2 : 1) }); drops.setColorAt(next, col.set(i % 3 ? s.kind.body : s.kind.core)); next = (next + 1) % N; } drops.instanceColor.needsUpdate = true; };
 
   // every kind of harm goes through here
   let power = 1; // rises with the hero's level
@@ -244,7 +247,7 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
     }
     return hits;
   }
-  const nearest = (p, r) => all.filter(s => !s.dead).map(s => [s, Math.hypot(s.x - p.x, s.z - p.z)]).filter(e => e[1] < r).sort((a, b) => a[1] - b[1])[0]?.[0];
+  function nearest(p, r) { let best, near = r; for (const s of all) if (!s.dead) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < near) { near = d; best = s; } } return best; }
 
   // run in, wind up, then swing or lunge
   function prowl(s, dt, me, dx, dz, d, hunt, away, onBump) {
@@ -285,8 +288,9 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
     return false;
   }
   // joints
+  let e = 0; const to = (o, v, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * e; };
   function animate(s, dt, speed) {
-    const j = s.joints, e = 1 - Math.exp(-16 * dt), to = (o, v, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * e; }, horse = s.type === 'tikbalang', busy = s.state === 'skill'; s.phase += Math.max(speed, 0) * dt * (horse ? 1.9 : 3.4) / Math.sqrt(s.size);
+    e = 1 - Math.exp(-16 * dt); const j = s.joints, horse = s.type === 'tikbalang', busy = s.state === 'skill'; s.phase += Math.max(speed, 0) * dt * (horse ? 1.9 : 3.4) / Math.sqrt(s.size);
     const sw = Math.sin(s.phase), amp = Math.min(1, speed / 3.5) * .85;
     if (horse) {
       const paw = busy && s.doing === 'charge' && s.st < s.length, wind = s.state === 'wind' || paw, hit = s.state === 'swing', cry = busy && s.doing === 'neigh', gallop = busy && s.doing === 'charge' && !paw;
@@ -302,25 +306,41 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   }
 
   let danger = 0, foe = null;
-  function update(dt, me, camera, onBump) {
-    danger = 0; foe = null; auraTime.value += dt; runZones(dt, me, onBump);
+  // the rules, one fixed step at a time: what each monster decides, and where that takes it
+  function step(dt, me, onBump) {
+    danger = 0; foe = null; runZones(dt, me, onBump);
     for (const s of all) {
-      const far = Math.hypot(me.x - s.x, me.z - s.z) > 75; if (far && !s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
-      if (s.dead) { s.dead -= dt; if (s.dead <= 0 && Math.hypot(me.x - s.hx, me.z - s.hz) > 6) { Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: ground(s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 3 }); s.root.visible = true; } else s.dead = Math.max(s.dead, .01); continue; }
-      s.root.visible = true; const dx = me.x - s.x, dz = me.z - s.z, d = Math.hypot(dx, dz), away = Math.hypot(s.x - s.hx, s.z - s.hz), hunt = d < (s.boss ? 18 : s.kind.sight ?? 8.5) && Math.hypot(me.x - s.hx, me.z - s.hz) < (s.boss ? 19 : 20);
+      if (s.dead) {
+        s.active = false; s.dead -= dt; if (s.dead > 0) continue; if (Math.hypot(me.x - s.hx, me.z - s.hz) < 6) { s.dead = .01; continue; }
+        Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: ground(s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 3 }); s.px = s.x; s.py = s.y; s.pz = s.z;
+      }
+      const dx = me.x - s.x, dz = me.z - s.z, d = Math.hypot(dx, dz); s.active = d < 75; if (!s.active) continue; // too far away to matter
+      const away = Math.hypot(s.x - s.hx, s.z - s.hz), hunt = d < (s.boss ? 18 : s.kind.sight ?? 8.5) && Math.hypot(me.x - s.hx, me.z - s.hz) < (s.boss ? 19 : 20);
       if (hunt || s.state === 'skill') danger = 1; if (s.boss) { if (hunt || s.state === 'skill') foe = s; else if (s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.max * .12 * dt); }
-      const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, dx, dz, d, onBump) : false, ox = s.x, oz = s.z;
-      if (s.frozen > 0 && (s.frozen -= dt) <= 0) thaw(s);
-        const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.doing === 'charge' && s.st > s.length;
-        const mx = (run ? Math.sin(s.a) * run : 0) + s.vx, mz = (run ? Math.cos(s.a) * run : 0) + s.vz, nx = s.x + mx * dt, nz = s.z + mz * dt; if (ground(nx, nz) > .05 && Math.hypot(nx, nz) < 206) { s.x = nx; s.z = nz; } if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } pushOut(s, .32 * s.size, s.y); if (!(busy && s.doing === 'leap')) s.y = ground(s.x, s.z);
-        if (!icy) animate(s, dt, Math.min(12, Math.hypot(s.x - ox, s.z - oz) / dt)); const near = .33 * s.size + .3; if (d < near && !dash && d > .01) { me.x += dx / d * (near - d); me.z += dz / d * (near - d); }
-      s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
-      const t = performance.now() / 1000 + s.hx, wob = icy ? 0 : busy && s.doing === 'leap' ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin(t * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
-      let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(s.x, s.y, s.z); if (s.ring) s.ring.position.y = ground(s.x, s.z) - s.y + .13; s.mat.emissiveIntensity = s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
-      s.tag.visible = s !== foe && d < (s.boss ? 45 : 24) && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(s.x, s.y + s.top + .4, s.z);
-      s.bar.visible = s.hp < s.max && !s.boss; if (s.bar.visible) { s.bar.position.set(s.x, s.y + s.top + .12, s.z); s.bar.quaternion.copy(camera.quaternion); const f = Math.max(0, s.hp / s.max); s.fill.scale.x = .94 * f; s.fill.position.x = -.47 * (1 - f); }
+      const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, dx, dz, d, onBump) : false, leap = busy && s.doing === 'leap' && s.state === 'skill'; if (icy && (s.frozen -= dt) <= 0) thaw(s);
+      const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.doing === 'charge' && s.st > s.length; s.ghost = dash || leap;
+      if (!leap) {
+        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, dry = ground(s.x + mx, s.z + mz) > .05 && Math.hypot(s.x + mx, s.z + mz) < 206; // stays out of the water and inside the valley
+        world.move(s, dry ? mx : 0, dry ? mz : 0); if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } s.y = ground(s.x, s.z);
+      }
+      s.speed = Math.min(12, Math.hypot(s.x - s.px, s.z - s.pz) / dt);
     }
-    bits.forEach((b, i) => { if (b.life <= 0) return; b.life -= dt; b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const r = b.life > 0 ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; });
+    for (const b of bits) if (b.life > 0) { b.life -= dt; b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.vy < 0) { const g = ground(b.x, b.z) + b.r; if (b.y < g) { b.y = g; b.vy *= -.4; b.vx *= .6; b.vz *= .6; } } }
   }
-  return { all, setPower(v) { power = v; }, hurt, strike, nearest, update, calm() { zones.length = 0; for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; } }, get danger() { return danger; }, get boss() { return foe; } };
+  // the picture, once a frame: k is how far we are into the next step
+  const at = { x: 0, y: 0, z: 0 };
+  function show(dt, k, me, camera) {
+    auraTime.value += dt; showZones(); const now = performance.now() / 1000;
+    for (const s of all) {
+      if (!s.active || s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
+      between(s, k, at); s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.doing === 'leap', d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
+      s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
+      const wob = icy ? 0 : leap ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin((now + s.hx) * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
+      let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(at.x, at.y, at.z); if (s.ring) s.ring.position.y = ground(at.x, at.z) - at.y + .13; s.mat.emissiveIntensity = s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
+      s.tag.visible = s !== foe && d < (s.boss ? 45 : 24) && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(at.x, at.y + s.top + .4, at.z);
+      s.bar.visible = s.hp < s.max && !s.boss; if (s.bar.visible) { s.bar.position.set(at.x, at.y + s.top + .12, at.z); s.bar.quaternion.copy(camera.quaternion); const f = Math.max(0, s.hp / s.max); s.fill.scale.x = .94 * f; s.fill.position.x = -.47 * (1 - f); }
+    }
+    for (let i = 0; i < N; i++) { const b = bits[i]; if (!b.on) continue; b.on = b.life > 0; const r = b.on ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; }
+  }
+  return { all, setPower(v) { power = v; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; } }, get danger() { return danger; }, get boss() { return foe; } };
 }

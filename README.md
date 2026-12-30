@@ -55,6 +55,8 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 - `index.html`, `style.css`: page and on-screen controls
 - `game.js`: world, input, camera, combat and main loop
+- `physics.js`: fixed-step physics (collisions, gravity, friction, bounce, mass, stacking), with no drawing or game rules in it
+- `tests/physics.test.mjs`: physics checks, run with `node --test tests/physics.test.mjs`
 - `hero.js`: the wizard, and how both characters move
 - `wolf.js`: the swordsman, a wolf warrior
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, bosses and their skills

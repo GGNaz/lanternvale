@@ -87,6 +87,7 @@ export const sound = {
   wave: go(t => { hiss(t, .4, .4, 900, 5200, 'bandpass', 1.6); note('sine', 420, t, .35, .14, .01, fx, 2); }),
   slam: go(t => { note('sine', 120, t, .6, .8, .003, fx, .3); hiss(t, .55, .6, 1400, 90, 'lowpass'); note('square', 1500, t, .1, .08, .002, fx, .7); }),
   fizzle: go(t => { hiss(t, .14, .14, 1200, 350); note('triangle', 210, t, .14, .12, .005, fx, .6); }),
+  knock: go((t, v, soft) => { note('triangle', jitter(soft ? 330 : 165), t, .09, .3 * v, .002, fx, .6); hiss(t, .05, .25 * v, soft ? 1500 : 700, 300, 'bandpass', 1.4); }),
   jump: go(t => { note('sine', 270, t, .16, .16, .008, fx, 1.8); hiss(t, .12, .1, 700, 1600); }),
   land: go(t => { note('sine', 110, t, .12, .3, .003, fx, .5); hiss(t, .1, .16, 700, 250, 'lowpass'); }),
   step: go((t, ground) => { if (ground === 'water') hiss(t, .2, .16, jitter(900), 1700, 'bandpass', 1); else if (ground === 'stone') { hiss(t, .045, .2, jitter(2100), 1300, 'bandpass', 2); note('sine', 150, t, .05, .12, .002, fx, .6, false); } else hiss(t, ground === 'grass' ? .1 : .07, .13, jitter(ground === 'grass' ? 2600 : 900), 500, 'bandpass', .8); }),
