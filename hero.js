@@ -197,10 +197,12 @@ export function makeHero(scene, type = 'sword') {
   scene.add(root);
 
   let drawn = 0, blink = 2, charm = 0;
-  // a weapon won from a boss is a little larger and glows in its own colour
-  function wear(color, tier) {
-    if (!tier) return; const size = 1 + tier * .04; charm = .16 + tier * .05;
-    edgeMat.color.set(color); if (blade) blade.scale.setScalar(size); if (bow) { bow.scale.setScalar(size); light.color.set(color); } if (staff) { staff.scale.setScalar(size); flame.material.color.set(color); flame.children[0].material.color.set(color); }
+  // a weapon from a boss or the shop is a little larger and glows in its own colour
+  const plain = [edgeMat, light, flame?.material, flame?.children[0].material].map(m => m && [m, m.color.clone()]).filter(Boolean);
+  function wear(color, bonus = 0) {
+    const size = 1 + bonus * .36; charm = color ? .16 + bonus * .45 : 0; for (const o of [blade, bow, staff]) o?.scale.setScalar(size);
+    if (!color) { for (const [m, c] of plain) m.color.copy(c); return; }
+    for (const [m] of plain) m.color.set(color);
   }
   /* swing: null, or { combo: 0|1|2, u: 0..1 }; cast: null, or { pose: 'aim'|'sky', u: 0..1 } */
   function act(swing, cast, ready, t, dt) {

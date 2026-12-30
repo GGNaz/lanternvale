@@ -23,11 +23,13 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Jump | Space | Jump button |
 | Attack | Click or J | Attack button |
 | Skills | 1 to 4 | Round skill buttons |
+| Bag | B | Bag button |
+| Shop | E near 7 Evelyn | Shop button |
 | Sound | M | Sound button |
 
 ## Characters
 
-Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and weapon.
+Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and bag.
 
 | | Swordsman | Diwata Archer | Wizard |
 |---|---|---|---|
@@ -57,20 +59,26 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 | King Shokoy, shokoy boss in Mirror Lake | 20 | Whirlpool, rolling tide |
 | King Tikbalang, tikbalang boss | 25 | Charge, thunder neigh |
 
-## Loot
+## Loot, bag and shop
 
-Every monster drops gold coins, and higher levels drop more: about 6 gold at level 1, 26 at level 10 and 48 at level 20. Walk near the coins to collect them.
+Every monster drops gold coins, and higher levels drop more: about 6 gold at level 1, 26 at level 10 and 48 at level 20. Walk near the coins to collect them. Half the time a boss drops its weapon, made for the character you are playing. Otherwise it drops a pile of gold worth ten times as much as a normal monster's.
 
-Bosses drop either a weapon for the character you are playing or a pile of gold worth ten times as much. The chance is half and half. A boss whose weapon is no better than yours always drops gold. Picking up a weapon equips it.
+All loot goes into the **Bag** (B), which has 10 slots. Gold takes one slot, however much you have. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
 
-| Boss | Swordsman | Diwata Archer | Wizard | Damage |
-|---|---|---|---|---|
-| King Duwende | Mosscap Blade | Mosscap Bow | Mosscap Staff | +10% |
-| King Tiyanak | Wailing Blade | Wailing Bow | Wailing Staff | +20% |
-| King Shokoy | Tidebreaker Blade | Tidebreaker Bow | Tidebreaker Staff | +30% |
-| King Tikbalang | Stormhoof Blade | Stormhoof Bow | Stormhoof Staff | +45% |
+**7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
-Gold and weapons are saved for each character.
+| Weapon | Damage | Where | Price |
+|---|---|---|---|
+| Bamboo | +5% | 7 Evelyn | 60 |
+| Mosscap | +10% | King Duwende | |
+| Steel | +15% | 7 Evelyn | 450 |
+| Wailing | +20% | King Tiyanak | |
+| Moonlit | +25% | 7 Evelyn | 1,300 |
+| Tidebreaker | +30% | King Shokoy | |
+| Starfall | +38% | 7 Evelyn | 3,000 |
+| Stormhoof | +45% | King Tikbalang | |
+
+Each comes as a blade, bow or staff. Gold and the bag are saved for each character.
 
 ## Files
 
@@ -83,7 +91,9 @@ Gold and weapons are saved for each character.
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
 - `cat.js`: the archer, a cat diwata
 - `bow.js`: the archer's arrows and skills
-- `loot.js`: gold, boss weapons and picking them up
+- `loot.js`: gold, weapons and picking them up
+- `bag.js`: the bag, and buying and selling
+- `shop.js`: the 7 Evelyn store and its sign
 - `tutorial.js`: the first-time tutorial
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills

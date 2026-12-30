@@ -5,7 +5,9 @@ import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeTutorial } from './tutorial.js';
-import { makeLoot, WEAPONS, weaponName } from './loot.js';
+import { makeLoot, ITEMS, SLOTS, PRIZES, itemName } from './loot.js';
+import { makeBag } from './bag.js';
+import { buildShop } from './shop.js';
 import { makeShots, SHOTS } from './bow.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
@@ -34,7 +36,9 @@ const PATHS = [
   [[0, 6], [44, -4], [78, -26]],
   [[0, -82], [-55, -84], [-100, -102], [-116, -108]],
 ];
+const SHOP = { x: -9.5, z: 80 };
 const PLACES = [
+  ['7 Evelyn', SHOP.x, SHOP.z, 8, 'shop'],
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Shokoy Deep', 99, -65, 14, true], ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
   ['Kabute Hollow', 90, -130, 20, true], ['Hikbi Thicket', 152, 112, 24, true], ['Balete Grove', -96, 162, 24, true], ['Tiyanak Fields', 122, 86, 30], ['Tikbalang Woods', -146, 98, 38],
@@ -335,6 +339,7 @@ house(17, 78, -Math.PI / 2, 9, 7, '#c8553d'); house(-15, 40, Math.PI / 2, 8, 7, 
 house(34, 74, Math.PI, 8, 7, '#2f8a8f'); house(52, 70, Math.PI + .3, 9, 7, '#c8553d'); house(38, 43, 0, 8, 7, '#8d5a97'); house(58, 34, .4, 8, 7, '#d98032');
 house(-15, 16, Math.PI / 2, 7.5, 7, '#c8553d'); house(17, 14, -Math.PI / 2, 7.5, 7, '#2f8a8f'); house(-40, 66, Math.PI, 8, 7, '#d98032');
 stall(9, 96, -Math.PI / 2, '#e4573d'); stall(-9, 66, Math.PI / 2, '#2f8a8f'); stall(24, 51, 0, '#ffb52e');
+const shop = buildShop({ town, glow, scene, block, ground, ...SHOP, ry: 1.2 });
 for (const [x, z] of [[-5, 125], [6, 108], [-1, 74], [9, 66], [-5, 46], [5, 24], [-5, 4], [5, -14], [-5, -30], [5, -68], [-5, -86], [5, -102], [28, 64], [50, 52], [82, 34], [-28, 49], [-52, 44], [-60, -80], [40, 1]]) lantern(x, z);
 fence(-5.5, 150, -5.5, 104); fence(-5.5, 104, -9, 100); fence(6, 150, 6, 116); fence(-5, 34, -5, 22); fence(8, 104, 30, 104); fence(30, 104, 30, 88); fence(5, -8, 5, -26); fence(-26, 60, -8, 63);
 { // well and plaza
@@ -568,6 +573,7 @@ const folk = [
   [-6, -110, .3, { hair: '#4c3322', coat: '#17808a', trim: '#ffc53d', legs: '#f4ead2' }], [6, -110, -.3, { hair: '#b98d4f', coat: '#17808a', trim: '#ffc53d', legs: '#f4ead2', skin: '#c98d62' }],
   [-70, 55, 1.6, { hair: '#d8d3c8', coat: '#c9a05e', trim: '#7a4e2d', skin: '#d79c6d' }],
 ].map(([x, z, a, look]) => { const p = person(look); p.root.position.set(x, ground(x, z), z); p.root.rotation.y = a; p.face = a; post(x, z, .3); return p; });
+{ const k = shop.keeper, p = person({ hair: '#2a1b18', coat: '#e2231a', trim: '#0b7a4b', skin: '#c98d62' }); p.root.position.set(k.x, k.y, k.z); p.root.rotation.y = p.face = 1.2; folk.push(p); } // Evelyn, behind the hatch
 
 // ───────── animals ─────────
 const beasts = [];
@@ -615,7 +621,7 @@ const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9 };
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, weapon: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
 const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
@@ -647,14 +653,16 @@ function combat(dt) {
   }
   if (fight.hp < maxHp() && (fight.rest += dt) > 7) { const before = Math.ceil(fight.hp); fight.hp = Math.min(maxHp(), fight.hp + maxHp() * .06 * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
 }
+// the bag and the shop; the game waits while either is open
+const bag = makeBag({ $, fight, kind: () => kind, sound, logo: shop.sign, onChange() { save(); showLoot(); }, onToggle(open) { letGo(); hud.inert = open; } });
+const atShop = () => Math.hypot(me.p.x - shop.front.x, me.p.z - shop.front.z) < 3.2;
 // experience: the bar runs from 0% to 100%, then the hero gains a level and the rest carries over
 const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
 function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; setPower(); }
-const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (WEAPONS[fight.weapon - 1]?.bonus ?? 0)));
-// gold and the weapon in hand, under the bars
+const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.bag[fight.held]]?.bonus ?? 0)));
+// the weapon in hand and the bag button
 function showLoot() {
-  const w = WEAPONS[fight.weapon - 1], el = $('weapon'); $('coins').textContent = fight.gold.toLocaleString('en-US'); el.hidden = !w;
-  if (w) { el.textContent = `${weaponName(kind, fight.weapon)} +${Math.round(w.bonus * 100)}%`; el.style.setProperty('--glow', w.color); hero.wear(w.color, fight.weapon); } setPower();
+  const w = ITEMS[fight.bag[fight.held]]; hero.wear(w?.color, w?.bonus); setPower(); bag.draw();
 }
 function gainExp(n) {
   fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
@@ -663,24 +671,28 @@ function gainExp(n) {
 }
 // one saved character of each kind, kept in this browser
 let heroName = '', saves = {};
-const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, weapon: fight.weapon }; keep(); };
+const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], held: fight.held }; keep(); };
+const packed = s => { // before the bag, a save only held the number of its one weapon
+  const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : PRIZES[s.weapon - 1] ? [PRIZES[s.weapon - 1]] : [], held = Array.isArray(s.bag) ? s.held : list.length - 1; return { bag: list, held: Number.isInteger(held) && list[held] ? held : -1 };
+};
 const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
 try {
   const all = JSON.parse(localStorage.getItem('lanternvale-heroes')) || {}, old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old && !all.sword) all.sword = { ...old, name: '' }; // progress from before characters had names
-  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), weapon: WEAPONS[s.weapon - 1] ? s.weapon : 0 }; }
+  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s) }; }
   if (saves[all.last]) saves.last = all.last;
 } catch {}
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
-  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); loot.drop(h, kind, fight.weapon); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
+  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); loot.drop(h, kind); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const spells = makeSpells({ surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
 const arts = makeArts({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
 const loot = makeLoot({ scene, surface, blocked: world.inside, sound, fx: spells.fx,
+  goldRoom: () => bag.goldRoom(), onFull() { sound.fizzle(); say('Your bag is full', 2500); },
   onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+${n} gold`, 'gold'); },
-  onWeapon(tier) { fight.weapon = tier; save(); showLoot(); sound.levelUp(); say(`${weaponName(kind, tier)}! Damage +${Math.round(WEAPONS[tier - 1].bonus * 100)}%`, 5000); } });
+  onWeapon(id) { if (!bag.hasRoom()) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${itemName(kind, id)}! Damage +${Math.round(ITEMS[id].bonus * 100)}%` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
 const shots = makeShots({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
@@ -760,7 +772,10 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); if (playing) cam.dis
 stage.addEventListener('contextmenu', e => e.preventDefault());
 const GAME = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyJ', 'Digit1', 'Digit2', 'Digit3', 'Digit4']);
 addEventListener('keydown', e => {
-  if (!playing || e.ctrlKey || e.metaKey || e.altKey || !GAME.has(e.code)) return;
+  if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (bag.mode) { if (['Escape', 'KeyB', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); bag.close(); } return; }
+  if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && atShop()) return bag.open('shop');
+  if (!GAME.has(e.code)) return;
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
   e.preventDefault(); if (e.code === 'KeyJ' && !e.repeat) attack(); if (e.code.startsWith('Digit') && !e.repeat) castSpell(e.code.at(-1) - 1); if (e.code === 'Space' && !e.repeat) input.jump = true; input.keys.add(e.code);
 });
@@ -768,7 +783,7 @@ addEventListener('keyup', e => input.keys.delete(e.code));
 const letGo = () => { input.keys.clear(); looks.clear(); joyId = null; input.jx = input.jy = 0; setJoy(...home); };
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo);
 const press = (id, fn) => { $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); }); $(id).addEventListener('click', e => { if (!e.detail) fn(); }); };
-press('hit', attack);
+press('hit', attack); $('bag').addEventListener('click', () => bag.open('bag')); $('visit').addEventListener('click', () => bag.open('shop'));
 press('jump', () => { input.jump = true; });
 press('run', () => { input.sprint = !input.sprint; $('run').setAttribute('aria-pressed', input.sprint); });
 
@@ -785,7 +800,7 @@ $('full').addEventListener('click', e => { e.currentTarget.blur(); fullscreen(fa
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
   kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
-  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, weapon: s?.weapon ?? 0, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...s?.bag ?? []], held: s?.held ?? -1, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
@@ -800,7 +815,7 @@ function create() {
 }
 const move = { x: 0, y: 0, sprint: false }; // what the player is asking for
 let lesson = 0; // where to pick the tutorial up after the page was updated
-const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound, kind: () => kind, onEnd(skipped) { if (skipped) hintKeys(); else { say('You are ready. Walk over loot to pick it up!', 4000); sound.levelUp(); } } });
+const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound, kind: () => kind, onEnd(skipped) { if (skipped) hintKeys(); else { say('You are ready. Spend your loot at 7 Evelyn!', 5000); sound.levelUp(); } } });
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
@@ -910,9 +925,9 @@ function drawMap() {
   const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
   const span = s / z; c.drawImage(mapImg, (me.p.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
   c.strokeStyle = '#33241a'; c.lineWidth = 5; c.lineJoin = 'round';
-  for (const [, x, y, , boss] of PLACES) { // places are gold houses, bosses are red crowns; far ones wait at the rim
+  for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, bosses are red crowns; far ones wait at the rim
     let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
-    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = boss ? '#f0503f' : '#ffc53d'; c.fill(); c.fillStyle = boss ? '#ffd9a0' : '#7a4a12'; c.fillRect(boss ? -11 : -3, boss ? 5 : 3, boss ? 22 : 6, boss ? 3 : 8); c.restore();
+    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = boss === true ? '#f0503f' : boss ? '#2fae6a' : '#ffc53d'; c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
   }
   c.save(); c.translate(mid, mid); c.rotate(Math.PI - me.face); c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath(); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore();
 }
@@ -923,12 +938,13 @@ const clock = makeClock(step);
 function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
-  const dt = Math.min(real, .1), t = time.value += dt; if (playing) readMove(dt);
-  const k = clock(real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const dt = Math.min(real, .1), t = time.value += dt; if (playing && !bag.mode) readMove(dt);
+  const k = clock(bag.mode ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);
   if (playing && frames % 3 === 0) {
+    const near = atShop(); if ($('visit').hidden === near) $('visit').hidden = !near;
     drawMap(); const p = PLACES.find(([, x, z, r]) => Math.hypot(me.p.x - x, me.p.z - z) < r)?.[0] || ''; if (p && p !== here) say(p); here = p;
   }
   // on slower devices, trade sharpness and grass for smoothness
@@ -941,5 +957,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { loot, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
+window.lantern = { loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);
