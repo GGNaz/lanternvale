@@ -1,27 +1,28 @@
-// The two heroes share one body. The swordsman: auburn hair, teal scarf, katana. The wizard: pale hair, tall hat, robes, lantern staff.
+// The two heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in wolf.js.
 import * as THREE from 'three';
 import { KIND, painted } from './paint.js';
+import { WOLF, makeWolf } from './wolf.js';
 
 const SKIN = '#f3bf96', GOLD = '#ffc53d', STEEL = '#dce6ee';
 const LOOKS = {
-  sword: { HAIR: '#a8431d', LINEN: '#f3e7cc', TEAL: '#0e6f7c', PLUM: '#57465e', HIDE: '#75452a', DARK: '#4a2c1c', brow: '#7d2f14', eyes: ['#123c5c', '#2388a8', '#7fe0dc'], freckles: true },
-  wizard: { HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'], freckles: false },
+  sword: WOLF,
+  wizard: { HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'] },
 };
-const HAIRS = Object.values(LOOKS).map(l => l.HAIR), CLOTHS = ['#0e6f7c', '#6a3a94', '#4650a3'];
+const HAIRS = [LOOKS.wizard.HAIR, ...WOLF.fur], CLOTHS = ['#6a3a94', '#4650a3', ...WOLF.cloth], METALS = [GOLD, STEEL, ...WOLF.metal];
 const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.includes(c) ? .62 : .85, side: CLOTHS.includes(c) ? THREE.DoubleSide : THREE.FrontSide },
-  { mode: 'part', kind: HAIRS.includes(c) ? KIND.wood : c === GOLD || c === STEEL ? KIND.metal : 0, strength: c === SKIN ? .3 : HAIRS.includes(c) ? 1 : .8 });
+  { mode: 'part', kind: HAIRS.includes(c) ? KIND.wood : METALS.includes(c) ? KIND.metal : 0, strength: c === SKIN || c === WOLF.skin ? .3 : HAIRS.includes(c) ? 1 : .8 });
 const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
 ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normalize(normal)*.0055;'); };
 
 const v3 = p => new THREE.Vector3(...p);
 // a smooth turned form from [radius, height] pairs, bottom to top
-function turned(profile, sx = 1, sz = 1, from = 0, sweep = Math.PI * 2) {
-  const pts = new THREE.SplineCurve(profile.map(p => new THREE.Vector2(...p))).getPoints(profile.length * 4).map(p => (p.x = Math.max(.0005, p.x), p));
-  return new THREE.LatheGeometry(pts, 24, from, sweep).scale(sx, 1, sz);
+function turned(profile, sx = 1, sz = 1, from = 0, sweep = Math.PI * 2, steps = 4, sides = 24) {
+  const pts = new THREE.SplineCurve(profile.map(p => new THREE.Vector2(...p))).getPoints(profile.length * steps).map(p => (p.x = Math.max(.0005, p.x), p));
+  return new THREE.LatheGeometry(pts, sides, from, sweep).scale(sx, 1, sz);
 }
 // a tapering lock of hair along a curve
-function lock(points, width, thick = .5) {
-  const curve = new THREE.CatmullRomCurve3(points.map(v3)), n = 9, m = 8, f = curve.computeFrenetFrames(n), pos = [], uv = [], idx = [];
+function lock(points, width, thick = .5, n = 9, m = 8) {
+  const curve = new THREE.CatmullRomCurve3(points.map(v3)), f = curve.computeFrenetFrames(n), pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, p = curve.getPointAt(t), w = width * Math.sqrt(Math.max(0, 1 - t ** 2.4)) * (.55 + .45 * Math.min(1, t * 4)) + .0008;
     const out = p.clone().sub(new THREE.Vector3(0, .2, -.02)); out.addScaledVector(f.tangents[i], -out.dot(f.tangents[i])).normalize(); const side = out.clone().cross(f.tangents[i]).negate();
@@ -40,10 +41,10 @@ function join(list) {
 function face(mood, look) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   const line = (w, col, ...p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
+  if (look.wolf) for (const s of [-1, 1]) { const b = g.createRadialGradient(256 + s * 150, 400, 20, 256 + s * 130, 400, 120); b.addColorStop(0, '#e8d8b8'); b.addColorStop(.6, '#e8d8b8cc'); b.addColorStop(1, '#e8d8b800'); g.fillStyle = b; g.fillRect(0, 260, 512, 252); }
   for (const s of [-1, 1]) {
     const b = g.createRadialGradient(256 + s * 122, 322, 4, 256 + s * 122, 322, 46); b.addColorStop(0, '#e8745a44'); b.addColorStop(1, '#e8745a00'); g.fillStyle = b; g.fillRect(0, 250, 512, 150);
-    g.fillStyle = '#b8623e88'; if (look.freckles) for (const [x, y] of [[88, 306], [106, 318], [124, 304], [112, 334], [72, 322]]) { g.beginPath(); g.arc(256 + s * x, y, 3.6, 0, 7); g.fill(); }
-    g.save(); g.translate(256 + s * 96, 262); g.scale(s, 1);
+    g.save(); g.translate(256 + s * 96, 262); g.scale(s, look.wolf ? .8 : 1);
     if (mood === 'blink') { line(11, '#3a1d1c', -46, 6, 4, 34, 50, 0); }
     else {
       const top = mood === 'fierce' ? -28 : -39;
@@ -53,24 +54,19 @@ function face(mood, look) {
       g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11, -16, 9, 12, 0, 0, 7); g.fill(); g.beginPath(); g.arc(s * 12, 20, 5.5, 0, 7); g.fill(); g.restore();
       line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32);
     }
-    if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
+    if (look.wolf) mood === 'fierce' ? line(26, look.brow, -56, -30, -12, -62, 58, -84) : line(24, look.brow, -52, -50, -6, -80, 58, -84); else if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
     g.restore();
   }
+  if (!look.wolf) { // the wolf's nose and mouth are modelled
   line(5, '#c07a55', 252, 318, 262, 326, 268, 318);
   if (mood === 'fierce') { g.fillStyle = '#6d2320'; g.beginPath(); g.moveTo(222, 366); g.quadraticCurveTo(256, 354, 292, 364); g.quadraticCurveTo(284, 408, 256, 408); g.quadraticCurveTo(230, 406, 222, 366); g.fill(); g.fillStyle = '#e8837a'; g.beginPath(); g.ellipse(257, 398, 18, 9, 0, 0, 7); g.fill(); }
   else line(6.5, '#8d3f31', 222, 366, 260, 392, 300, 358);
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function makeHero(scene, type = 'sword') {
-  const look = LOOKS[type], { HAIR, LINEN, TEAL, PLUM, HIDE, DARK } = look, wizard = type === 'wizard';
-  const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
-  const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); p.add(m); return m;
-  };
-  const S = new THREE.SphereGeometry(1, 20, 14), ring = (r, t) => new THREE.TorusGeometry(r, t, 8, 24), soft = (w, h, d) => { const s = new THREE.Shape(), r = Math.min(w, h) * .28; s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return new THREE.ExtrudeGeometry(s, { depth: d * .5, bevelSize: d * .2, bevelThickness: d * .25, bevelSegments: 2 }).translate(0, 0, -d * .25); };
-  const hips = grp(root, 0, .88, 0), chest = grp(hips, 0, .04, 0);
-
+function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }) {
+  const { HAIR, LINEN, TEAL, PLUM, HIDE, DARK } = LOOKS.wizard;
   // body: linen tunic, open teal waistcoat, wide belt, pouches
   part(hips, turned([[.02, -.13], [.12, -.11], [.158, -.02], [.14, .07]], 1.06, .84), PLUM);
   part(chest, turned([[.135, .02], [.132, .1], [.162, .24], [.186, .35], [.165, .43], [.075, .485], [.055, .52]], 1.12, .74), LINEN);
@@ -86,11 +82,7 @@ export function makeHero(scene, type = 'sword') {
   const skull = new THREE.SphereGeometry(1, 40, 28), P = skull.attributes.position;
   for (let i = 0; i < P.count; i++) { let x = P.getX(i) * .176, y = P.getY(i) * .198, z = P.getZ(i) * .176; const t = Math.max(0, -y / .198); x *= 1 - .31 * t ** 2.1; z *= z < 0 ? 1 - .4 * t : 1 - .16 * t ** 2.4; P.setXYZ(i, x, y, z); }
   skull.computeVertexNormals(); part(head, skull, SKIN, 0, .2, 0);
-  const front = skull.toNonIndexed(), keep = { position: [], normal: [], uv: [] };
-  for (let i = 0; i < front.attributes.position.count; i += 3) { const p = front.attributes.position, n = front.attributes.normal; if (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) < .12) continue; for (let j = i; j < i + 3; j++) { const x = p.getX(j), y = p.getY(j); keep.position.push(x * 1.006, y * 1.006, p.getZ(j) * 1.008); keep.normal.push(n.getX(j), n.getY(j), n.getZ(j)); keep.uv.push(x / .36 + .5, y / .4 + .5); } }
-  const mask = new THREE.BufferGeometry(); for (const k in keep) mask.setAttribute(k, new THREE.Float32BufferAttribute(keep[k], k === 'uv' ? 2 : 3));
-  const moods = { calm: face('calm', look), blink: face('blink', look), fierce: face('fierce', look) }, skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
-  const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
+  const mood = wearFace(head, skull);
   part(head, S, SKIN, 0, .163, .168, 0, 0, 0, .013, .013, .014).children[0].visible = false;
   for (const s of [-1, 1]) { part(head, S, SKIN, s * .176, .185, -.005, 0, 0, s * -.2, .02, .044, .03); part(head, S, GOLD, s * .184, .142, 0, 0, 0, 0, .01, .014, .01); }
 
@@ -105,11 +97,10 @@ export function makeHero(scene, type = 'sword') {
     const x = i * .04; locks.push(lock([[x * .7, .4, -.08], [x, .355, -.175], [x * 1.15, .235, -.212 + Math.abs(x) * .2], [x * 1.05, .12, -.185 + Math.abs(x) * .2], [x * 1.1, .05 + (i & 1) * .025, -.19 + Math.abs(x) * .2]], .04));
     locks.push(lock([[x * .8, .413, -.02], [x + .01, .425, -.1], [x * 1.2 + .02, .37, -.19], [x * 1.3 + .025, .3 + (i & 1) * .03, -.238 + Math.abs(x) * .25]], .036));
   }
-  if (wizard) for (let i = -4; i <= 4; i++) { const x = i * .034, k = Math.abs(x); locks.push(lock([[x, .3, -.17 + k * .3], [x * 1.25, .12, -.215 + k * .4], [x * 1.4, -.06, -.225 + k * .5], [x * 1.3, -.2 - (i & 1) * .05, -.215 + k * .4]], .042)); }
-  else for (const [x, z, h, w] of [[-.08, .06, .438, .028], [-.02, .08, .45, .03], [.045, .06, .446, .028], [-.05, -.01, .455, .03], [.02, 0, .462, .03], [.085, -.01, .438, .027]]) locks.push(lock([[x - .02, .392, z + .02], [x + .01, h - .012, z], [x + .055, h, z - .035], [x + .1, h - .022, z - .075]], w));
+  for (let i = -4; i <= 4; i++) { const x = i * .034, k = Math.abs(x); locks.push(lock([[x, .3, -.17 + k * .3], [x * 1.25, .12, -.215 + k * .4], [x * 1.4, -.06, -.225 + k * .5], [x * 1.3, -.2 - (i & 1) * .05, -.215 + k * .4]], .042)); }
   part(head, join(locks), HAIR);
-  const tail = [], skirts = [];
-  if (wizard) {
+  const skirts = [];
+  {
     // a tall hat that has seen some weather: the cone leans back and folds over at the tip
     const hat = grp(head, 0, .305, -.02), cone = turned([[.226, 0], [.214, .06], [.17, .19], [.115, .34], [.062, .48], [.004, .62]]), q = cone.attributes.position; hat.rotation.set(-.2, 0, .05);
     for (let i = 0; i < q.count; i++) { const y = q.getY(i), k = Math.max(0, y - .2) / .42; q.setXYZ(i, q.getX(i) + k * k * .13, y - k * k * k * .16, q.getZ(i) - k * k * .24); } cone.computeVertexNormals();
@@ -122,7 +113,7 @@ export function makeHero(scene, type = 'sword') {
   // scarf
   part(chest, ring(.108, .046), TEAL, 0, .475, .004, Math.PI / 2 + .16, 0, 0, 1.08, 1.02, 1.1); part(chest, ring(.1, .034), TEAL, 0, .52, -.002, Math.PI / 2 + .1, .1);
   const scarf = [];
-  for (const s of [-1, 1]) { let p = grp(chest, s * (wizard ? .082 : .055), .47, wizard ? -.185 : -.15); for (let i = 0; i < 6; i++) { p = grp(p, 0, i ? -.125 : 0, 0); part(p, new THREE.BoxGeometry(wizard ? .15 + i * .022 : .088 + i * .009, .135, .016, 2, 1, 1), i === 5 ? GOLD : TEAL, 0, -.0625, 0); scarf.push([p, i, s]); } }
+  for (const s of [-1, 1]) { let p = grp(chest, s * .082, .47, -.185); for (let i = 0; i < 6; i++) { p = grp(p, 0, i ? -.125 : 0, 0); part(p, new THREE.BoxGeometry(.15 + i * .022, .135, .016, 2, 1, 1), i === 5 ? GOLD : TEAL, 0, -.0625, 0); scarf.push([p, i, s]); } }
 
   // arms and legs, turned with some muscle in them
   const arm = s => {
@@ -131,7 +122,7 @@ export function makeHero(scene, type = 'sword') {
     part(a, turned([[.074, -.125], [.068, -.1], [.074, -.02], [.05, .052], [.004, .066]]), LINEN); part(a, turned([[.073, -.128], [.079, -.118], [.073, -.106]]), TEAL);
     part(b, turned([[.03, -.25], [.036, -.2], [.05, -.08], [.046, -.01], [.02, .035]]), SKIN);
     part(b, turned([[.038, -.235], [.044, -.2], [.056, -.1], [.056, -.07]]), HIDE); for (const y of [-.075, -.225]) part(b, ring(y < -.1 ? .04 : .056, .007), GOLD, 0, y, 0, Math.PI / 2);
-    if (wizard) { part(b, turned([[.105, -.235], [.088, -.16], [.062, -.03], [.03, .05]], .9, 1.15), LINEN); part(b, turned([[.104, -.24], [.111, -.232], [.102, -.205]], .9, 1.15), GOLD); }
+    { part(b, turned([[.105, -.235], [.088, -.16], [.062, -.03], [.03, .05]], .9, 1.15), LINEN); part(b, turned([[.104, -.24], [.111, -.232], [.102, -.205]], .9, 1.15), GOLD); }
     const h = grp(b, 0, -.29, 0); part(h, S, SKIN, 0, .005, 0, 0, 0, 0, .026, .042, .038);
     for (let i = 0; i < 4; i++) part(h, S, SKIN, -s * .016, -.026 - (i === 1 || i === 2 ? .004 : 0), -.026 + i * .0175, 0, 0, -s * .4, .02, .027, .0105);
     part(h, S, SKIN, -s * .012, .004, .042, .5, 0, 0, .012, .028, .012); return [a, b, h];
@@ -146,30 +137,39 @@ export function makeHero(scene, type = 'sword') {
   };
   const A = [arm(-1), arm(1)], L = [leg(-1), leg(1)];
 
-  // the katana hangs at the left hip until it is needed; +y runs from the grip to the tip
-  const curved = (w, from, to, bow, point) => { // a gently curved strip, closed to a point or square
-    const s = new THREE.Shape(), at = t => bow * t * t, L = to - from, n = 10; s.moveTo(-w / 2, from);
-    for (let i = 1; i <= n; i++) s.lineTo(at(i / n) - w / 2, from + L * i / n - (point ? (i === n ? .0 : 0) : 0));
-    for (let i = n; i >= 0; i--) s.lineTo(at(i / n) + w / 2 - (point && i === n ? w * .85 : 0), from + L * i / n - (point && i === n ? .002 : 0)); return s;
-  };
-  const slab = (shape, depth, bevel) => new THREE.ExtrudeGeometry(shape, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }).translate(0, 0, -depth / 2);
-  const hip = grp(hips, .205, .1, .07), katana = new THREE.Group(); hip.rotation.set(-1.92, 0, -.1); hip.add(katana);
-  part(hip, slab(curved(.034, .165, 1.02, -.085, false), .012, .009), '#23384a'); part(hip, new THREE.CylinderGeometry(.03, .03, .03, 14), GOLD, 0, .18, 0, 0, 0, 0, 1, 1, .7); part(hip, new THREE.CylinderGeometry(.027, .024, .05, 14), GOLD, -.083, 1.01, 0, 0, 0, .18, 1, 1, .7); part(hip, ring(.028, .009), TEAL, -.008, .33, 0, Math.PI / 2);
-  part(katana, new THREE.CylinderGeometry(.019, .021, .27, 12), '#23384a', 0, 0, 0, 0, 0, 0, 1, 1, .8);
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) part(katana, new THREE.BoxGeometry(.043, .009, .036), '#e9dcc0', 0, -.1 + i * .04, 0, 0, 0, s * .5);
-  part(katana, new THREE.CylinderGeometry(.023, .021, .03, 12), GOLD, 0, -.145, 0); part(katana, new THREE.CylinderGeometry(.058, .058, .012, 8), GOLD, 0, .146, 0); part(katana, new THREE.CylinderGeometry(.019, .021, .03, 10), GOLD, 0, .165, 0);
-  part(katana, slab(curved(.026, .17, 1, -.08, true), .003, .003), STEEL);
-  const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(slab(curved(.05, .18, 1.02, -.08, true), .012, .012), edgeMat); katana.add(glint); glint.visible = false;
-
   // the wizard's staff: a crooked branch with a lit lantern at its head
-  const staff = new THREE.Group(); let flame = null;
-  if (wizard) {
-    hip.visible = false; A[0][2].add(staff); const wood = '#7b5230', bend = new THREE.CatmullRomCurve3([[0, -.85, 0], [.012, -.4, .008], [0, 0, 0], [-.01, .42, .008], [.015, .72, -.03], [.0, .92, .03], [0, .97, .13], [0, .9, .2]].map(v3));
+  const staff = new THREE.Group(); let flame;
+  {
+    A[0][2].add(staff); const wood = '#7b5230', bend = new THREE.CatmullRomCurve3([[0, -.85, 0], [.012, -.4, .008], [0, 0, 0], [-.01, .42, .008], [.015, .72, -.03], [.0, .92, .03], [0, .97, .13], [0, .9, .2]].map(v3));
     part(staff, new THREE.TubeGeometry(bend, 40, .019, 8), wood); part(staff, S, wood, 0, .9, .2, 0, 0, 0, .026, .026, .026); for (const y of [-.12, .12]) part(staff, ring(.021, .007), GOLD, 0, y, 0, Math.PI / 2);
     const lamp = grp(staff, 0, .72, .2); part(lamp, new THREE.CylinderGeometry(.012, .078, .05, 6), GOLD, 0, .1, 0); part(lamp, new THREE.CylinderGeometry(.06, .05, .022, 6), GOLD, 0, -.085, 0); part(lamp, ring(.02, .006), GOLD, 0, .143, 0); for (let i = 0; i < 6; i++) part(lamp, new THREE.CylinderGeometry(.005, .005, .16, 5), GOLD, Math.cos(i * 1.047) * .056, .005, Math.sin(i * 1.047) * .056);
     flame = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ffd77a' })); flame.scale.set(.04, .06, .04); lamp.add(flame);
     const halo = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ff9f38', transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(2.4); flame.add(halo);
   }
+  return { head, mood, skirts, tail: [], scarf, A, L, staff, flame };
+}
+
+export function makeHero(scene, type = 'sword') {
+  const look = LOOKS[type], wizard = type === 'wizard';
+  const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
+  const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); p.add(m); return m;
+  };
+  const S = new THREE.SphereGeometry(1, 20, 14), ring = (r, t) => new THREE.TorusGeometry(r, t, 8, 24), soft = (w, h, d) => { const s = new THREE.Shape(), r = Math.min(w, h) * .28; s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return new THREE.ExtrudeGeometry(s, { depth: d * .5, bevelSize: d * .2, bevelThickness: d * .25, bevelSegments: 2 }).translate(0, 0, -d * .25); };
+  const hips = grp(root, 0, .88, 0), chest = grp(hips, 0, .04, 0);
+
+  // the painted face lies just over the front of the skull; returns a way to change the expression
+  const wearFace = (head, skull) => {
+  const front = skull.toNonIndexed(), keep = { position: [], normal: [], uv: [] };
+  for (let i = 0; i < front.attributes.position.count; i += 3) { const p = front.attributes.position, n = front.attributes.normal; if (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) < .12) continue; for (let j = i; j < i + 3; j++) { const x = p.getX(j), y = p.getY(j); keep.position.push(x * 1.006, y * 1.006, p.getZ(j) * 1.008); keep.normal.push(n.getX(j), n.getY(j), n.getZ(j)); keep.uv.push(x / .36 + .5, y / .4 + .5); } }
+  const mask = new THREE.BufferGeometry(); for (const k in keep) mask.setAttribute(k, new THREE.Float32BufferAttribute(keep[k], k === 'uv' ? 2 : 3));
+  const moods = { calm: face('calm', look), blink: face('blink', look), fierce: face('fierce', look) }, skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
+  const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
+  return m => { if (skin.map !== moods[m]) skin.map = moods[m]; };
+  };
+  const kit = { grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }, { head, mood, skirts, tail, scarf = [], A, L, hip, blade, shine, staff, flame } = wizard ? makeWizard(kit) : makeWolf(kit);
+
+  const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(shine ?? S, edgeMat); glint.visible = false; blade?.add(glint);
 
   // the sweep of light behind each swing
   const arcMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { u: { value: 0 }, fade: { value: 0 }, dir: { value: 1 } },
@@ -197,9 +197,9 @@ export function makeHero(scene, type = 'sword') {
     if (wizard) return conjure(swing, cast, t, dt);
     const move = cast; cast = null; // sword skills reuse the swings, held or stretched
     if (move) { const u = move.u; swing = move.pose === 'slash' ? { combo: 0, u } : move.pose === 'whirl' ? { combo: 0, u: .22 + Math.min(.3, u) } : move.pose === 'dash' ? { combo: 1, u: Math.min(.5, .1 + u) } : { combo: 2, u: u < .68 ? .1 + u * .2 : Math.min(.95, .3 + (u - .68) * 2) }; }
-    const want = swing || ready ? 1 : 0; if (want !== drawn) { drawn = want; (want ? A[0][2] : hip).add(katana); katana.position.set(0, 0, 0); katana.rotation.set(0, 0, 0); }
+    const want = swing || ready ? 1 : 0; if (want !== drawn) { drawn = want; (want ? A[0][2] : hip).add(blade); blade.position.set(0, 0, 0); blade.rotation.set(0, 0, 0); }
     const k = 1 - Math.exp(-18 * dt); edgeMat.opacity += ((swing ? .55 : 0) - edgeMat.opacity) * k; glint.visible = edgeMat.opacity > .02;
-    if (drawn) katana.rotation.x += ((swing ? 2.75 : 1.85) - katana.rotation.x) * k;
+    if (drawn) blade.rotation.x += ((swing ? 2.75 : 1.85) - blade.rotation.x) * k;
     arc.visible = !!swing;
     if (swing) {
       const { combo, u } = swing, wind = Math.min(1, u / .22), hit = Math.min(1, Math.max(0, (u - .22) / .34)), e = 1 - (1 - hit) ** 3, [a, b] = A[0], c = Math.min(1, dt * 30);
@@ -212,6 +212,7 @@ export function makeHero(scene, type = 'sword') {
       if (move?.pose === 'whirl') { root.rotation.y += move.u * Math.PI * 6; arcMat.uniforms.u.value = 1; arcMat.uniforms.fade.value = Math.min(1, move.u * 6, (1 - move.u) * 5); }
       if (move?.pose === 'dash') { chest.rotation.x = .5; to(L[0][0], 'x', -1); to(L[1][0], 'x', .9); }
     } else { A[0][0].rotation.y += -A[0][0].rotation.y * k; head.rotation.y += -head.rotation.y * k; }
+    const l = L.map(q => q[0].rotation.x); skirts[0].rotation.x = Math.min(0, ...l) * .8; skirts[1].rotation.x = Math.max(0, ...l) * .7;
     express(swing, t, dt);
   }
   let lift = 0, lean = 0;
@@ -230,7 +231,7 @@ export function makeHero(scene, type = 'sword') {
     express(swing || cast, t, dt);
   }
   function express(busy, t, dt) {
-    blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const mood = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; if (skin.map !== moods[mood]) skin.map = moods[mood];
+    blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const feel = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; mood(feel);
   }
   return { root, hips, chest, head, L, A, tail, scarf, act };
 }

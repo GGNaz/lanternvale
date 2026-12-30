@@ -32,7 +32,7 @@ Choose a character, type a name and create it. Your browser keeps one character 
 | | Swordsman | Wizard |
 |---|---|---|
 | Health at level 1 | 110 | 85 |
-| Attack | Katana, up close | Staff sparks, from a distance |
+| Attack | Longsword, up close | Staff sparks, from a distance |
 | Skill 1 | Crescent Wave: flying slash that cuts through a line of foes | Firefly Flare: homing fire |
 | Skill 2 | Whirlwind Cut: spin that hits three times | Frost Bloom: ice that freezes foes |
 | Skill 3 | Gale Dash: dash through foes unharmed | Storm Call: lightning on up to five foes |
@@ -55,7 +55,8 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 - `index.html`, `style.css`: page and on-screen controls
 - `game.js`: world, input, camera, combat and main loop
-- `hero.js`: the two characters and their animations
+- `hero.js`: the wizard, and how both characters move
+- `wolf.js`: the swordsman, a wolf warrior
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, bosses and their skills
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills

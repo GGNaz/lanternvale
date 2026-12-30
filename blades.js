@@ -1,4 +1,4 @@
-// The swordsman's four skills. All of them are done with the katana.
+// The swordsman's four skills. All of them are done with the longsword.
 import * as THREE from 'three';
 
 // time: how long the move lasts; aim: how far away a foe can be for the hero to turn to it; guard: cannot be hurt meanwhile
