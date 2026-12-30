@@ -11,17 +11,17 @@ const CAMPS = [[20, 116, 3, 1], [46, 104, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3
   [112, 96, 4, 10, 'tiyanak'], [146, 66, 3, 11, 'tiyanak'], [-132, 118, 3, 20, 'tikbalang'], [-165, 70, 3, 21, 'tikbalang']];
 const TIYANAK = { body: '#b9b3c0', core: '#ff5a3c', size: 1.15, hp: 36, top: 1.45, speed: 4.3, sight: 10, reach: 1.9 }, TIKBALANG = { body: '#4d4c58', core: '#8db545', size: 1.25, hp: 42, top: 2.2, speed: 6.6, sight: 13, reach: 3.6 };
 export const BOSSES = [
-  { name: 'Apo Kabute', type: 'duwende', x: 90, z: -130, level: 10, aura: '#8dff5a', skills: ['leap', 'rain'], kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.45, hp: 130, top: 4, speed: 3.4, sight: 16, reach: 3.2 } },
-  { name: 'Datu Hikbi', type: 'tiyanak', x: 152, z: 112, level: 16, aura: '#ff3b2e', skills: ['wail', 'santelmo'], kind: { ...TIYANAK, body: '#a39bb0', size: 2.75, hp: 170, top: 4.1, speed: 3.9, sight: 16, reach: 3.3 } },
-  { name: 'Haring Unos', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', skills: ['charge', 'neigh'], kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 4.9, speed: 6.2, sight: 16, reach: 4.6 } },
+  { name: 'King Duwende', type: 'duwende', x: 90, z: -130, level: 10, aura: '#8dff5a', skills: ['leap', 'rain'], kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.45, hp: 130, top: 4, speed: 3.4, sight: 16, reach: 3.2 } },
+  { name: 'King Tiyanak', type: 'tiyanak', x: 152, z: 112, level: 16, aura: '#ff3b2e', skills: ['wail', 'santelmo'], kind: { ...TIYANAK, body: '#a39bb0', size: 2.75, hp: 170, top: 4.1, speed: 3.9, sight: 16, reach: 3.3 } },
+  { name: 'King Tikbalang', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', skills: ['charge', 'neigh'], kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 4.9, speed: 6.2, sight: 16, reach: 4.6 } },
 ];
 // experience grows faster than level, and tougher kinds give a little more
 const expFor = (level, kind) => Math.round(8 * level ** 1.45 * kind.hp / 30);
 const NAMES = { duwende: 'Duwende', tiyanak: 'Tiyanak', tikbalang: 'Tikbalang' };
-// the name and level that float above a monster; bosses get a larger golden one
+// the name and level that float above a monster; names are red, and bosses get a larger one
 function nameTag(name, level, boss) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), font = '700 34px "Alegreya Sans",system-ui,sans-serif', lv = ` Lv ${level}`; g.font = font; const a = g.measureText(name).width, w = a + g.measureText(lv).width; c.width = Math.ceil(w) + 20; c.height = 48;
-  Object.assign(g, { font, textBaseline: 'middle', lineJoin: 'round', lineWidth: 8, strokeStyle: boss ? '#4a1410' : '#1d2b3a' }); g.strokeText(name, 10, 25); g.strokeText(lv, 10 + a, 25); g.fillStyle = boss ? '#ffd257' : '#fff6df'; g.fillText(name, 10, 25); g.fillStyle = boss ? '#fff' : level > 5 ? '#ff9a7a' : level > 2 ? '#ffd873' : '#bfe8a0'; g.fillText(lv, 10 + a, 25);
+  Object.assign(g, { font, textBaseline: 'middle', lineJoin: 'round', lineWidth: 8, strokeStyle: '#2a0b0e' }); g.strokeText(name, 10, 25); g.strokeText(lv, 10 + a, 25); g.fillStyle = '#ff3b30'; g.fillText(name, 10, 25); g.fillStyle = '#fff6df'; g.fillText(lv, 10 + a, 25);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false }); m.userData.wide = c.width / 48; return m;
 }
 const loose = g => { const n = g.index ? g.toNonIndexed() : g; n.userData = {}; return n; };

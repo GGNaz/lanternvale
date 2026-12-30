@@ -47,9 +47,9 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 | Duwendes, little forest folk with mushroom caps | 1 to 8 | |
 | Tiyanaks, wailing red-eyed imps | 10 to 11 | |
 | Tikbalangs, horse-headed forest spirits | 20 to 21 | |
-| Apo Kabute, duwende boss | 10 | Leap slam, spore rain |
-| Datu Hikbi, tiyanak boss | 16 | Great wail, santelmo (ghost fire) |
-| Haring Unos, tikbalang boss | 25 | Charge, thunder neigh |
+| King Duwende, duwende boss | 10 | Leap slam, spore rain |
+| King Tiyanak, tiyanak boss | 16 | Great wail, santelmo (ghost fire) |
+| King Tikbalang, tikbalang boss | 25 | Charge, thunder neigh |
 
 ## Files
 

@@ -33,7 +33,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #place{position:absolute;top:calc(74px + var(--t));left:0;right:0;margin:0 auto;width:max-content;font:600 38px/1.05 "Grenze Gotisch",Georgia,serif;color:var(--cream);text-shadow:0 2px 0 var(--ink),0 0 14px #1d2b3a99;opacity:0;transition:opacity .6s;pointer-events:none}
 #place.on{opacity:1}
 #boss{position:absolute;top:calc(14px + var(--t));left:0;right:0;margin:0 auto;width:min(420px,calc(100% - 560px));min-width:150px;text-align:center;color:var(--cream);text-shadow:0 1px 3px #000c;pointer-events:none}
-#bossName{display:block;white-space:nowrap;font:600 20px/1.1 "Grenze Gotisch",Georgia,serif}
+#bossName{display:block;color:#ff5a4d;text-shadow:0 0 2px #2a0b0e,0 1px 2px #2a0b0e,0 0 5px #2a0b0e;white-space:nowrap;font:600 20px/1.1 "Grenze Gotisch",Georgia,serif}
 #bossBar{height:16px;margin-top:3px;border:2px solid var(--ink);border-radius:8px;background:linear-gradient(#c56bff,#7a2bc9) 0 0/calc(var(--full,1)*100%) 100% no-repeat #1d2b3a99}
 
 #joy{position:absolute;width:168px;height:168px;margin:-84px 0 0 -84px;pointer-events:none;filter:drop-shadow(0 4px 5px #0006)}
