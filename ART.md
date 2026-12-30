@@ -8,6 +8,7 @@ Lanternvale is a stylized, hand-painted 3D fantasy with Philippine folklore. Eve
 - **Surfaces:** always `painted()` from `paint.js`, never a plain Three.js material. It adds the brushwork, worn edges, cool shadows and warm highlights. Pick the right `KIND` (wood, stone, leaf, metal and so on).
 - **Glow:** only for magic, lamps and lit windows, with an additive or basic material.
 - **Skill effects:** the plain version of a skill must read clearly on its own. Extra layers go in `flourish.js`, are drawn on High only, and never change damage or timing.
+- **Vehicles and signs:** steel body, one bright main colour, hand lettering in Filipino and original artwork. No real brands, logos or number plates.
 - **Light:** one warm sun, a soft blue sky light and light haze. Do not add lights to single objects.
 
 ## Colours
@@ -48,6 +49,7 @@ Triangles, counted on the detailed model:
 | Villager | 30,000 |
 | Tree or large plant | 2,500, and 700 for its distant model |
 | Prop | 2,500 |
+| Vehicle, without its driver | 14,000 |
 
 - Anything placed more than a few times is instanced (`scatter()` or `InstancedMesh`). Buildings are merged with `Batch`.
 - Every plant type over 200 triangles has a distant model.

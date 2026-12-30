@@ -10,7 +10,7 @@ const SHAPES = { // weapon pictures, tinted with the colour of the weapon
 const picture = (kind, id) => `<svg viewBox="0 0 48 48" aria-hidden="true">${SHAPES[kind](ITEMS[id].color)}</svg>`, percent = id => `+${Math.round(ITEMS[id].bonus * 100)}%`, money = n => n.toLocaleString('en-US');
 const short = n => n < 100000 ? money(n) : n < 1e6 ? Math.floor(n / 1000) + 'k' : (n / 1e6).toFixed(1) + 'M';
 
-// fight.bag: ids of the weapons carried; fight.held: which of them is in hand, or -1; gold is counted outside the bag
+// fight.bag: ids of the weapons carried; fight.held: which of them is in hand, or -1; fight.gold: pesos, counted outside the bag (the old name keeps earlier saves working)
 export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
   const panel = $('panel'), used = () => fight.bag.length; let mode = '', pick = -1, sure = false, back = null;
   $('shopLogo').append(logo);
@@ -21,18 +21,18 @@ export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
   function lose(i) { fight.bag.splice(i, 1); if (fight.held === i) fight.held = -1; else if (fight.held > i) fight.held--; pick = -1; }
   const tell = t => { $('panelSay').textContent = t; };
   function draw() {
-    const n = used(), full = n >= SLOTS; $('coins').textContent = short(fight.gold); $('bagCount').textContent = `${n}/${SLOTS}`; $('bag').classList.toggle('full', full); $('bag').setAttribute('aria-label', `Bag, ${n} of ${SLOTS} slots used`);
-    if (!mode) return; const shop = mode === 'shop', k = kind(); panel.classList.toggle('shop', shop); $('panelTitle').textContent = shop ? '7 Evelyn' : 'Bag'; $('goods').hidden = !shop; $('panelCount').textContent = `${n} of ${SLOTS} slots`; $('purse').hidden = !shop; $('purse').innerHTML = COIN + `<b>${money(fight.gold)}</b> gold`;
+    const n = used(), full = n >= SLOTS; $('coins').textContent = '₱' + short(fight.gold); $('bagCount').textContent = `${n}/${SLOTS}`; $('bag').classList.toggle('full', full); $('bag').setAttribute('aria-label', `Bag, ${n} of ${SLOTS} slots used`);
+    if (!mode) return; const shop = mode === 'shop', k = kind(); panel.classList.toggle('shop', shop); $('panelTitle').textContent = shop ? '7 Evelyn' : 'Bag'; $('goods').hidden = !shop; $('panelCount').textContent = `${n} of ${SLOTS} slots`; $('purse').hidden = !shop; $('purse').innerHTML = COIN + `<b>₱${money(fight.gold)}</b>`;
     const cells = [];
     fight.bag.forEach((id, i) => cells.push(`<button type="button" class="slot${i === fight.held ? ' held' : ''}" data-i="${i}" aria-pressed="${i === pick}" aria-label="${itemName(k, id)}, damage ${percent(id)}${i === fight.held ? ', in use' : ''}" style="--glow:${ITEMS[id].color}">${picture(k, id)}<small>${percent(id)}</small></button>`));
     while (cells.length < SLOTS) cells.push('<div class="slot"></div>'); $('slots').innerHTML = cells.join('');
     const id = fight.bag[pick], on = pick === fight.held; $('itemName').textContent = id ? itemName(k, id) : fight.bag.length ? 'Choose a weapon' : 'No weapons yet'; $('itemText').textContent = id ? `Damage ${percent(id)}${on ? ' · in use' : ''}` : fight.bag.length ? 'Select one to use it' + (shop ? ' or sell it.' : ' or throw it away.') : shop ? 'Buy one here, or win one from a boss.' : 'Win them from bosses or buy them at 7 Evelyn.';
-    $('use').hidden = !id; $('use').textContent = on ? 'Put away' : 'Use'; $('part').hidden = !id; $('part').textContent = id && shop ? `Sell for ${money(sellPrice(id))}` : sure ? 'Really throw away?' : 'Throw away'; $('part').classList.toggle('sure', sure);
-    if (shop) $('goods').innerHTML = STOCK.map(id => { const price = ITEMS[id].price, poor = fight.gold < price; return `<div class="good" style="--glow:${ITEMS[id].color}">${picture(k, id)}<div><b>${itemName(k, id)}</b><span>Damage ${percent(id)}</span></div><button type="button" data-buy="${id}" class="${poor ? 'poor' : ''}" aria-label="Buy ${itemName(k, id)} for ${money(price)} gold">${COIN}${money(price)}</button></div>`; }).join('');
+    $('use').hidden = !id; $('use').textContent = on ? 'Put away' : 'Use'; $('part').hidden = !id; $('part').textContent = id && shop ? `Sell for ₱${money(sellPrice(id))}` : sure ? 'Really throw away?' : 'Throw away'; $('part').classList.toggle('sure', sure);
+    if (shop) $('goods').innerHTML = STOCK.map(id => { const price = ITEMS[id].price, poor = fight.gold < price; return `<div class="good" style="--glow:${ITEMS[id].color}">${picture(k, id)}<div><b>${itemName(k, id)}</b><span>Damage ${percent(id)}</span></div><button type="button" data-buy="${id}" class="${poor ? 'poor' : ''}" aria-label="Buy ${itemName(k, id)} for ${money(price)} pesos">${COIN}₱${money(price)}</button></div>`; }).join('');
   }
   function redraw(focus) { draw(); if (focus) panel.querySelector(focus)?.focus(); }
   function buy(id) {
-    const price = ITEMS[id].price; if (fight.gold < price) { sound.fizzle(); tell(`You need ${money(price - fight.gold)} more gold.`); return; }
+    const price = ITEMS[id].price; if (fight.gold < price) { sound.fizzle(); tell(`You need ₱${money(price - fight.gold)} more.`); return; }
     if (used() >= SLOTS) { sound.fizzle(); tell('Your bag is full. Sell something first.'); return; }
     fight.gold -= price; const better = take(id); sound.prize(); tell(`You bought the ${itemName(kind(), id)}.${better ? ' It is now in use.' : ''}`); redraw(`[data-buy=${id}]`);
   }
@@ -41,7 +41,7 @@ export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
   $('use').addEventListener('click', () => { if (pick < 0) return; fight.held = pick === fight.held ? -1 : pick; sound.draw(); tell(''); onChange(); draw(); });
   $('part').addEventListener('click', () => {
     const id = fight.bag[pick]; if (!id) return; const name = itemName(kind(), id);
-    if (mode === 'shop') { const n = sellPrice(id); lose(pick); fight.gold += n; sound.coin(); tell(`Sold the ${name} for ${money(n)} gold.`); } else if (!sure) { sure = true; draw(); return; } else { lose(pick); tell(`You threw away the ${name}.`); }
+    if (mode === 'shop') { const n = sellPrice(id); lose(pick); fight.gold += n; sound.coin(); tell(`Sold the ${name} for ₱${money(n)}.`); } else if (!sure) { sure = true; draw(); return; } else { lose(pick); tell(`You threw away the ${name}.`); }
     sure = false; onChange(); redraw('#close');
   });
   function open(m) { back = document.activeElement; mode = m; pick = -1; sure = false; tell(''); panel.hidden = false; onToggle(true); redraw('#close'); }

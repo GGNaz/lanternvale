@@ -1,4 +1,4 @@
-// What monsters leave behind: gold coins, and from bosses sometimes a weapon for the character who beat them.
+// What monsters leave behind: peso coins, and from bosses sometimes a weapon for the character who beat them.
 import * as THREE from 'three';
 import { between } from './physics.js';
 
@@ -17,9 +17,9 @@ export const SLOTS = 10, STOCK = Object.keys(ITEMS).filter(id => !ITEMS[id].from
 const NOUN = { sword: 'Blade', archer: 'Bow', wizard: 'Staff' };
 export const itemName = (kind, id) => `${ITEMS[id].name} ${NOUN[kind]}`, sellPrice = id => Math.round(ITEMS[id].price * .4);
 const rand = (a, b) => a + Math.random() * (b - a);
-// level 1 is worth about 6 gold, level 10 about 26, level 20 about 48; a boss's pile is ten times that
+// level 1 is worth about 6 pesos, level 10 about 26, level 20 about 48; a boss's pile is ten times that
 export const goldFor = (level, boss) => Math.round((4 + 2.2 * level) * rand(.9, 1.1) * (boss ? 10 : 1));
-// what a boss drops: half the time its weapon, otherwise nothing here and a pile of gold instead
+// what a boss drops: half the time its weapon, otherwise nothing here and a pile of pesos instead
 export const prizeFor = (type, luck = Math.random()) => luck < .5 ? PRIZES.find(id => ITEMS[id].from === type) : null;
 
 export function makeLoot({ scene, surface, blocked, sound, fx, onGold, onWeapon, onFull }) {
@@ -52,7 +52,7 @@ export function makeLoot({ scene, surface, blocked, sound, fx, onGold, onWeapon,
     if (prize) { const s = stands[prize]; Object.assign(s, { on: true, age: 0, x: h.x, y, z: h.z }); s.root.position.set(h.x, y, h.z); for (const k in s.shapes) s.shapes[k].visible = k === kind; s.root.visible = true; sound.prize(); }
     let left = goldFor(h.level, h.boss && !prize), n = Math.min(left, h.boss && !prize ? 30 : 3 + Math.floor(h.level / 3));
     for (; n > 0; n--) {
-      const c = coins[next], a = Math.random() * 6.283, v = rand(1, 2.6) * (h.boss ? 1.5 : 1), share = Math.round(left / n); next = (next + 1) % N; if (c.value) collect(c); left -= share; // a full pool never loses gold
+      const c = coins[next], a = Math.random() * 6.283, v = rand(1, 2.6) * (h.boss ? 1.5 : 1), share = Math.round(left / n); next = (next + 1) % N; if (c.value) collect(c); left -= share; // a full pool never loses money
       Object.assign(c, { value: share, x: h.x, y: y + .7, z: h.z, px: h.x, py: y + .7, pz: h.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(3.5, 6), age: 0, spin: Math.random() * 6, pull: 0 });
     }
   }

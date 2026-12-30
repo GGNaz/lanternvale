@@ -25,11 +25,12 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Skills | 1 to 4 | Round skill buttons |
 | Bag | B | Bag button |
 | Shop | E near 7 Evelyn | Shop button |
+| Jeepney | E next to it, and E again to get off early | Ride and Para po! buttons |
 | Sound | M | Sound button |
 
 ## Characters
 
-Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** takes you back to this screen; everything is saved first, except loot still on the ground.
+Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** takes you back to this screen; everything is saved first, except loot still on the ground.
 
 | | Swordsman | Archer | Wizard |
 |---|---|---|---|
@@ -65,24 +66,28 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 ## Loot, bag and shop
 
-Every monster drops gold coins, and higher levels drop more: about 6 gold at level 1, 26 at level 10 and 48 at level 20. Walk near the coins to collect them. Half the time a boss drops its weapon, made for the character you are playing. Otherwise it drops a pile of gold worth ten times as much as a normal monster's.
+Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. Half the time a boss drops its weapon, made for the character you are playing. Otherwise it drops a pile of pesos worth ten times as much as a normal monster's.
 
-Weapons go into the **Bag** (B), which has 10 slots. Gold is counted beside it and takes no slot. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
+Weapons go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and takes no slot. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
 
 **7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
 | Weapon | Damage | Where | Price |
 |---|---|---|---|
-| Bamboo | +5% | 7 Evelyn | 60 |
+| Bamboo | +5% | 7 Evelyn | ₱60 |
 | Mosscap | +10% | King Duwende | |
-| Steel | +15% | 7 Evelyn | 450 |
+| Steel | +15% | 7 Evelyn | ₱450 |
 | Wailing | +20% | King Tiyanak | |
-| Moonlit | +25% | 7 Evelyn | 1,300 |
+| Moonlit | +25% | 7 Evelyn | ₱1,300 |
 | Tidebreaker | +30% | King Shokoy | |
-| Starfall | +38% | 7 Evelyn | 3,000 |
+| Starfall | +38% | 7 Evelyn | ₱3,000 |
 | Stormhoof | +45% | King Tikbalang | |
 
-Each comes as a blade, bow or staff. Gold and the bag are saved for each character.
+Each comes as a blade, bow or staff. Pesos and the bag are saved for each character.
+
+## Jeepney
+
+The **Jeepney Public Terminal** stands beside the first road (the blue house on the map). Walk up to the blue jeepney, choose a stop and pay the fare: ₱15 to Terrace Fields, ₱20 to Windmill Hill, ₱21 to Mirror Lake, ₱24 to Highspire Castle and ₱31 to the Elder Tree. You ride in front beside the driver and cannot be hurt on board. **Para po!** lets you off anywhere on the way. The jeepney waits where you got off, for a ride back or further on, and returns to the terminal once you have gone far away.
 
 ## Files
 
@@ -92,6 +97,10 @@ Each comes as a blade, bow or staff. Gold and the bag are saved for each charact
 - `tests/physics.test.mjs`: physics checks, run with `node --test tests/physics.test.mjs`
 - `figure.js`: the body kit shared by heroes and villagers: joints, painted faces, outlines
 - `folk.js`: the villagers and their wardrobe
+- `jeepney.js`: the jeepney, its painted sides, and the terminal
+- `route.js`: stops, roads and fares, with no drawing in it
+- `ride.js`: paying, driving, getting on and off
+- `tests/route.test.mjs`: route and fare checks, run with `node --test tests/route.test.mjs`
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
 - `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
@@ -99,7 +108,7 @@ Each comes as a blade, bow or staff. Gold and the bag are saved for each charact
 - `flourish.js`: the richer skill effects, used on High graphics only
 - `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
-- `loot.js`: gold, weapons and picking them up
+- `loot.js`: pesos, weapons and picking them up
 - `bag.js`: the bag, and buying and selling
 - `shop.js`: the 7 Evelyn store and its sign
 - `tutorial.js`: the first-time tutorial

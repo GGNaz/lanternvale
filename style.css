@@ -123,11 +123,11 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 #bag{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px 0 9px;border:2px solid #2a1a12;border-radius:12px;background:#5a3622;box-shadow:inset 0 0 0 1.5px #b98a48;color:#ffe7b0;font-size:16px;white-space:nowrap}
 #bag svg{width:27px;height:27px}#bag kbd{margin:0;font-size:12px;line-height:1;padding:3px 6px}#bag.full{box-shadow:inset 0 0 0 2px #ff6a4a}#bag.full b{color:#ff9a80}
 #visit{position:absolute;left:0;right:0;bottom:calc(92px + var(--b));width:fit-content;margin:0 auto;background:var(--gold);box-shadow:0 4px 10px #0006}
-#panel{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#1a0f0a8c;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
+#panel,#ride{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#1a0f0a8c;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
 .sheet{width:min(430px,100%);padding:14px 16px 12px;border:2px solid #2a1a12;border-radius:16px;background:#3b2416;box-shadow:inset 0 0 0 2px #b98a48,0 10px 30px #0008;color:#fff1d3;font-variant-numeric:lining-nums}
 .shop .sheet{width:min(820px,100%)}
 .sheet p{margin:0}.sheet header{display:flex;align-items:center;gap:12px}
-#panelTitle{margin:0;font:600 32px/1 "Grenze Gotisch",Georgia,serif;color:var(--gold)}
+#panelTitle,#rideTitle{margin:0;font:600 32px/1 "Grenze Gotisch",Georgia,serif;color:var(--gold)}
 #shopLogo{display:none}.shop #shopLogo{display:block}#shopLogo canvas{display:block;width:60px;height:60px;border-radius:6px}
 #purse{display:flex;align-items:center;gap:5px;margin-left:auto!important;white-space:nowrap}#purse svg,.good button svg{width:19px;height:19px;flex:none}
 #purse[hidden]+#close{margin-left:auto}#close{width:44px;padding:0;font-size:18px}
@@ -141,13 +141,15 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 .slot svg{width:66%;height:66%;margin-bottom:10px}.slot small{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:700 13px/1 "Alegreya Sans",system-ui,sans-serif}
 button.slot{background:#5a3a24;border-color:var(--glow)}.slot.held::after{content:"✓";position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;background:#9df07a;color:#17300c;font-size:13px;line-height:20px;text-align:center}.slot[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold)}
 .item{margin-top:10px;min-height:98px;line-height:1.25}.item .row{display:flex;gap:8px;margin-top:8px}.item .row button{flex:1;padding:0 10px}#part{background:none;border-color:#b98a48;color:#fff1d3}#part.sure{background:#c5322c;border-color:#ff9a80}
-#panelSay{min-height:1.4em;margin-top:4px!important;color:var(--gold);font-weight:700}
+#ride header p{margin-left:auto}#ride .sheet{width:min(560px,100%)}#rideClose{width:44px;padding:0;font-size:18px}#rideAsk{margin-top:6px!important;color:#e5c793}
+#stops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#stops button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 14px;background:var(--gold);text-align:left}#stops b{font-size:21px}#stops .poor{background:#8b7558;color:#1d120b}
+#panelSay,#rideSay{min-height:1.4em;margin-top:4px!important;color:var(--gold);font-weight:700}
 .pop.gold{font-size:28px;color:#ffd23f}
 @media(max-height:480px),(max-width:480px){#stage{--plank:124px;--u:.64px;--chart:136px}#tools button{font-size:15px;gap:5px}#bossName{font-size:17px}#place{top:calc(58px + var(--t));font-size:28px}#joy{width:148px;height:148px;margin:-74px 0 0 -74px}#knob{left:45px;top:45px;width:58px;height:58px}#acts button{width:76px;height:76px}#acts kbd{right:-10px;top:-11px;font-size:11px}#acts #hit{width:100px;height:100px}#spells{bottom:calc(136px + var(--b));gap:4px}#spells button{width:66px;height:66px}#title{padding-bottom:calc(16px + var(--b));width:min(600px,74%)}h1{font-size:46px}#picks{margin-top:4px}#picks legend{margin-bottom:4px;font-size:17px}#picks label{padding:8px 12px;font-size:15px}#picks b{font-size:23px}#hint{margin:6px 0;font-size:15px}#name,#play,#erase{height:48px;min-height:48px;font-size:17px}#saved{font-size:17px}#play{padding:0 18px}}
 /* small screens: the card takes the panel's place, so it never covers the buttons it talks about */
 @media(max-height:480px),(max-width:480px){
 #visit{bottom:calc(20px + var(--b));font-size:16px;padding:0 14px}
-.sheet{padding:8px 12px 6px;width:min(400px,100%)}.shop .sheet{width:min(720px,100%)}#panelTitle{font-size:26px}#shopLogo canvas{width:42px;height:42px}.cols{gap:14px;margin-top:5px}
+.sheet{padding:8px 12px 6px;width:min(400px,100%)}.shop .sheet{width:min(720px,100%)}#panelTitle,#rideTitle{font-size:26px}#stops{gap:6px;margin-top:6px}#stops button{min-height:44px;padding:0 10px;font-size:16px}#shopLogo canvas{width:42px;height:42px}.cols{gap:14px;margin-top:5px}
 #goods{gap:5px}.good{padding:3px 6px;gap:7px;font-size:16px}.good>svg{width:32px;height:32px}.good span,.item span{font-size:14px}.good button{font-size:15px;padding:0 9px}
 #panelCount{display:none}#slots{gap:5px;margin-top:0}.slot{aspect-ratio:1.18}.item{margin-top:5px;min-height:87px;font-size:16px}.item .row{margin-top:5px}.item .row button{font-size:15px}#panelSay{margin-top:1px!important;font-size:15px}
 .learn:not(.bars,.hunt) #vitals,.bars #joy,.bars #spells,.bars #acts{visibility:hidden}
@@ -159,3 +161,5 @@ button.slot{background:#5a3a24;border-color:var(--glow)}.slot.held::after{conten
 .learn #place{top:calc(150px + var(--t))}}
 @media(max-height:345px){#hud:not([hidden])~#tools{gap:5px}#hud:not([hidden])~#tools button{height:36px}}
 @media(max-height:345px),(max-width:620px) and (max-height:480px){#tools{gap:5px}#tools #graphics{width:calc(var(--plank) + 30px)}#title{width:84%}h1{font-size:34px}#picks{gap:8px}#picks legend{font-size:15px;margin-bottom:2px}#picks label{padding:6px 9px;font-size:14px;line-height:1.15}#picks b{font-size:20px}#hint{margin:4px 0;font-size:14px}#saved{font-size:15px}#spells button{width:56px;height:56px}#bag{padding:0 9px 0 7px;font-size:15px}.chip{font-size:14px;padding:0 8px 0 5px;gap:3px}#loot{gap:4px}}
+/* very small phones: the offer sits between the joystick and the skills, and place names go along the bottom edge */
+@media(max-width:620px) and (max-height:480px){#visit{left:calc(188px + var(--l));right:auto;margin:0;bottom:calc(106px + var(--b));font-size:14px;padding:0 9px}#visit kbd{display:none}#place,.learn #place{top:auto;bottom:calc(4px + var(--b));left:calc(8px + var(--l));right:calc(290px + var(--r));font-size:20px}}

@@ -155,6 +155,7 @@ export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 2
     prop({ x, y = floor(x, z, 1e9), z, r, h, mass, box = false, bounce = .1, grip = .6, roll = grip, ...more }) { const p = { x, y, z, r, h, mass, box, bounce, grip, roll, vx: 0, vy: 0, vz: 0, px: x, py: y, pz: z, qy: y, prop: true, on: false, held: false, tip: false, load: 0, carried: 0, leanX: 0, leanZ: 0, asleep: false, still: 0, ...more }; props.push(p); return p; },
     begin() { for (const b of actors) { b.px = b.x; b.py = b.y; b.pz = b.z; } for (const b of props) { b.px = b.x; b.py = b.y; b.pz = b.z; } },
     move, support, solve() { solveActors(); solveProps(); },
+    moved() { built = -1; }, // call after changing a fixed thing, so it is filed under its new place
     // knocks props away from a spot, or along (dx, dz) when given; power is an impulse in kg·m/s, so heavy things fly less
     blast(x, y, z, reach, power, dx = 0, dz = 0) { for (const p of props) { const ox = p.x - x, oz = p.z - z, d = Math.hypot(ox, oz); if (d > reach + p.r || p.y > y + 2 || p.y + p.h < y - 1) continue; if ((dx || dz) && d > .6 && (ox * dx + oz * dz) / d < .15) continue; const v = power / p.mass, l = d || 1, ax = dx || dz ? dx : ox / l, az = dx || dz ? dz : oz / l; wake(p); p.vx += ax * v; p.vz += az * v; p.vy += v * .45; } },
     // is a point inside something big enough to stop the camera or a spell?

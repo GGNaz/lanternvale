@@ -13,6 +13,9 @@ import { makeShots, SHOTS } from './bow.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
 import { makeFlourish } from './flourish.js';
+import { TERMINAL } from './route.js';
+import { makeJeep, buildTerminal } from './jeepney.js';
+import { makeRide, farePlan } from './ride.js';
 import { ICONS } from './icons.js';
 
 // ───────── helpers ─────────
@@ -37,9 +40,11 @@ const PATHS = [
   [[0, 58], [40, 60], [74, 44], [96, 26], [122, 26]],
   [[0, 6], [44, -4], [78, -26]],
   [[0, -82], [-55, -84], [-100, -102], [-116, -108]],
+  [[1.2, 112], [9, 111.5], [33, 109], [36.2, 112], [33, 115], [9, 112.5]], // round the jeepney terminal
 ];
 const SHOP = { x: -9.5, z: 80 };
 const PLACES = [
+  ['Jeepney Terminal', TERMINAL.x, TERMINAL.z, 13, 'jeep'],
   ['7 Evelyn', SHOP.x, SHOP.z, 8, 'shop'],
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Shokoy Deep', 99, -65, 14, true], ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
@@ -47,7 +52,8 @@ const PLACES = [
 ];
 // bosses fight on cleared ground
 const arena = (x, z) => Math.min(...BOSSES.filter(b => b.type !== 'shokoy').map(b => Math.hypot(x - b.x, z - b.z)));
-const wayDist = (x, z) => Math.min(pathDist(x, z), arena(x, z) - 8.5);
+const yard = (x, z) => Math.hypot(Math.max(0, Math.abs(x - TERMINAL.x) - TERMINAL.w / 2), Math.max(0, Math.abs(z - TERMINAL.z) - TERMINAL.d / 2)); // metres from the jeepney terminal's yard
+const wayDist = (x, z) => Math.min(pathDist(x, z), arena(x, z) - 8.5, yard(x, z) + 1.6);
 const riverZ = x => -48 + 10 * Math.sin(x * .03);
 function pathDist(x, z) {
   let best = 1e9;
@@ -73,6 +79,7 @@ function shape(x, z) {
   const pond = Math.hypot(x - POND.x, z - POND.z);
   h = mix(h, .95, 1 - smooth(13, 20, pond));
   h -= (1 - smooth(6, 10.5, pond)) * 1.1;
+  h = mix(h, TERMINAL.y, 1 - smooth(1, 12, yard(x, z)));
   h = mix(h, -4.2, Math.max(1 - smooth(4, 11, river), 1 - smooth(19, 30, Math.hypot(x - LAKE.x, z - LAKE.z))));
   return h;
 }
@@ -355,9 +362,10 @@ house(17, 78, -Math.PI / 2, 9, 7, '#c8553d'); house(-15, 40, Math.PI / 2, 8, 7, 
 house(34, 74, Math.PI, 8, 7, '#2f8a8f'); house(52, 70, Math.PI + .3, 9, 7, '#c8553d'); house(38, 43, 0, 8, 7, '#8d5a97'); house(58, 34, .4, 8, 7, '#d98032');
 house(-15, 16, Math.PI / 2, 7.5, 7, '#c8553d'); house(17, 14, -Math.PI / 2, 7.5, 7, '#2f8a8f'); house(-40, 66, Math.PI, 8, 7, '#d98032');
 stall(9, 96, -Math.PI / 2, '#e4573d'); stall(-9, 66, Math.PI / 2, '#2f8a8f'); stall(24, 51, 0, '#ffb52e');
+const terminal = buildTerminal({ town, glow, scene, block, post, fares: farePlan() });
 const shop = buildShop({ town, glow, scene, block, ground, ...SHOP, ry: 1.2 });
 for (const [x, z] of [[-5, 125], [6, 108], [-1, 74], [9, 66], [-5, 46], [5, 24], [-5, 4], [5, -14], [-5, -30], [5, -68], [-5, -86], [5, -102], [28, 64], [50, 52], [82, 34], [-28, 49], [-52, 44], [-60, -80], [40, 1]]) lantern(x, z);
-fence(-5.5, 150, -5.5, 104); fence(-5.5, 104, -9, 100); fence(6, 150, 6, 116); fence(-5, 34, -5, 22); fence(8, 104, 30, 104); fence(30, 104, 30, 88); fence(5, -8, 5, -26); fence(-26, 60, -8, 63);
+fence(-5.5, 150, -5.5, 104); fence(-5.5, 104, -9, 100); fence(6, 150, 6, 119); fence(-5, 34, -5, 22); fence(8, 104, 30, 104); fence(30, 104, 30, 88); fence(5, -8, 5, -26); fence(-26, 60, -8, 63);
 { // well and plaza
   const y = ground(11, 58); town.at(11, y, 52).cyl(STONE, 1.3, 1.4, 1, 0, -.1, 0).cyl('#2a8296', 1.05, 1.05, .1, 0, .85, 0).box(WOOD, .16, 2.6, .16, -1.15, 0, 0).box(WOOD, .16, 2.6, .16, 1.15, 0, 0).roof('#c8553d', 2, .9, 3.2, 0, 2.5, 0, Math.PI / 2); post(11, 52, 1.45);
 }
@@ -498,7 +506,7 @@ function sortGroves() {
     sets.forEach((m, k) => { if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } });
   }
 }
-const wild = (x, z, m) => ground(x, z) > .1 && pathDist(x, z) > m + 2.5 && arena(x, z) > 14 && Math.hypot(x - TERRACE.x, z - TERRACE.z) > 64 && !inCastle(x, z, 6) && Math.hypot(x - POND.x, z - POND.z) > 12 && Math.hypot(x - ELDER.x, z - ELDER.z) > 17 && !nearSolid(x, z, m);
+const wild = (x, z, m) => ground(x, z) > .1 && yard(x, z) > m + 3 && pathDist(x, z) > m + 2.5 && arena(x, z) > 14 && Math.hypot(x - TERRACE.x, z - TERRACE.z) > 64 && !inCastle(x, z, 6) && Math.hypot(x - POND.x, z - POND.z) > 12 && Math.hypot(x - ELDER.x, z - ELDER.z) > 17 && !nearSolid(x, z, m);
 function spots(n, m, s1, s2, r, zone = () => true) {
   const out = [];
   for (let t = 0; t < n * 40 && out.length < n; t++) {
@@ -538,7 +546,7 @@ const bushFar = L().ball('#4b9a3e', .78, 0, .45, 0, .8).ball('#5cab45', .58, .6,
 const TREES = [], plot = (color, list) => { for (const [x, z, s] of list) TREES.push([x, z, s, color]); return list; }; // also drawn on the map
 scatter(oak, plot('#4f9c3c', spots(touch ? 130 : 190, 4, .9, 1.7, .45)), oakFar);
 scatter(pine, plot('#2f7d4f', spots(110, 4, 1.1, 2.2, .35, (x, z) => z < -20 || Math.hypot(x, z) > 170)), pineFar);
-scatter(palm, plot('#6cbb48', [[-9, 128, 1.1], [11, 122, 1], [-12, 108, 1.2], [-31, 84, 1.1], [24, 88, 1], [-24, 30, 1], [27, 22, 1.1], ...spots(26, 4, .85, 1.25, .3, (x, z) => z > -30)].map(s => (s.length && post(s[0], s[1], .3), s))), palmFar);
+scatter(palm, plot('#6cbb48', [[-9, 128, 1.1], [38, 126, 1], [-12, 108, 1.2], [-31, 84, 1.1], [24, 88, 1], [-24, 30, 1], [27, 22, 1.1], ...spots(26, 4, .85, 1.25, .3, (x, z) => z > -30)].map(s => (s.length && post(s[0], s[1], .3), s))), palmFar);
 scatter(bamboo, [[13, 134, 1.2], [15, 131, 1], [12, 138, 1.1], [-10, 140, 1.1], [-13, 137, 1], ...spots(34, 3, .9, 1.4, .8, (x, z) => x > 10 && z > 60 || x < -60 && z < 0)], bambooFar);
 scatter(bush, spots(150, 1.6, .7, 1.3, 0), bushFar);
 scatter(bloom, spots(260, .8, .8, 1.3, 0, (x, z) => Math.hypot(x, z) < 190), null, false);
@@ -574,6 +582,12 @@ const folk = [
   [-70, 55, 1.6, { hair: '#d8d3c8', top: '#c9a05e', trim: '#7a4e2d', hat: 'salakot', beard: true, skin: '#d79c6d' }],
 ].map(([x, z, a, look]) => { const p = makePerson(scene, look); p.root.position.set(x, ground(x, z), z); p.root.rotation.y = a; p.face = a; post(x, z, .3); return p; });
 { const k = shop.keeper, p = makePerson(scene, { hair: '#2a1b18', top: '#e2231a', trim: '#0b7a4b', cut: 'long', wear: ['apron'], skin: '#d49a6c' }); p.root.position.set(k.x, k.y, k.z); p.root.rotation.y = p.face = 1.2; folk.push(p); } // Evelyn, behind the hatch
+for (const { x, y, z, a, look } of terminal.people) { const p = makePerson(scene, look); p.root.position.set(x, y, z); p.root.rotation.y = p.face = a; post(x, z, .3); folk.push(p); } // the barker who calls out the trips, and the ticket seller
+
+// the jeepney people ride, with its driver, and a second one resting in the other bay
+const jeep = makeJeep({ Batch, scene, painted }), spare = makeJeep({ Batch, scene, painted, look: 'red' }); spare.root.position.set(23.5, ground(23.5, 125), 125); spare.root.rotation.y = -Math.PI / 2; block(23.5, 125, 2.1, 7.2, -Math.PI / 2, TERMINAL.y + 2.8);
+block(0, 0, 2.1, 7.2, 0, -99); const jeepBody = solids.at(-1); // switched on wherever the jeepney is parked
+const driver = makePerson(scene, { hair: '#2b1d18', top: '#fff6df', trim: '#2c66bf', cut: 'short', hat: 'bandana', skin: '#b67c52' }); driver.root.position.set(.46, .28, .94); driver.root.scale.setScalar(.95); jeep.body.add(driver.root);
 
 // ───────── animals ─────────
 const beasts = [];
@@ -635,7 +649,7 @@ const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top
 const maxHp = () => CLASSES[kind].hp + CLASSES[kind].grow * (fight.level - 1);
 const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n}/${max}`; };
 showHealth();
-function attack() { if (fight.cast) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
+function attack() { if (fight.cast || ride.riding) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
   const far = { wizard: 14, archer: 17 }[kind], s = monsters.nearest(me.p, far ?? 4.2); if (!far) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
@@ -655,7 +669,13 @@ function combat(dt) {
 }
 // the bag and the shop; the game waits while either is open
 const bag = makeBag({ $, fight, kind: () => kind, sound, logo: shop.sign, onChange() { save(); showLoot(); }, onToggle(open) { letGo(); hud.inert = open; } });
-const atShop = () => Math.hypot(me.p.x - shop.front.x, me.p.z - shop.front.z) < 3.2;
+const ride = makeRide({ $, jeep, me, cam, fight, world, solid: jeepBody, road: floor, sound, say: (...a) => say(...a), onPay(n) { fight.gold -= n; save(); showLoot(); sound.coin(); pop(me.p.x, me.p.y + 2.1, me.p.z, `−₱${n}`, 'gold'); }, onToggle(open) { letGo(); hud.inert = open; } });
+ride.pose(driver, true);
+const paused = () => bag.mode || ride.open;
+const atShop = () => !ride.riding && Math.hypot(me.p.x - shop.front.x, me.p.z - shop.front.z) < 3.2;
+// the button that offers whatever is close by; E does the same
+const OFFERS = { shop: 'Shop at 7 Evelyn', jeep: 'Ride the jeepney', para: 'Para po!' }, offer = () => ride.riding ? (ride.canStop ? 'para' : '') : atShop() ? 'shop' : ride.near() ? 'jeep' : '';
+const accept = () => { const o = offer(); if (o === 'shop') bag.open('shop'); if (o === 'jeep') ride.show(); if (o === 'para') ride.para(); };
 // experience: the bar runs from 0% to 100%, then the hero gains a level and the rest carries over
 const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
 function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; setPower(); }
@@ -693,11 +713,11 @@ const spells = makeSpells({ flair, surface, blast: world.blast, scene, ground, b
 const arts = makeArts({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
 const loot = makeLoot({ scene, surface, blocked: world.inside, sound, fx: spells.fx,
   onFull() { sound.fizzle(); say('Your bag is full', 2500); },
-  onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+${n} gold`, 'gold'); },
+  onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+₱${n}`, 'gold'); },
   onWeapon(id) { if (!bag.hasRoom()) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${itemName(kind, id)}! Damage +${Math.round(ITEMS[id].bonus * 100)}%` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
 const shots = makeShots({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
 function castSpell(i) {
-  const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
+  const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast || ride.riding) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
   if (fight.waits[i] > 0 || fight.mana < spell.cost) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
   fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose, time: spell.time || .5, guard: spell.guard };
@@ -730,7 +750,7 @@ function showBoss() {
   if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); } }
 }
 function bumped(x, z, level, mult = 1) {
-  if (fight.safe > 0 || fight.cast?.guard || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.safe > 0 || fight.cast?.guard || !playing || ride.riding) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
   if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   showHealth();
 }
@@ -783,7 +803,8 @@ const GAME = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'A
 addEventListener('keydown', e => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (bag.mode) { if (['Escape', 'KeyB', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); bag.close(); } return; }
-  if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && atShop()) return bag.open('shop');
+  if (ride.open) { if (['Escape', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); ride.hide(); } return; }
+  if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && offer()) { e.preventDefault(); return accept(); }
   if (!GAME.has(e.code)) return;
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
   e.preventDefault(); if (e.code === 'KeyJ' && !e.repeat) attack(); if (e.code.startsWith('Digit') && !e.repeat) castSpell(e.code.at(-1) - 1); if (e.code === 'Space' && !e.repeat) input.jump = true; input.keys.add(e.code);
@@ -792,7 +813,7 @@ addEventListener('keyup', e => input.keys.delete(e.code));
 const letGo = () => { input.keys.clear(); looks.clear(); joyId = null; input.jx = input.jy = 0; setJoy(...home); };
 addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo);
 const press = (id, fn) => { $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); }); $(id).addEventListener('click', e => { if (!e.detail) fn(); }); };
-press('hit', attack); $('bag').addEventListener('click', () => bag.open('bag')); $('visit').addEventListener('click', () => bag.open('shop'));
+press('hit', attack); $('bag').addEventListener('click', () => bag.open('bag')); $('visit').addEventListener('click', accept);
 press('jump', () => { input.jump = true; });
 press('run', () => { input.sprint = !input.sprint; $('run').setAttribute('aria-pressed', input.sprint); });
 
@@ -818,7 +839,7 @@ function choose(k) {
 // a character that exists needs no name box: it can be continued or deleted
 function showSaved(asking = false) {
   const s = saves[kind], known = !!s?.name; nameBox.hidden = known; $('saved').hidden = $('erase').hidden = !known; $('make').classList.toggle('asking', asking); if (known) nameBox.removeAttribute('aria-invalid');
-  if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, gold and weapons will be lost.` : `${s.name} · Level ${s.level} · ${s.gold.toLocaleString('en-US')} gold`;
+  if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, pesos and weapons will be lost.` : `${s.name} · Level ${s.level} · ₱${s.gold.toLocaleString('en-US')}`;
   $('erase').textContent = asking ? 'Yes, delete' : 'Delete'; $('play').textContent = asking ? 'Keep' : known ? 'Continue' : 'Create';
   picks.forEach(p => { const o = saves[p.value], el = p.parentNode.querySelector('span'); el.dataset.about ??= el.textContent; el.textContent = o?.name ? `${o.name}, level ${o.level}` : el.dataset.about; });
 }
@@ -844,7 +865,7 @@ nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').d
 function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; $('graphics').hidden = true; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
-  if (!playing) return; loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
+  if (!playing) return; ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
   me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
   hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; $('graphics').hidden = false; choose(kind); $('play').focus();
 }
@@ -874,9 +895,9 @@ function readMove(dt) { // once a frame; the steps that follow use what it finds
 
 // ───────── one step of the game, always 1/60 s ─────────
 function step(dt) {
-  world.begin(); me.was = me.face; walk(dt); combat(dt); if (playing) magic(dt);
+  world.begin(); me.was = me.face; if (ride.riding) input.jump = false; else walk(dt); ride.step(dt); combat(dt); if (playing) magic(dt);
   monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); shots.step(dt); loot.step(dt, me); roam(dt); world.solve();
-  me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60) me.speed = 0; // woke up somewhere else
+  me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60 || ride.riding) me.speed = 0; // woke up somewhere else
 }
 function walk(dt) {
   const ix = playing ? move.x : 0, iy = playing ? move.y : 0, mag = Math.min(1, Math.hypot(ix, iy));
@@ -899,6 +920,8 @@ function show(dt, k) {
   if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
   hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.1; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
   hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
+  ride.display(k, time.value); if (ride.riding) { ride.sit(hero); hero.seated = true; } else if (hero.seated) { hero.seated = false; hero.root.scale.setScalar(1); }
+  if (Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 60) driver.express(dt); driver.root.visible = Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 90;
   hero.root.visible = !(fight.safe > 0 && Math.sin(fight.safe * 32) > .35);
   // the camera eases round behind you while you steer, unless you just moved it yourself
   cam.idle += dt; if (playing && cam.idle > 1.2 && Math.hypot(move.x, move.y) > .2) cam.yaw -= move.x * dt * .95;
@@ -944,7 +967,7 @@ const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canva
   for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) { const x = (i + .5) / TEX * SIZE - HALF, z = (j + .5) / TEX * SIZE - HALF, deep = waterAt(x, z) - ground(x, z); if (deep > 0) px.set(deep < .5 ? [122, 205, 226] : [58, 150, 200], (j * TEX + i) * 4); }
   raw.getContext('2d').putImageData(im, 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.lineWidth = .8; c.strokeStyle = '#33241a'; c.lineJoin = 'round';
   const spot = (color, x, z, r) => { c.fillStyle = color; c.beginPath(); c.arc(x, z, r, 0, 7); c.fill(); };
-  for (const o of solids) if (!o.r && o.w > 1) { // roofs seen from above, with a lit side and a ridge
+  for (const o of [...solids, { ...terminal.roof, w: terminal.roof.w / 2, d: terminal.roof.d / 2, c: 1, s: 0, top: 9 }]) if (!o.r && o.w > 1 && o.top > -50) { // roofs seen from above, with a lit side and a ridge
     const castle = Math.abs(o.x) < 40 && o.z < -100; c.save(); c.translate(o.x, o.z); c.fillStyle = '#1d2b3a55'; c.rotate(-Math.atan2(o.s, o.c)); c.fillRect(-o.w + .8, -o.d + .8, o.w * 2, o.d * 2); c.fillStyle = castle ? '#fff6df' : '#c8553d'; c.fillRect(-o.w, -o.d, o.w * 2, o.d * 2);
     if (!castle) { c.fillStyle = '#e88058'; if (o.w > o.d) c.fillRect(-o.w, -o.d, o.w * 2, o.d); else c.fillRect(-o.w, -o.d, o.w, o.d * 2); } c.strokeRect(-o.w, -o.d, o.w * 2, o.d * 2); c.restore();
   }
@@ -954,9 +977,9 @@ function drawMap() {
   const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
   const span = s / z; c.drawImage(mapImg, (me.p.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
   c.strokeStyle = '#33241a'; c.lineWidth = 5; c.lineJoin = 'round';
-  for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, bosses are red crowns; far ones wait at the rim
+  for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, the jeepney terminal a blue one, bosses are red crowns; far ones wait at the rim
     let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
-    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = boss === true ? '#f0503f' : boss ? '#2fae6a' : '#ffc53d'; c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
+    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = { shop: '#2fae6a', jeep: '#3f8fe8' }[boss] ?? (boss ? '#f0503f' : '#ffc53d'); c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
   }
   c.save(); c.translate(mid, mid); c.rotate(Math.PI - me.face); c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath(); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore();
 }
@@ -967,18 +990,19 @@ const clock = makeClock(step);
 function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
-  const dt = Math.min(real, .1), t = time.value += dt; if (playing && !bag.mode) readMove(dt);
-  const k = clock(bag.mode ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
+  const k = clock(paused() ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   sortGroves(); renderer.render(scene, camera);
   if (playing && frames % 3 === 0) {
-    const near = atShop(); if ($('visit').hidden === near) $('visit').hidden = !near;
+    const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
     drawMap(); const p = PLACES.find(([, x, z, r]) => Math.hypot(me.p.x - x, me.p.z - z) < r)?.[0] || ''; if (p && p !== here) say(p); here = p;
   }
   // on Auto, slower devices trade detail for smoothness, one level at a time and then sharpness
   slow = mix(slow, real, .04); if (++frames % 90 === 0 && frames > 150 && slow > 1 / 38 && choice === 'auto' && !document.hidden && (level !== 'low' || quality > .55)) { if (level === 'low') quality -= .15; else setLevel(level === 'high' ? 'medium' : 'low'); resize(); }
 }
+ride.park();
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (saved.playing) enter(saved.name || CLASSES[kind].title); }
@@ -986,5 +1010,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { ride, jeep, loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);
