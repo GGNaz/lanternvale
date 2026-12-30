@@ -46,17 +46,17 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 |---|---|---|
 | Duwendes, little forest folk with mushroom caps | 1 to 8 | |
 | Goblins | 10 to 11 | |
-| Wolves | 20 to 21 | |
+| Tikbalangs, horse-headed forest spirits | 20 to 21 | |
 | Apo Kabute, duwende boss | 10 | Leap slam, spore rain |
 | Chief Bramblejaw, goblin boss | 16 | Hammer quake, firepots |
-| Old Winterhowl, wolf boss | 25 | Charge, ice howl |
+| Haring Unos, tikbalang boss | 25 | Charge, thunder neigh |
 
 ## Files
 
 - `index.html`, `style.css`: page and on-screen controls
 - `game.js`: world, input, camera, combat and main loop
 - `hero.js`: the two characters and their animations
-- `monsters.js`: duwendes, goblins, wolves, bosses and their skills
+- `monsters.js`: duwendes, goblins, tikbalangs, bosses and their skills
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills
 - `icons.js`: skill button artwork, drawn as SVG

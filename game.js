@@ -33,7 +33,7 @@ const PATHS = [
 const PLACES = [
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
-  ['Kabute Hollow', 90, -130, 20, true], ['Bramble Camp', 152, 112, 24, true], ['Winterhowl Den', -96, 162, 24, true], ['Goblin Fields', 122, 86, 30], ['Wolf Woods', -146, 98, 38],
+  ['Kabute Hollow', 90, -130, 20, true], ['Bramble Camp', 152, 112, 24, true], ['Balete Grove', -96, 162, 24, true], ['Goblin Fields', 122, 86, 30], ['Tikbalang Woods', -146, 98, 38],
 ];
 // bosses fight on cleared ground
 const arena = (x, z) => Math.min(...BOSSES.map(b => Math.hypot(x - b.x, z - b.z)));
@@ -379,12 +379,16 @@ const sails = new THREE.Group();
   for (let i = 0; i < 8; i++) { const a = (i + .5) * Math.PI / 4; b.cyl(WOOD, .16, .18, 3.2, Math.cos(a) * 3.5, .2, Math.sin(a) * 3.5, 6); post(TERRACE.x - 4 + Math.cos(a) * 3.5, TERRACE.z + Math.sin(a) * 3.5, .2); }
   b.cone('#0e6f7c', 5, 1.8, 0, 3.3, 0, 8).cone('#0e6f7c', 2.6, 2, 0, 4.6, 0, 8); glow.at(TERRACE.x - 4, y, TERRACE.z).ball(LIGHT, .45, 0, 2.8, 0);
 }
-{ // arena dressing: goblin tents and stakes, mushrooms in the hollow, standing ice at the den
-  const [apo, chief, elder] = BOSSES;
+{ // arena dressing: goblin tents and stakes, mushrooms in the hollow, balete trees at the grove
+  const [apo, chief, king] = BOSSES;
   for (let i = 0; i < 5; i++) { const a = -1.2 + i * .75, x = chief.x + Math.cos(a) * 13, z = chief.z + Math.sin(a) * 13, y = ground(x, z); town.at(x, y, z, a).cone(i % 2 ? '#b5653f' : '#d9a860', 2, 3, 0, -.2, 0, 7); for (let k = 0; k < 3; k++) town.box('#7a4e2d', .09, 1.2, .09, Math.sin(k * 2.1) * .12, 2.5, Math.cos(k * 2.1) * .12, 0, Math.cos(k * 2.1) * .3, -Math.sin(k * 2.1) * .3); post(x, z, 1.7); }
   for (let i = 0; i < 16; i++) { const a = 2.6 + i * .13, x = chief.x + Math.cos(a) * 14, z = chief.z + Math.sin(a) * 14; if (i > 6 && i < 10) continue; town.at(x, ground(x, z), z).cyl('#7a4e2d', .16, .2, 1.9, 0, -.2, 0, 7).cone('#a8703f', .16, .4, 0, 1.7, 0, 7); post(x, z, .25); }
   for (let i = 0; i < 12; i++) { const a = i * .52, r = 14 + (i % 3), s = .6 + (i % 4) * .3, x = apo.x + Math.cos(a) * r, z = apo.z + Math.sin(a) * r; town.at(x, ground(x, z), z).cyl('#fff1d6', .22 * s, .3 * s, 1.5 * s, 0, -.2, 0, 9).ball(i % 2 ? '#d8503a' : '#3fa894', .85 * s, 0, 1.35 * s, 0, .55); for (let k = 0; k < 4; k++) town.ball('#fff1d6', .12 * s, Math.cos(k * 1.7) * .5 * s, 1.68 * s, Math.sin(k * 1.7) * .5 * s, .6); post(x, z, .85 * s); }
-  for (let i = 0; i < 11; i++) { const a = i * .57, x = elder.x + Math.cos(a) * 13.5, z = elder.z + Math.sin(a) * 13.5, s = 1 + (i % 3) * .5; town.at(x, ground(x, z), z, a).ball('#a9aca3', .9 * s, 0, .2, 0, .8).cone('#a9dcf0', .38 * s, 2.2 * s, .1, .3, 0, 6).cone('#c9effa', .26 * s, 1.4 * s, .5 * s, .2, .2, 6); post(x, z, .8 * s); }
+  for (let i = 0; i < 11; i++) { // mossy boulders, ferns and old balete trees, where tikbalangs are said to live
+    const a = i * .57, x = king.x + Math.cos(a) * 14, z = king.z + Math.sin(a) * 14, s = 1 + (i % 3) * .4, y = ground(x, z); town.at(x, y, z, a);
+    if (i % 3 === 1) { for (let k = 0; k < 9; k++) { const b = k * .698, q = .45 + (k % 2) * .2; town.cyl('#6b4a30', .2, .34, 5.2, Math.cos(b) * q, -.3, Math.sin(b) * q, 7).ball('#6b4a30', .42, Math.cos(b) * (q + .7), 0, Math.sin(b) * (q + .7), .55, 1.6, 1); } for (let k = 0; k < 7; k++) town.cyl('#7f5a3a', .035, .05, 2.6, Math.cos(k * .9) * 1.7, 2.3 + (k % 3) * .3, Math.sin(k * .9) * 1.7, 5); town.clump('#4f8a3a', 2.1, 0, 5.8, 0, .7, 80).clump('#5f9c40', 1.4, 1.3, 5.3, .6, .75, 45).clump('#447a34', 1.4, -1.2, 5.4, -.6, .75, 45); post(x, z, 1.15); }
+    else { town.ball('#a9aca3', .95 * s, 0, .2, 0, .8).ball('#7da344', .8 * s, 0, .46 * s, 0, .55); for (let k = 0; k < 9; k++) town.box(k % 2 ? '#5c9b3f' : '#7da344', .16, 1.15, .03, Math.cos(k * .7) * 1.05 * s, .02, Math.sin(k * .7) * 1.05 * s, 1.57 - k * .7, .75); post(x, z, .85 * s); }
+  }
 }
 const townMesh = town.mesh();
 

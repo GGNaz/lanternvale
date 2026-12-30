@@ -1,4 +1,4 @@
-// Monsters: duwendes (little forest folk under mushroom caps), goblin raiders, gale wolves and the three bosses with their skills.
+// Monsters: duwendes (little forest folk under mushroom caps), goblin raiders, tikbalangs (tall horse-headed forest spirits) and the three bosses with their skills.
 import * as THREE from 'three';
 
 const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
@@ -8,12 +8,12 @@ const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
 ];
 // x, z, how many, level, type: the farther from the start, the stronger
 const CAMPS = [[20, 116, 3, 1], [46, 104, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3], [-36, -16, 3, 4], [52, -104, 4, 6], [-48, -108, 3, 8],
-  [112, 96, 4, 10, 'goblin'], [146, 66, 3, 11, 'goblin'], [-132, 118, 3, 20, 'wolf'], [-165, 70, 3, 21, 'wolf']];
-const GOBLIN = { body: '#9aa84f', core: '#8a4b3a', size: 1.1, hp: 36, top: 1.55, speed: 4.3, sight: 10, reach: 1.9 }, WOLF = { body: '#6c6f86', core: '#c3c8dc', size: 1.25, hp: 42, top: 1.45, speed: 6.6, sight: 13, reach: 3.6 };
+  [112, 96, 4, 10, 'goblin'], [146, 66, 3, 11, 'goblin'], [-132, 118, 3, 20, 'tikbalang'], [-165, 70, 3, 21, 'tikbalang']];
+const GOBLIN = { body: '#9aa84f', core: '#8a4b3a', size: 1.1, hp: 36, top: 1.55, speed: 4.3, sight: 10, reach: 1.9 }, TIKBALANG = { body: '#4d4c58', core: '#8db545', size: 1.25, hp: 42, top: 2.2, speed: 6.6, sight: 13, reach: 3.6 };
 export const BOSSES = [
   { name: 'Apo Kabute', type: 'duwende', x: 90, z: -130, level: 10, skills: ['leap', 'rain'], kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.15, hp: 130, top: 3.5, speed: 3.4, sight: 16, reach: 3.2 } },
   { name: 'Chief Bramblejaw', type: 'goblin', x: 152, z: 112, level: 16, skills: ['quake', 'firepots'], kind: { ...GOBLIN, size: 2.5, hp: 170, top: 3.6, speed: 3.9, sight: 16, reach: 3.3 } },
-  { name: 'Old Winterhowl', type: 'wolf', x: -96, z: 162, level: 25, skills: ['charge', 'howl'], kind: { ...WOLF, body: '#dfe9f2', core: '#8fd8f5', size: 2.7, hp: 200, top: 3.2, speed: 6.2, sight: 16, reach: 4.6 } },
+  { name: 'Haring Unos', type: 'tikbalang', x: -96, z: 162, level: 25, skills: ['charge', 'neigh'], kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.35, hp: 200, top: 4.1, speed: 6.2, sight: 16, reach: 4.6 } },
 ];
 // experience grows faster than level, and tougher kinds give a little more
 const expFor = (level, kind) => Math.round(8 * level ** 1.45 * kind.hp / 30);
@@ -71,7 +71,7 @@ function duwendeParts(Batch, elder, kind) {
   p.staff = elder ? [stick, -.135, -.1, .09] : [stick, 0, -.28, .05];
   return p;
 }
-// goblins and wolves are a few painted pieces hung on joints; shapes are shared, colours of light are not
+// goblins are a few painted pieces hung on joints; shapes are shared, colours of light are not
 function goblinParts(Batch, chief) {
   const SK = '#9aa84f', SK2 = '#83923f', CLOTH = chief ? '#5d3a66' : '#8a4b3a', HIDE = '#5b3a26', BONE = '#efe3c6', B = () => new Batch(), p = {};
   const body = B().ball(CLOTH, .25, 0, .58, 0, 1.15, 1, .85).ball(SK, .17, 0, .76, 0, .8, 1.15, .9).cyl(CLOTH, .21, .29, .22, 0, .3, 0, 9).cyl(HIDE, .255, .26, .07, 0, .5, 0, 10).box('#ffc53d', .09, .09, .04, 0, .49, .24).box('#c58a4a', .13, .13, .02, .1, .62, .2, .3);
@@ -92,24 +92,54 @@ function goblinParts(Batch, chief) {
   }
   return p;
 }
-function wolfParts(Batch, elder) {
-  const F = elder ? '#dfe9f2' : '#6c6f86', F2 = elder ? '#b9cfe2' : '#565970', M = elder ? '#f7fbff' : '#a9aec4', DARK = '#2b2836', B = () => new Batch(), p = {};
-  const body = B().ball(F, .27, 0, .72, .2, 1, .95, 1.45).ball(F, .22, 0, .72, -.3, 1, .95, 1.5).ball(M, .2, 0, .6, .22, .8, .95, 1.8);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = .2 + (i % 2) * .05; body.cone(i % 3 ? M : F2, .11, .3, Math.cos(a) * r, .72 + Math.sin(a) * r * .9, .34 + (i % 2) * .08, 6); }
-  for (let i = 0; i < 6; i++) body.cone(elder ? '#8fd8f5' : F2, elder ? .09 : .07, elder ? .42 - Math.abs(i - 2) * .06 : .17, (i % 2 ? .04 : -.04), .88, .3 - i * .17, 5);
+// a tikbalang: a horse's head and hooves on a tall, strong body dressed in vines and ferns; the king is darker, with three golden hairs in his mane
+function tikbalangParts(Batch, king) {
+  const SK = king ? '#4b4849' : '#625f62', HI = king ? '#625e5e' : '#79757a', LO = king ? '#353233' : '#4a474b', MANE = king ? '#1c191b' : '#2b2729', HOOF = '#6a5342', VINE = '#6b4429', MOSS = '#6f9436', FERN = '#8db545', B = () => new Batch(), p = {};
+  const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz);
+  const body = B().ball(SK, .15, 0, .76, 0, .85, 1.12, .9).ball(SK, .135, 0, .9, 0, 1.15, 1.08, .82).ball(SK, .2, 0, 1.08, -.01, .9, 1.22, .78).ball(SK, .1, 0, 1.24, -.01, 1.2);
+  for (const x of [-1, 1]) {
+    body.ball(HI, .105, x * .095, 1.115, .085, .72, 1.05, .75).ball(SK, .1, x * .13, 1.2, -.02, .75, 1.3, .9).ball(LO, .1, x * .13, 1.02, -.07, 1.4, .8, .7); // chest, shoulders, back
+    for (let i = 0; i < 3; i++) body.ball(HI, .046, x * .043, .99 - i * .068, .118 - i * .004, .78, .95, .6);
+    for (let i = 0; i < 7; i++) body.ball(i % 2 ? MOSS : FERN, .05 - (i % 3) * .008, x * (.12 + i * .03), 1.255 - i * .011, .03 - (i % 3) * .045, .6); // moss on the shoulders
+    for (let i = 0; i < 7; i++) spike(body, i % 2 ? MOSS : FERN, .03, .13, x * (.16 + i * .024), 1.235 - i * .012, .09 - (i % 4) * .055, .5 - (i % 4) * .3, 0, -x * (1.7 + (i % 3) * .3), .012);
+  }
+  for (let i = -8; i <= 8; i++) { const k = i / 8; body.ball(VINE, .017, k * .25, 1.09 + k * k * .13, .175 - k * k * .13, 1); if (i % 2) spike(body, FERN, .018, .07, k * .25, 1.07 + k * k * .13, .18 - k * k * .13, 2.8, 0, k * 2, .01); }
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 20; i++) { const a = i * .3142; body.ball(k ? '#7f5636' : VINE, .021, Math.sin(a) * .168, .8 + k * .03 + Math.sin(a * 2 + k * 2) * .014, Math.cos(a) * .142, 1); }
+  for (let i = 0; i < 44; i++) { const a = i * .2856 + (i > 21 ? .14 : 0), low = i > 21, h = low ? .3 : .19, q = low ? 1 : 1.06; spike(body, low ? (i % 2 ? '#5b4a2c' : MOSS) : i % 2 ? MOSS : FERN, low ? .058 : .045, h, Math.sin(a) * .175 * q, .79 - h * .42, Math.cos(a) * .15 * q, 3.14 - Math.cos(a) * .32, 0, Math.sin(a) * .32, .014); } // fern skirt
   p.body = [body, 0, 0, 0];
-  const head = B().ball(F, .2, 0, .06, .06, .95, 1, 1.05).ball(M, .11, 0, 0, .27, .75, .95, 1.6).ball(F2, .085, 0, .055, .27, .7, .9, 1.7).ball(DARK, .042, 0, .05, .44).box(DARK, .11, .02, .2, 0, -.055, .3);
-  for (const s of [-1, 1]) head.cone(F, .085, .24, s * .12, .18, 0, 5).cone('#d99a9a', .045, .15, s * .12, .2, .035, 5).ball(M, .11, s * .15, -.02, .08, 1).ball(elder ? '#58c8ff' : '#ffd23f', .034, s * .095, .1, .225, .75).ball(DARK, .015, s * .096, .1, .256, 1.4).cone('#fff8ea', .018, .07, s * .045, -.09, .37, 5);
-  p.head = [head, 0, .92, .56];
-  const tail = B(); for (let i = 0; i < 6; i++) tail.ball(i > 3 ? M : F, .1 + Math.sin(i * .6) * .05, 0, -i * .015, -i * .12, 1, 1, 1.2); p.tail = [tail, 0, .8, -.58];
-  for (const [n, x, z] of [['legL', .16, .38], ['legR', -.16, .38], ['armL', .15, -.42], ['armR', -.15, -.42]]) p[n] = [B().cyl(F, .095, .06, .32, 0, -.28, 0, 8).cyl(F2, .055, .05, .28, 0, -.53, 0, 7).ball(M, .075, 0, -.53, .04, .55, 1, 1.4), x, .57, z];
+  // head: neck, skull and a long muzzle
+  const head = B(); for (let i = 0; i < 6; i++) head.ball(SK, .125 - i * .008, 0, i * .052, i * .014, 1, .85, 1.12);
+  head.ball(SK, .1, 0, .345, .11, 1, .82, 1.05).ball(HI, .075, 0, .3, .16, 1, .95, 1.1); for (let i = 0; i < 6; i++) head.ball(i > 3 ? HI : SK, .074 - i * .0035, 0, .315 - i * .027, .17 + i * .037, 1, .8, 1); head.ball(LO, .058, 0, .16, .335, .7, .95, 1).ball(HI, .056, 0, .19, .375, .85, 1, .75);
+  for (const x of [-1, 1]) {
+    head.ball(LO, .036, x * .068, .365, .165, .6, .7, 1.2).ball('#ffb62e', .022, x * .078, .345, .172, .85, .8, 1.15).ball('#fff2b0', .009, x * .092, .349, .18, 1).ball('#120e12', .015, x * .033, .2, .408, 1.2, .8, .7).ball('#a85a3c', .008, x * .034, .203, .418);
+    spike(head, SK, .052, .17, x * .066, .465, .085, -.1, 0, -x * .3, .026); spike(head, '#9a645c', .033, .125, x * .066, .457, .103, -.1, 0, -x * .3, .014);
+  }
+  for (let i = 0; i < 48; i++) { // the mane falls in long loose locks to both sides and down the back
+    const k = (i % 12) / 11, q = (i / 12 | 0) - 1.5, side = Math.sign(q), out = Math.abs(q) > 1 ? 1 : .35;
+    const long = .25 + (i % 4) * .04, t = out * (.42 + (i % 3) * .13), back = 1 - out * .55; // each lock hangs from its root, thin end down
+    spike(head, i % 5 ? MANE : LO, .05, long, side * (.03 + out * .05 + Math.sin(t) * long * .5), .43 - k * .4 - long * .36, .05 - k * .1 - back * (.05 + long * .3), -(Math.PI - .35 - back * .5), 0, -side * t, .026);
+  }
+  for (let i = -2; i <= 2; i++) spike(head, MANE, .022, .13, i * .02, .395, .155, 2.5, 0, i * .2, .012); // forelock
+  if (king) for (let i = -1; i <= 1; i++) spike(head, '#ffd23f', .026, .46, i * .075, .1 - Math.abs(i) * .04, -.225, -2.75, 0, -i * .3, .02);
+  p.head = [head, 0, 1.24, .02];
+  for (const x of [-1, 1]) {
+    const arm = B().ball(SK, .092, 0, 0, 0, 1.08).ball(HI, .068, x * .008, -.13, .012, 1.7).ball(SK, .052, 0, -.245, 0).ball(SK, .06, 0, -.34, .008, 1.75, 1, 1.05).ball(LO, .05, 0, -.475, .012, 1.15, .75, 1.1);
+    for (let i = 0; i < 4; i++) { arm.ball(LO, .018, (i - 1.5) * .02, -.525, .03, 1.5); spike(arm, '#1b1820', .014, .06, (i - 1.5) * .024, -.57, .035, 2.95); } spike(arm, '#1b1820', .014, .055, -x * .045, -.5, .05, 2.4);
+    for (let i = 0; i < 22; i++) { const a = i * .75, y = -.25 - i * .0085; arm.ball(VINE, .013, Math.sin(a) * .06, y, Math.cos(a) * .062, 1); if (i % 2) spike(arm, i % 4 > 1 ? MOSS : FERN, .02, .085, Math.sin(a) * .085, y, Math.cos(a) * .085, 1.3 * Math.cos(a), 0, -1.3 * Math.sin(a), .01); }
+    p[x < 0 ? 'armR' : 'armL'] = [arm, x * .275, 1.16, 0];
+    p[x < 0 ? 'legR' : 'legL'] = [B().ball(SK, .11, 0, -.07, 0, 1.35).ball(HI, .088, x * .008, -.17, .025, 1.6).ball(SK, .058, 0, -.3, .045, 1.05), x * .105, .74, 0];
+    const shin = B().add(tube([[0, 0, .01], [0, -.1, -.045], [0, -.18, -.085]], .05, 8), SK, 0, 0, 0).ball(HI, .05, 0, -.18, -.085).add(tube([[0, -.18, -.085], [0, -.28, -.055], [0, -.375, -.02]], .036, 8), SK, 0, 0, 0).ball(SK, .046, 0, -.365, -.018).cyl(HOOF, .046, .068, .07, 0, -.44, 0, 9);
+    for (let i = 0; i < 7; i++) { const a = i * .898; spike(shin, MANE, .02, .08, Math.sin(a) * .045, -.38, Math.cos(a) * .045 - .02, 3.14 - Math.cos(a) * .4, 0, Math.sin(a) * .4, .012); }
+    p[x < 0 ? 'shinR' : 'shinL'] = [shin, 0, -.3, .045];
+  }
+  const tail = B(); for (let i = 0; i < 16; i++) { const j = i % 4 - 1.5; spike(tail, MANE, .036, .3 + (i % 3) * .07, j * .02, -.1 - (i >> 2) * .11, -.04 - (i >> 2) * .035, 3.35 + (i % 2) * .12, 0, j * .1, .022); } tail.ball(MANE, .05, 0, 0, -.01, 1); p.tail = [tail, 0, .8, -.13];
   return p;
 }
 
 export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, painted }) {
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
   const all = [];
-  const forms = {}, form = (type, boss, kind) => forms[type + boss + (kind.look || '')] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, goblin: goblinParts, wolf: wolfParts }[type](Batch, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
+  const forms = {}, form = (type, boss, kind) => forms[type + boss + (kind.look || '')] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, goblin: goblinParts, tikbalang: tikbalangParts }[type](Batch, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
   const spawn = (type, kind, x, z, level, i, tagMat, boss = null) => {
     const { root, body, mat, joints } = jointedBody(type, !!boss, kind); scene.add(root);
     const bar = new THREE.Group(); mesh(bar, new THREE.PlaneGeometry(1, .13), new THREE.MeshBasicMaterial({ color: '#1d2b3a' }), 0, 0, 0, 1); const fill = mesh(bar, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffc53d' }), 0, 0, .01, .94, .07); bar.visible = false; scene.add(bar);
@@ -118,13 +148,14 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   };
   function jointedBody(type, boss, kind) {
     const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body);
-    for (const [k, [g, x, y, z]] of Object.entries(form(type, boss, kind))) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; body.add(m); joints[k] = m; }
+    for (const [k, [g, x, y, z]] of Object.entries(form(type, boss, kind))) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; if (type === 'tikbalang' && k === 'head') m.scale.setScalar(1.14); body.add(m); joints[k] = m; }
+    if (joints.shinL) { joints.legL.add(joints.shinL); joints.legR.add(joints.shinR); if (boss) for (const x of [-1, 1]) mesh(joints.head, ball, new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending }), x * .088, .347, .18, .04); } // the king's burning eyes
     if (joints.staff) { joints.armR.add(joints.staff); if (boss) for (const [q, o] of [[.24, .22], [.12, .4]]) mesh(joints.staff, ball, new THREE.MeshBasicMaterial({ color: '#8dff5a', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .72, 0, q, q, q * .6).renderOrder = 2; } // the elder's staff glows
     return { root, body, mat, joints };
   }
   CAMPS.forEach(([cx, cz, n, level, type = 'duwende'], c) => { const tagMat = nameTag(level); for (let i = 0; i < n; i++) {
     let x = cx, z = cz; for (let t = 0; t < 40; t++) { const a = i * 2.4 + t, d = 2 + i * 1.6 + t * .3; x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; if (open(x, z)) break; }
-    spawn(type, type === 'duwende' ? KINDS[(c + i) % 3] : type === 'goblin' ? GOBLIN : WOLF, x, z, level, i, tagMat);
+    spawn(type, type === 'duwende' ? KINDS[(c + i) % 3] : type === 'goblin' ? GOBLIN : TIKBALANG, x, z, level, i, tagMat);
   } });
   for (const b of BOSSES) spawn(b.type, b.kind, b.x, b.z, b.level, 0, nameTag(b.level), b);
 
@@ -171,17 +202,17 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   }
   const nearest = (p, r) => all.filter(s => !s.dead).map(s => [s, Math.hypot(s.x - p.x, s.z - p.z)]).filter(e => e[1] < r).sort((a, b) => a[1] - b[1])[0]?.[0];
 
-  // goblins and wolves: run in, wind up, then swing or pounce
+  // run in, wind up, then swing or lunge
   function prowl(s, dt, me, dx, dz, d, hunt, away, onBump) {
     s.st += dt; const k = s.kind; let run = 0;
     if (s.state === 'idle') {
-      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = k.speed; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; sound[{ duwende: 'giggle', goblin: 'grunt', wolf: 'growl' }[s.type]](s.boss); } }
+      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = k.speed; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; sound[{ duwende: 'giggle', goblin: 'grunt', tikbalang: 'snort' }[s.type]](s.boss); } }
       else if (away > 4) { s.a = Math.atan2(s.hx - s.x, s.hz - s.z); run = k.speed * .6; }
       else { s.wait -= dt; if (s.wait < 0) { s.wait = 2 + Math.random() * 3; s.a = Math.random() * 6.28; } if (s.wait > 2.4) run = 1.3; }
-    } else if (s.state === 'wind') { s.a = Math.atan2(dx, dz); if (s.st > (s.boss ? .6 : .48)) { s.state = 'swing'; s.st = 0; s.done = false; if (s.type === 'wolf') { s.vx = Math.sin(s.a) * 10; s.vz = Math.cos(s.a) * 10; } } }
+    } else if (s.state === 'wind') { s.a = Math.atan2(dx, dz); if (s.st > (s.boss ? .6 : .48)) { s.state = 'swing'; s.st = 0; s.done = false; if (s.type === 'tikbalang') { s.vx = Math.sin(s.a) * 10; s.vz = Math.cos(s.a) * 10; } } }
     else if (s.state === 'swing') {
       const facing = (dx * Math.sin(s.a) + dz * Math.cos(s.a)) / (d || 1);
-      if (!s.done && Math.abs(s.y - me.y) < 1.6 && (s.type !== 'wolf' ? s.st > .1 && d < k.reach + .25 && facing > .3 : d < .5 * s.size + .55)) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1); }
+      if (!s.done && Math.abs(s.y - me.y) < 1.6 && (s.type !== 'tikbalang' ? s.st > .1 && d < k.reach + .25 && facing > .3 : d < .5 * s.size + .55)) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1); }
       if (s.st > .38) { s.state = 'idle'; s.wait = s.boss ? .7 : .8 + Math.random() * .7; }
     }
     return run;
@@ -194,8 +225,8 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
     if (name === 'quake') { s.length = 1.4; zone(s, s.x, s.z, 4.3, .95, { mult: 1.5, color2: '#c9a36a' }); const n = angry ? 14 : 8; for (let i = 0; i < n; i++) { const a = i * 6.283 / 8 + (i > 7 ? .4 : 0), r = i > 7 ? 9.6 : 6.6; zone(s, s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, 1.8, i > 7 ? 1.95 : 1.45, { color2: '#c9a36a' }); } }
     if (name === 'firepots') for (let i = 0; i < (angry ? 8 : 5); i++) zone(s, me.x + (i ? (Math.random() - .5) * 8 : 0), me.z + (i ? (Math.random() - .5) * 8 : 0), 1.9, .95 + i * .2, { from: up, lob: .24, color: '#ff7a1e', color2: '#ff8a2a', splash: '#ffe07a' });
     if (name === 'charge') { s.length = .85; aimDash(s, dir); }
-    if (name === 'howl') { s.length = 1.7; for (let a = 0; a < 6; a++) for (let k = 1; k < (angry ? 7 : 5); k++) { const w = dir + a * 1.047; zone(s, s.x + Math.sin(w) * (1.4 + k * 2), s.z + Math.cos(w) * (1.4 + k * 2), 1.15, .75 + k * .22, { color: '#3aa8ff', color2: '#a9e8ff', splash: '#ffffff' }); } }
-    (name === 'howl' ? sound.howl : sound.roar)();
+    if (name === 'neigh') { s.length = 1.7; for (let a = 0; a < 6; a++) for (let k = 1; k < (angry ? 7 : 5); k++) { const w = dir + a * 1.047; zone(s, s.x + Math.sin(w) * (1.4 + k * 2), s.z + Math.cos(w) * (1.4 + k * 2), 1.15, .75 + k * .22, { color: '#e8b21e', color2: '#8db545', splash: '#fff3a8' }); } }
+    (name === 'neigh' ? sound.neigh : sound.roar)();
   }
   const aimDash = (s, dir) => { s.a = dir; for (let k = 1; k < 8; k++) zone(s, s.x + Math.sin(dir) * k * 1.9, s.z + Math.cos(dir) * k * 1.9, 1.35, .85, { harm: false }); };
   function bossTurn(s, dt, me, hunt, dx, dz, d, onBump) {
@@ -211,11 +242,14 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   }
   // joints
   function animate(s, dt, speed) {
-    const j = s.joints, e = 1 - Math.exp(-16 * dt), to = (o, v, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * e; }, wolf = s.type === 'wolf', busy = s.state === 'skill'; s.phase += Math.max(speed, 0) * dt * (wolf ? 2.3 : 3.4) / Math.sqrt(s.size);
+    const j = s.joints, e = 1 - Math.exp(-16 * dt), to = (o, v, ax = 'x') => { o.rotation[ax] += (v - o.rotation[ax]) * e; }, horse = s.type === 'tikbalang', busy = s.state === 'skill'; s.phase += Math.max(speed, 0) * dt * (horse ? 1.9 : 3.4) / Math.sqrt(s.size);
     const sw = Math.sin(s.phase), amp = Math.min(1, speed / 3.5) * .85;
-    if (wolf) {
-      const crouch = s.state === 'wind' || busy && s.doing === 'charge' && s.st < s.length, howl = busy && s.doing === 'howl', leap = s.state === 'swing'; to(j.legL, leap ? -.9 : sw * amp); to(j.legR, leap ? -.8 : Math.sin(s.phase + .6) * amp); to(j.armL, leap ? .9 : -sw * amp); to(j.armR, leap ? .8 : -Math.sin(s.phase + .6) * amp);
-      to(j.head, howl ? -1.05 : crouch ? .35 : s.state === 'swing' ? -.25 : .08 + sw * .06 * amp); to(j.tail, howl ? .5 : -.35 + amp * .5); j.tail.rotation.y = Math.sin(s.phase + s.st * 3) * .25; to(s.body, howl ? -.18 : crouch ? .1 : 0);
+    if (horse) {
+      const paw = busy && s.doing === 'charge' && s.st < s.length, wind = s.state === 'wind' || paw, hit = s.state === 'swing', cry = busy && s.doing === 'neigh', gallop = busy && s.doing === 'charge' && !paw;
+      to(j.legL, hit ? -.95 : sw * amp - (wind ? .35 : 0)); to(j.legR, cry ? Math.min(0, Math.sin(s.st * 11)) * 1.2 : paw ? Math.sin(s.st * 13) * .45 : hit ? .6 : -sw * amp); // stamps while crying out, paws before a charge
+      to(j.shinL, hit ? .3 : amp * Math.max(0, Math.cos(s.phase)) * 1.2 + (wind ? .4 : 0)); to(j.shinR, cry ? .8 : amp * Math.max(0, -Math.cos(s.phase)) * 1.2);
+      to(j.armR, wind ? .95 : hit ? -1.9 : cry ? -.5 : gallop ? 1 : sw * amp * .8 - .12); to(j.armL, wind ? .6 : hit ? -1.4 : cry ? -.5 : gallop ? 1 : -sw * amp * .8 - .12); to(j.armR, cry ? -1.1 : -.15, 'z'); to(j.armL, cry ? 1.1 : .15, 'z');
+      to(j.head, cry ? -.75 + Math.sin(s.st * 26) * .07 : wind ? .4 : gallop ? .1 : sw * .05 * amp); to(j.tail, .1 + amp * .75); j.tail.rotation.z = Math.sin(performance.now() / 600 + s.hx) * .16; to(s.body, cry ? -.14 : wind ? .3 : hit ? .3 : gallop ? .5 : amp * .17); s.body.position.y = Math.abs(sw) * .05 * amp * s.size;
     } else {
       const wind = s.state === 'wind' || busy && s.st < .9, hit = s.state === 'swing' || busy && s.st >= .9; to(j.legL, sw * amp); to(j.legR, -sw * amp); to(j.armL, busy && (s.doing === 'firepots' || s.doing === 'rain') ? -2.4 + Math.sin(s.st * 14) * .8 : -sw * amp - .1); if (j.staff) { // the staff stands upright, is lifted, then comes down in front
         to(j.armR, wind ? -2.1 : hit ? -1 : -.75 + sw * amp * .15); j.staff.userData.lean = (j.staff.userData.lean ?? 0) + ((wind ? -.7 : hit ? 1.35 : .06) - (j.staff.userData.lean ?? 0)) * e; j.staff.rotation.x = j.staff.userData.lean - j.armR.rotation.x; s.body.position.y = Math.abs(sw) * .09 * amp * s.size;
@@ -233,7 +267,7 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
       if (hunt || s.state === 'skill') danger = 1; if (s.boss) { if (hunt || s.state === 'skill') foe = s; else if (s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.max * .12 * dt); }
       const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, dx, dz, d, onBump) : false, ox = s.x, oz = s.z;
       if (s.frozen > 0 && (s.frozen -= dt) <= 0) thaw(s);
-        const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'wolf' || busy && s.doing === 'charge' && s.st > s.length;
+        const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.doing === 'charge' && s.st > s.length;
         const mx = (run ? Math.sin(s.a) * run : 0) + s.vx, mz = (run ? Math.cos(s.a) * run : 0) + s.vz, nx = s.x + mx * dt, nz = s.z + mz * dt; if (ground(nx, nz) > .05 && Math.hypot(nx, nz) < 206) { s.x = nx; s.z = nz; } if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } pushOut(s, .32 * s.size, s.y); if (!(busy && s.doing === 'leap')) s.y = ground(s.x, s.z);
         if (!icy) animate(s, dt, Math.min(12, Math.hypot(s.x - ox, s.z - oz) / dt)); const near = .33 * s.size + .3; if (d < near && !dash && d > .01) { me.x += dx / d * (near - d); me.z += dz / d * (near - d); }
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
