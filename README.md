@@ -1,6 +1,6 @@
 # Lanternvale
 
-An original 3D fantasy adventure that runs in the browser. Explore a magic kingdom, fight monsters and bosses with a katana and cast lantern magic.
+An original 3D fantasy adventure that runs in the browser. Explore a magic kingdom, create a swordsman or a wizard, and fight monsters and bosses.
 
 ## Run it
 
@@ -22,12 +22,25 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Sprint | Shift | Sprint button |
 | Jump | Space | Jump button |
 | Attack | Click or J | Attack button |
-| Magic | 1 to 4 | Round spell buttons |
+| Skills | 1 to 4 | Round skill buttons |
 | Sound | M | Sound button |
+
+## Characters
+
+Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level.
+
+| | Swordsman | Wizard |
+|---|---|---|
+| Health at level 1 | 110 | 85 |
+| Attack | Katana, up close | Staff sparks, from a distance |
+| Skill 1 | Crescent Wave: flying slash that cuts through a line of foes | Firefly Flare: homing fire |
+| Skill 2 | Whirlwind Cut: spin that hits three times | Frost Bloom: ice that freezes foes |
+| Skill 3 | Gale Dash: dash through foes unharmed | Storm Call: lightning on up to five foes |
+| Skill 4 | Skyfall Strike: leap and slam the ground | Hearth Glow: heals 40% of health |
 
 ## Levels
 
-Defeated monsters give experience, and higher-level monsters give more. When the EXP bar passes 100% Wren gains a level: health and mana refill, maximum health rises by 12 and all damage rises by 8%. Higher-level monsters also hit harder.
+Defeated monsters give experience, and higher-level monsters give more. When the EXP bar passes 100% your character gains a level: health and mana refill, maximum health rises and all damage rises by 8%. Higher-level monsters also hit harder.
 
 | Monster | Level | Skills |
 |---|---|---|
@@ -42,8 +55,9 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 - `index.html`, `style.css`: page and on-screen controls
 - `game.js`: world, input, camera, combat and main loop
-- `hero.js`: the hero, Wren, and his animations
+- `hero.js`: the two characters and their animations
 - `monsters.js`: slimes, goblins, wolves, bosses and their skills
-- `spells.js`: magic spells and effects
+- `spells.js`: the wizard's magic and shared effects
+- `blades.js`: the swordsman's skills
 - `paint.js`: hand-painted textures and materials, made in code
 - `sound.js`: music and sound effects, made in code

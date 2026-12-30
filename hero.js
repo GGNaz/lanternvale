@@ -1,10 +1,15 @@
-// Wren, the hero: a lantern-keeper boy with tousled auburn hair, a teal scarf and a katana whose edge lights up.
+// The two heroes share one body. The swordsman: auburn hair, teal scarf, katana. The wizard: pale hair, tall hat, robes, lantern staff.
 import * as THREE from 'three';
 import { KIND, painted } from './paint.js';
 
-const SKIN = '#f3bf96', HAIR = '#a8431d', LINEN = '#f3e7cc', TEAL = '#0e6f7c', GOLD = '#ffc53d', PLUM = '#57465e', HIDE = '#75452a', DARK = '#4a2c1c', STEEL = '#dce6ee';
-const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: c === HAIR ? .62 : .85, side: c === TEAL ? THREE.DoubleSide : THREE.FrontSide },
-  { mode: 'part', kind: c === HAIR ? KIND.wood : c === GOLD || c === STEEL ? KIND.metal : 0, strength: c === SKIN ? .3 : c === HAIR ? 1 : .8 });
+const SKIN = '#f3bf96', GOLD = '#ffc53d', STEEL = '#dce6ee';
+const LOOKS = {
+  sword: { HAIR: '#a8431d', LINEN: '#f3e7cc', TEAL: '#0e6f7c', PLUM: '#57465e', HIDE: '#75452a', DARK: '#4a2c1c', brow: '#7d2f14', eyes: ['#123c5c', '#2388a8', '#7fe0dc'], freckles: true },
+  wizard: { HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'], freckles: false },
+};
+const HAIRS = Object.values(LOOKS).map(l => l.HAIR), CLOTHS = ['#0e6f7c', '#6a3a94', '#4650a3'];
+const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.includes(c) ? .62 : .85, side: CLOTHS.includes(c) ? THREE.DoubleSide : THREE.FrontSide },
+  { mode: 'part', kind: HAIRS.includes(c) ? KIND.wood : c === GOLD || c === STEEL ? KIND.metal : 0, strength: c === SKIN ? .3 : HAIRS.includes(c) ? 1 : .8 });
 const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
 ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normalize(normal)*.0055;'); };
 
@@ -32,23 +37,23 @@ function join(list) {
 }
 
 // the face is painted, with three expressions
-function face(mood) {
+function face(mood, look) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   const line = (w, col, ...p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
   for (const s of [-1, 1]) {
     const b = g.createRadialGradient(256 + s * 122, 322, 4, 256 + s * 122, 322, 46); b.addColorStop(0, '#e8745a44'); b.addColorStop(1, '#e8745a00'); g.fillStyle = b; g.fillRect(0, 250, 512, 150);
-    g.fillStyle = '#b8623e88'; for (const [x, y] of [[88, 306], [106, 318], [124, 304], [112, 334], [72, 322]]) { g.beginPath(); g.arc(256 + s * x, y, 3.6, 0, 7); g.fill(); }
+    g.fillStyle = '#b8623e88'; if (look.freckles) for (const [x, y] of [[88, 306], [106, 318], [124, 304], [112, 334], [72, 322]]) { g.beginPath(); g.arc(256 + s * x, y, 3.6, 0, 7); g.fill(); }
     g.save(); g.translate(256 + s * 96, 262); g.scale(s, 1);
     if (mood === 'blink') { line(11, '#3a1d1c', -46, 6, 4, 34, 50, 0); }
     else {
       const top = mood === 'fierce' ? -28 : -39;
       g.beginPath(); g.moveTo(-46, 4); g.quadraticCurveTo(-26, top, 8, top + 2); g.quadraticCurveTo(44, top + 8, 50, 2); g.quadraticCurveTo(38, 44, 2, 44); g.quadraticCurveTo(-34, 42, -46, 4); g.closePath(); g.fillStyle = '#fffdf6'; g.fill(); g.save(); g.clip();
-      const ir = g.createLinearGradient(0, -44, 0, 44); ir.addColorStop(0, '#123c5c'); ir.addColorStop(.55, '#2388a8'); ir.addColorStop(1, '#7fe0dc'); g.fillStyle = ir; g.beginPath(); g.ellipse(0, 0, 30, 42, 0, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#0d2b42'; g.stroke();
+      const ir = g.createLinearGradient(0, -44, 0, 44); ir.addColorStop(0, look.eyes[0]); ir.addColorStop(.55, look.eyes[1]); ir.addColorStop(1, look.eyes[2]); g.fillStyle = ir; g.beginPath(); g.ellipse(0, 0, 30, 42, 0, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#0d2b42'; g.stroke();
       g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, 13, 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
       g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11, -16, 9, 12, 0, 0, 7); g.fill(); g.beginPath(); g.arc(s * 12, 20, 5.5, 0, 7); g.fill(); g.restore();
       line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32);
     }
-    if (mood === 'fierce') line(20, '#7d2f14', -48, -38, -10, -60, 52, -70); else line(18, '#7d2f14', -44, -62, 4, -80, 56, -64);
+    if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
     g.restore();
   }
   line(5, '#c07a55', 252, 318, 262, 326, 268, 318);
@@ -57,7 +62,8 @@ function face(mood) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function makeHero(scene) {
+export function makeHero(scene, type = 'sword') {
+  const look = LOOKS[type], { HAIR, LINEN, TEAL, PLUM, HIDE, DARK } = look, wizard = type === 'wizard';
   const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
   const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
     const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); p.add(m); return m;
@@ -83,7 +89,7 @@ export function makeHero(scene) {
   const front = skull.toNonIndexed(), keep = { position: [], normal: [], uv: [] };
   for (let i = 0; i < front.attributes.position.count; i += 3) { const p = front.attributes.position, n = front.attributes.normal; if (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) < .12) continue; for (let j = i; j < i + 3; j++) { const x = p.getX(j), y = p.getY(j); keep.position.push(x * 1.006, y * 1.006, p.getZ(j) * 1.008); keep.normal.push(n.getX(j), n.getY(j), n.getZ(j)); keep.uv.push(x / .36 + .5, y / .4 + .5); } }
   const mask = new THREE.BufferGeometry(); for (const k in keep) mask.setAttribute(k, new THREE.Float32BufferAttribute(keep[k], k === 'uv' ? 2 : 3));
-  const moods = { calm: face('calm'), blink: face('blink'), fierce: face('fierce') }, skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
+  const moods = { calm: face('calm', look), blink: face('blink', look), fierce: face('fierce', look) }, skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
   const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
   part(head, S, SKIN, 0, .163, .168, 0, 0, 0, .013, .013, .014).children[0].visible = false;
   for (const s of [-1, 1]) { part(head, S, SKIN, s * .176, .185, -.005, 0, 0, s * -.2, .02, .044, .03); part(head, S, GOLD, s * .184, .142, 0, 0, 0, 0, .01, .014, .01); }
@@ -99,14 +105,24 @@ export function makeHero(scene) {
     const x = i * .04; locks.push(lock([[x * .7, .4, -.08], [x, .355, -.175], [x * 1.15, .235, -.212 + Math.abs(x) * .2], [x * 1.05, .12, -.185 + Math.abs(x) * .2], [x * 1.1, .05 + (i & 1) * .025, -.19 + Math.abs(x) * .2]], .04));
     locks.push(lock([[x * .8, .413, -.02], [x + .01, .425, -.1], [x * 1.2 + .02, .37, -.19], [x * 1.3 + .025, .3 + (i & 1) * .03, -.238 + Math.abs(x) * .25]], .036));
   }
-  for (const [x, z, h, w] of [[-.08, .06, .438, .028], [-.02, .08, .45, .03], [.045, .06, .446, .028], [-.05, -.01, .455, .03], [.02, 0, .462, .03], [.085, -.01, .438, .027]]) locks.push(lock([[x - .02, .392, z + .02], [x + .01, h - .012, z], [x + .055, h, z - .035], [x + .1, h - .022, z - .075]], w));
+  if (wizard) for (let i = -4; i <= 4; i++) { const x = i * .034, k = Math.abs(x); locks.push(lock([[x, .3, -.17 + k * .3], [x * 1.25, .12, -.215 + k * .4], [x * 1.4, -.06, -.225 + k * .5], [x * 1.3, -.2 - (i & 1) * .05, -.215 + k * .4]], .042)); }
+  else for (const [x, z, h, w] of [[-.08, .06, .438, .028], [-.02, .08, .45, .03], [.045, .06, .446, .028], [-.05, -.01, .455, .03], [.02, 0, .462, .03], [.085, -.01, .438, .027]]) locks.push(lock([[x - .02, .392, z + .02], [x + .01, h - .012, z], [x + .055, h, z - .035], [x + .1, h - .022, z - .075]], w));
   part(head, join(locks), HAIR);
-  const tail = [];
+  const tail = [], skirts = [];
+  if (wizard) {
+    // a tall hat that has seen some weather: the cone leans back and folds over at the tip
+    const hat = grp(head, 0, .305, -.02), cone = turned([[.226, 0], [.214, .06], [.17, .19], [.115, .34], [.062, .48], [.004, .62]]), q = cone.attributes.position; hat.rotation.set(-.2, 0, .05);
+    for (let i = 0; i < q.count; i++) { const y = q.getY(i), k = Math.max(0, y - .2) / .42; q.setXYZ(i, q.getX(i) + k * k * .13, y - k * k * k * .16, q.getZ(i) - k * k * .24); } cone.computeVertexNormals();
+    part(hat, cone, TEAL); const brim = turned([[.2, .02], [.3, .004], [.385, .012], [.392, .024], [.3, .02], [.2, .04]]), r = brim.attributes.position; for (let i = 0; i < r.count; i++) { const x = r.getX(i), z = r.getZ(i); r.setY(i, r.getY(i) - Math.abs(x) * .16 + Math.sin(Math.atan2(z, x) * 3) * .012); } brim.computeVertexNormals(); part(hat, brim, TEAL);
+    part(hat, turned([[.224, .025], [.232, .035], [.224, .085], [.214, .09]]), GOLD); part(hat, soft(.085, .085, .03), LINEN, 0, .06, .232, -.1, 0, .785); part(hat, S, GOLD, 0, .06, .252, 0, 0, 0, .02, .02, .012);
+    // the robe hangs in a front and a back half that follow the legs
+    for (const s of [1, -1]) { const h = grp(hips, 0, .0, 0); part(h, turned([[.3, -.6], [.262, -.4], [.2, -.16], [.15, .03]], 1.02, .86, s > 0 ? -1.62 : 1.52, 3.24), LINEN); part(h, turned([[.301, -.61], [.31, -.6], [.297, -.55]], 1.02, .86, s > 0 ? -1.62 : 1.52, 3.24), GOLD); skirts.push(h); }
+  }
 
   // scarf
   part(chest, ring(.108, .046), TEAL, 0, .475, .004, Math.PI / 2 + .16, 0, 0, 1.08, 1.02, 1.1); part(chest, ring(.1, .034), TEAL, 0, .52, -.002, Math.PI / 2 + .1, .1);
   const scarf = [];
-  for (const s of [-1, 1]) { let p = grp(chest, s * .055, .47, -.15); for (let i = 0; i < 6; i++) { p = grp(p, 0, i ? -.125 : 0, 0); part(p, new THREE.BoxGeometry(.088 + i * .009, .135, .016, 2, 1, 1), i === 5 ? GOLD : TEAL, 0, -.0625, 0); scarf.push([p, i, s]); } }
+  for (const s of [-1, 1]) { let p = grp(chest, s * (wizard ? .082 : .055), .47, wizard ? -.185 : -.15); for (let i = 0; i < 6; i++) { p = grp(p, 0, i ? -.125 : 0, 0); part(p, new THREE.BoxGeometry(wizard ? .15 + i * .022 : .088 + i * .009, .135, .016, 2, 1, 1), i === 5 ? GOLD : TEAL, 0, -.0625, 0); scarf.push([p, i, s]); } }
 
   // arms and legs, turned with some muscle in them
   const arm = s => {
@@ -115,6 +131,7 @@ export function makeHero(scene) {
     part(a, turned([[.074, -.125], [.068, -.1], [.074, -.02], [.05, .052], [.004, .066]]), LINEN); part(a, turned([[.073, -.128], [.079, -.118], [.073, -.106]]), TEAL);
     part(b, turned([[.03, -.25], [.036, -.2], [.05, -.08], [.046, -.01], [.02, .035]]), SKIN);
     part(b, turned([[.038, -.235], [.044, -.2], [.056, -.1], [.056, -.07]]), HIDE); for (const y of [-.075, -.225]) part(b, ring(y < -.1 ? .04 : .056, .007), GOLD, 0, y, 0, Math.PI / 2);
+    if (wizard) { part(b, turned([[.105, -.235], [.088, -.16], [.062, -.03], [.03, .05]], .9, 1.15), LINEN); part(b, turned([[.104, -.24], [.111, -.232], [.102, -.205]], .9, 1.15), GOLD); }
     const h = grp(b, 0, -.29, 0); part(h, S, SKIN, 0, .005, 0, 0, 0, 0, .026, .042, .038);
     for (let i = 0; i < 4; i++) part(h, S, SKIN, -s * .016, -.026 - (i === 1 || i === 2 ? .004 : 0), -.026 + i * .0175, 0, 0, -s * .4, .02, .027, .0105);
     part(h, S, SKIN, -s * .012, .004, .042, .5, 0, 0, .012, .028, .012); return [a, b, h];
@@ -144,6 +161,16 @@ export function makeHero(scene) {
   part(katana, slab(curved(.026, .17, 1, -.08, true), .003, .003), STEEL);
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(slab(curved(.05, .18, 1.02, -.08, true), .012, .012), edgeMat); katana.add(glint); glint.visible = false;
 
+  // the wizard's staff: a crooked branch with a lit lantern at its head
+  const staff = new THREE.Group(); let flame = null;
+  if (wizard) {
+    hip.visible = false; A[0][2].add(staff); const wood = '#7b5230', bend = new THREE.CatmullRomCurve3([[0, -.85, 0], [.012, -.4, .008], [0, 0, 0], [-.01, .42, .008], [.015, .72, -.03], [.0, .92, .03], [0, .97, .13], [0, .9, .2]].map(v3));
+    part(staff, new THREE.TubeGeometry(bend, 40, .019, 8), wood); part(staff, S, wood, 0, .9, .2, 0, 0, 0, .026, .026, .026); for (const y of [-.12, .12]) part(staff, ring(.021, .007), GOLD, 0, y, 0, Math.PI / 2);
+    const lamp = grp(staff, 0, .72, .2); part(lamp, new THREE.CylinderGeometry(.012, .078, .05, 6), GOLD, 0, .1, 0); part(lamp, new THREE.CylinderGeometry(.06, .05, .022, 6), GOLD, 0, -.085, 0); part(lamp, ring(.02, .006), GOLD, 0, .143, 0); for (let i = 0; i < 6; i++) part(lamp, new THREE.CylinderGeometry(.005, .005, .16, 5), GOLD, Math.cos(i * 1.047) * .056, .005, Math.sin(i * 1.047) * .056);
+    flame = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ffd77a' })); flame.scale.set(.04, .06, .04); lamp.add(flame);
+    const halo = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ff9f38', transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(2.4); flame.add(halo);
+  }
+
   // the sweep of light behind each swing
   const arcMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { u: { value: 0 }, fade: { value: 0 }, dir: { value: 1 } },
     vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -167,6 +194,9 @@ export function makeHero(scene) {
   let drawn = 0, blink = 2;
   /* swing: null, or { combo: 0|1|2, u: 0..1 }; cast: null, or { pose: 'aim'|'sky', u: 0..1 } */
   function act(swing, cast, ready, t, dt) {
+    if (wizard) return conjure(swing, cast, t, dt);
+    const move = cast; cast = null; // sword skills reuse the swings, held or stretched
+    if (move) { const u = move.u; swing = move.pose === 'slash' ? { combo: 0, u } : move.pose === 'whirl' ? { combo: 0, u: .22 + Math.min(.3, u) } : move.pose === 'dash' ? { combo: 1, u: Math.min(.5, .1 + u) } : { combo: 2, u: u < .68 ? .1 + u * .2 : Math.min(.95, .3 + (u - .68) * 2) }; }
     const want = swing || ready ? 1 : 0; if (want !== drawn) { drawn = want; (want ? A[0][2] : hip).add(katana); katana.position.set(0, 0, 0); katana.rotation.set(0, 0, 0); }
     const k = 1 - Math.exp(-18 * dt); edgeMat.opacity += ((swing ? .55 : 0) - edgeMat.opacity) * k; glint.visible = edgeMat.opacity > .02;
     if (drawn) katana.rotation.x += ((swing ? 2.75 : 1.85) - katana.rotation.x) * k;
@@ -179,11 +209,28 @@ export function makeHero(scene) {
       to(a, 'z', 0); to(b, 'x', -.7 * (1 - hit) - .1); to(L[0][0], 'x', .45); to(L[1][0], 'x', -.6); to(L[1][1], 'x', .55); hips.position.y = .84; head.rotation.y = -chest.rotation.y * .6;
       arcMat.uniforms.u.value = e; arcMat.uniforms.fade.value = hit * Math.min(1, (1 - u) / .4); arcMat.uniforms.dir.value = combo === 2 ? 1 : s;
       arc.position.set(0, 1.05, .1); if (combo === 2) arc.rotation.set(0, -Math.PI / 2, 0); else arc.rotation.set(Math.PI / 2, s * .14, 0);
-    } else if (cast) { // the free hand does the magic
-      const c = Math.min(1, dt * 26), up = Math.min(1, cast.u / .25), to = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * c; }, [a, b] = A[1];
-      to(a, 'x', (cast.pose === 'sky' ? -2.9 : -1.6) * up); to(a, 'z', cast.pose === 'sky' ? .12 : -.1); to(b, 'x', -.05); to(chest, 'y', cast.pose === 'sky' ? 0 : -.4); to(chest, 'x', cast.pose === 'sky' ? -.12 : .1); to(A[0][0], 'x', .35); to(A[0][0], 'z', -.4);
+      if (move?.pose === 'whirl') { root.rotation.y += move.u * Math.PI * 6; arcMat.uniforms.u.value = 1; arcMat.uniforms.fade.value = Math.min(1, move.u * 6, (1 - move.u) * 5); }
+      if (move?.pose === 'dash') { chest.rotation.x = .5; to(L[0][0], 'x', -1); to(L[1][0], 'x', .9); }
     } else { A[0][0].rotation.y += -A[0][0].rotation.y * k; head.rotation.y += -head.rotation.y * k; }
-    blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const mood = swing || cast ? 'fierce' : blink < 0 ? 'blink' : 'calm'; if (skin.map !== moods[mood]) skin.map = moods[mood];
+    express(swing, t, dt);
+  }
+  let lift = 0, lean = 0;
+  function conjure(swing, cast, t, dt) {
+    const c = Math.min(1, dt * 26); arc.visible = false;
+    if (cast) { // the free hand does the magic
+      const up = Math.min(1, cast.u / .25), to = (o, key, v) => { o.rotation[key] += (v - o.rotation[key]) * c; }, [a, b] = A[1];
+      to(a, 'x', (cast.pose === 'sky' ? -2.9 : -1.6) * up); to(a, 'z', cast.pose === 'sky' ? .12 : -.1); to(b, 'x', -.05); to(chest, 'y', cast.pose === 'sky' ? 0 : -.4); to(chest, 'x', cast.pose === 'sky' ? -.12 : .1);
+    }
+    // the staff stays upright in the right hand, rises for spells and points for sparks
+    const u = swing?.u ?? 0, wind = Math.min(1, u / .3), hit = Math.min(1, Math.max(0, (u - .3) / .12)), out = 1 - Math.max(0, (u - .7) / .3), [a, b, h] = A[0];
+    lift += ((cast ? (cast.pose === 'sky' ? 1.25 : .5) : swing ? (wind * .35 + hit * .75) * out : 0) - lift) * c; lean += ((swing ? (-.45 * wind + 1.5 * hit) * out : cast ? -.12 : .06) - lean) * c;
+    a.rotation.set(-.42 - lift, 0, -.38); b.rotation.x = -.55 + lift * .3; staff.rotation.set(-(hips.rotation.x + chest.rotation.x + a.rotation.x + b.rotation.x + h.rotation.x) + lean, -1.1 * (1 - Math.min(1, Math.abs(lean))), .38);
+    const l = L.map(q => q[0].rotation.x); skirts[0].rotation.x = Math.min(0, ...l) * .72; skirts[1].rotation.x = Math.max(0, ...l) * .72;
+    const f = 1 + Math.sin(t * 11) * .07 + (swing || cast ? .6 : 0); flame.scale.set(.04 * f, .06 * f, .04 * f);
+    express(swing || cast, t, dt);
+  }
+  function express(busy, t, dt) {
+    blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const mood = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; if (skin.map !== moods[mood]) skin.map = moods[mood];
   }
   return { root, hips, chest, head, L, A, tail, scarf, act };
 }

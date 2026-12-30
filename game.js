@@ -4,6 +4,7 @@ import { makeHero } from './hero.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeSpells, SPELLS } from './spells.js';
+import { makeArts, ARTS } from './blades.js';
 
 // ───────── helpers ─────────
 const $ = id => document.getElementById(id);
@@ -559,7 +560,12 @@ function pose(p, phase, pace, air, wade, t, dt) {
   p.tail.forEach((o, i) => { o.rotation.x = (i ? .05 : .25) + pace * (i ? .16 : .75) + Math.sin(t * (3 + pace * 6) - i) * .06; o.rotation.z = Math.sin(t * 2.2 - i * .8) * (.05 + pace * .06); });
   p.scarf.forEach(([o, i, s]) => { o.rotation.x = (i ? .03 : .12) + pace * (i ? .06 : 1.25) + Math.sin(t * (2.5 + pace * 9) - i * .9 + s) * (.04 + pace * .13); o.rotation.z = s * (i ? 0 : .12) + Math.sin(t * 2 - i + s) * .04; });
 }
-const hero = makeHero(scene);
+// the two characters a player can create
+const CLASSES = {
+  sword: { title: 'Swordsman', skills: ARTS, hp: 110, grow: 13, mana: 6 },
+  wizard: { title: 'Wizard', skills: SPELLS, hp: 85, grow: 10, mana: 9 },
+};
+const heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword');
 const folk = [
   [6.6, 94, 1.2, { hair: '#3c2a21', coat: '#e4573d', trim: '#fff6df' }], [-6.4, 63.6, -1.2, { hair: '#e8c15a', coat: '#6f8f4e', trim: '#ffd873', skin: '#e2ab7d' }],
   [22, 54.5, .2, { hair: '#6b6f7a', coat: '#8d5a97', trim: '#f4ead2' }], [9, 49.5, 2.4, { hair: '#21314f', coat: '#f2b84b', trim: '#7a4e2d', skin: '#b97a50' }],
@@ -599,21 +605,21 @@ let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0];
 const looks = new Map(); let tap = null;
 const local = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top = y + 'px'; };
-const maxHp = () => 100 + 12 * (fight.level - 1);
+const maxHp = () => CLASSES[kind].hp + CLASSES[kind].grow * (fight.level - 1);
 const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n} / ${max}`; };
 showHealth();
-function attack() { if (fight.cast) return; if (fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
+function attack() { if (fight.cast) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
-  sound.swing(combo === 2); const s = monsters.nearest(me.p, 4.2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
-  if (me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
+  const magic = kind === 'wizard', s = monsters.nearest(me.p, magic ? 14 : 4.2); if (!magic) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
+  if (!magic && me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
 }
 function combat(dt) {
-  fight.safe = Math.max(0, fight.safe - dt); if (fight.t < 0 && fight.ready > 0 && fight.ready <= dt) sound.sheathe(); fight.ready = Math.max(0, fight.ready - dt); fight.shake = Math.max(0, fight.shake - dt * 5);
+  fight.safe = Math.max(0, fight.safe - dt); if (playing && kind === 'sword' && fight.t < 0 && fight.ready > 0 && fight.ready <= dt) sound.sheathe(); fight.ready = Math.max(0, fight.ready - dt); fight.shake = Math.max(0, fight.shake - dt * 5);
   if (fight.t >= 0) {
     fight.t += dt / SWING[fight.combo];
     if (!fight.struck && fight.t > .34) {
-      fight.struck = true; const hits = monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2);
+      fight.struck = true; if (kind === 'wizard') spells.spark(me); const hits = kind === 'wizard' ? [] : monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2);
       if (hits.length) { fight.shake = fight.combo === 2 ? .8 : .45; hits.forEach(landed); fight.mana = Math.min(100, fight.mana + 4); }
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
@@ -626,30 +632,39 @@ function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() *
 function gainExp(n) {
   fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
   if (fight.level > old) { fight.hp = maxHp(); fight.mana = 100; showHealth(); sound.levelUp(); spells.celebrate(me); say(`Level ${fight.level}!`); }
-  showExp(); try { localStorage.setItem('lanternvale-hero', JSON.stringify({ level: fight.level, exp: fight.exp })); } catch {}
+  showExp(); saves[kind] = { name: heroName, level: fight.level, exp: fight.exp }; keep();
 }
-try { const old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old?.level >= 1 && old.exp >= 0) { fight.level = Math.floor(old.level); fight.exp = +old.exp; fight.hp = maxHp(); } } catch {}
+// one saved character of each kind, kept in this browser
+let heroName = '', saves = {};
+const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
+try {
+  const all = JSON.parse(localStorage.getItem('lanternvale-heroes')) || {}, old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old && !all.sword) all.sword = { ...old, name: '' }; // progress from before characters had names
+  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), level: Math.floor(s.level), exp: +s.exp }; }
+  if (saves[all.last]) saves.last = all.last;
+} catch {}
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
   if (h.burst) { sound.burst(); fight.burst++; fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } $('count').textContent = `Monsters defeated: ${fight.burst}`; }
 }
-const spells = makeSpells({ scene, ground, blocked, monsters, sound, onHit: h => { landed(h); fight.shake = Math.max(fight.shake, .5); }, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
+const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
+const spells = makeSpells({ scene, ground, blocked, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
+const arts = makeArts({ scene, ground, blocked, monsters, sound, fx: spells.fx });
 function castSpell(i) {
-  const spell = SPELLS[i]; if (!playing || fight.cast) return;
+  const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
   if (fight.waits[i] > 0 || fight.mana < spell.cost || me.swim) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
-  fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose };
-  if (i === 0) { const s = monsters.nearest(me.p, 14); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); }
-  spells.begin(i, me);
+  fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose, time: spell.time || .5, guard: spell.guard };
+  if (spell.aim) { const s = monsters.nearest(me.p, spell.aim); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); }
+  if (kind === 'wizard') spells.begin(spell.color, me); else { fight.ready = 1.1; arts.begin(i, me, fight.cast); }
 }
 const spellButtons = [...document.querySelectorAll('#spells button')];
 spellButtons.forEach((b, i) => { b.addEventListener('pointerdown', e => { e.preventDefault(); castSpell(i); }); b.addEventListener('click', e => { if (!e.detail) castSpell(i); }); b.addEventListener('animationend', () => b.classList.remove('no')); });
 const shown = []; // only touch the page when a value really changes
 function magic(dt) {
-  fight.mana = Math.min(100, fight.mana + 6 * dt);
-  if (fight.cast) { const c = fight.cast; c.u += dt / .5; if (!c.done && c.u > .36) { c.done = true; spells.release(c.i, me); } if (c.u >= 1) fight.cast = null; }
-  SPELLS.forEach((s, i) => { fight.waits[i] = Math.max(0, fight.waits[i] - dt); const left = Math.ceil(fight.waits[i] / s.wait * 40) / 40, poor = fight.mana < s.cost, key = left + '|' + poor; if (shown[i] !== key) { shown[i] = key; spellButtons[i].style.setProperty('--left', left); spellButtons[i].classList.toggle('poor', poor); } });
+  fight.mana = Math.min(100, fight.mana + CLASSES[kind].mana * dt);
+  if (fight.cast) { const c = fight.cast; c.u += dt / c.time; if (kind === 'sword') { fight.ready = 1.1; if (arts.tick(c, me)) c.u = Math.min(c.u, .7); } else if (!c.done && c.u > .36) { c.done = true; spells.release(c.i, me); } if (c.u >= 1) fight.cast = null; }
+  CLASSES[kind].skills.forEach((s, i) => { fight.waits[i] = Math.max(0, fight.waits[i] - dt); const left = Math.ceil(fight.waits[i] / s.wait * 40) / 40, poor = fight.mana < s.cost, key = left + '|' + poor; if (shown[i] !== key) { shown[i] = key; spellButtons[i].style.setProperty('--left', left); spellButtons[i].classList.toggle('poor', poor); } });
   const m = Math.round(fight.mana); if (shown.mana !== m) { shown.mana = m; $('mana').style.setProperty('--full', m / 100); $('mana').setAttribute('aria-valuenow', m); }
 }
 // numbers that float up from whatever was hurt
@@ -669,12 +684,13 @@ function showBoss() {
   if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); } }
 }
 function bumped(x, z, level, mult = 1) {
-  if (fight.safe > 0 || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.safe > 0 || fight.cast?.guard || !playing) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
   if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   showHealth();
 }
 const setKnob = (x, y) => { knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
 function resize() {
+  if (touch && document.activeElement === $('name')) return; // the on-screen keyboard must not turn the game
   turned = touch && innerHeight > innerWidth; W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
   stage.classList.toggle('turned', turned); stage.style.width = W + 'px'; stage.style.height = H + 'px';
   stage.style.transform = turned ? `translateX(${innerWidth}px) rotate(90deg)` : '';
@@ -729,18 +745,36 @@ async function fullscreen(quiet) {
     if (document.fullscreenElement) return await document.exitFullscreen();
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     try { await screen.orientation.lock('landscape'); } catch { /* the stage turns itself instead */ }
-  } catch { if (!quiet) { if (playing) say('Full screen is not allowed here'); else $('intro').textContent = 'This browser does not allow full screen here. You can still play.'; } }
+  } catch { if (!quiet) { if (playing) say('Full screen is not allowed here'); else $('hint').textContent = 'This browser does not allow full screen here. You can still play.'; } }
 }
 $('full').addEventListener('click', e => { e.currentTarget.blur(); fullscreen(false); });
+// ───────── choosing and creating a character ─────────
+const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
+function choose(k) {
+  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); shown.length = 0; showExp(); showHealth();
+  c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.style.setProperty('--c', q.color); b.querySelector('path').setAttribute('d', q.icon); });
+  picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
+  $('play').textContent = s ? `Continue at level ${s.level}` : 'Create'; if (k === 'sword' && !playing) fight.ready = 1.3; // shows the katana for a moment
+}
+picks.forEach(p => p.addEventListener('change', () => choose(p.value)));
+nameBox.addEventListener('input', () => { nameBox.dataset.typed = nameBox.value; nameBox.removeAttribute('aria-invalid'); });
+nameBox.addEventListener('blur', () => setTimeout(resize, 250));
+function create() {
+  const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; nameBox.focus(); return; }
+  nameBox.blur(); sound.begin(); if (touch && !document.fullscreenElement) fullscreen(true); enter(name);
+}
+function enter(name) { heroName = name; saves[kind] = { name, level: fight.level, exp: fight.exp }; saves.last = kind; keep(); $('who').textContent = `${name} the ${CLASSES[kind].title}`; play(); }
+nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
 function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
 const showSound = () => { $('sound').textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
 const flipSound = () => { sound.toggle(); showSound(); }; showSound();
 $('sound').addEventListener('click', e => { e.currentTarget.blur(); flipSound(); });
-addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey) flipSound(); });
+addEventListener('keydown', e => { if (e.code === 'KeyM' && e.target !== $('name') && !e.repeat && !e.ctrlKey && !e.metaKey) flipSound(); });
 document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
 // browsers only allow sound after a tap or key press
 for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (playing) sound.begin(); });
-$('play').addEventListener('click', () => { sound.begin(); if (touch && !document.fullscreenElement) fullscreen(true); play(); });
+$('play').addEventListener('click', create);
 
 function readMove() {
   const k = c => input.keys.has(c) ? 1 : 0;
@@ -773,7 +807,7 @@ function step(dt) {
   const speed = Math.hypot(me.p.x - old.x, me.p.z - old.z) / dt, pace = clamp(speed / 10.5, 0, 1);
   const stride = Math.floor(me.phase / Math.PI); me.phase += speed * dt * mix(2.5, 1.35, pace);
   if (me.ground && speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
-  hero.root.position.copy(me.p); hero.root.rotation.y = me.face; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
+  hero.root.position.copy(me.p); hero.root.rotation.y = playing ? me.face : -.1; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
   combat(dt); if (playing) magic(dt); hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
   hero.root.visible = !(fight.safe > 0 && Math.sin(fight.safe * 32) > .35);
   // the camera eases round behind you while you steer, unless you just moved it yourself
@@ -830,7 +864,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   let left = Math.min(real, .1); while (left > 1e-5) { const dt = Math.min(left, 1 / 60); time.value += dt; step(dt); left -= dt; }
-  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); monsters.update(dt, me.p, camera, bumped, sound.hop); spells.update(dt, me, t, renderer.domElement.height * .9); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); monsters.update(dt, me.p, camera, bumped, sound.hop); spells.update(dt, me, t, renderer.domElement.height * .9); arts.update(dt, me); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(me.p); g.mid.value.set(me.p.x - Math.sin(cam.yaw) * 22, me.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);
@@ -841,10 +875,11 @@ function frame(ms) {
   slow = mix(slow, real, .04); if (++frames % 90 === 0 && frames > 150 && slow > 1 / 38 && quality > .55 && !document.hidden) { quality -= .15; grass.geometry.instanceCount = Math.floor(grass.geometry.instanceCount * .75); resize(); }
 }
 function start(saved) {
-  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; if (saved.playing) play(); }
-  window.lanternReady = true; $('play').disabled = false; $('play').textContent = 'Play'; requestAnimationFrame(frame);
+  choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
+  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; if (saved.playing) enter(saved.name || CLASSES[kind].title); }
+  window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing }));
-window.lantern = { me, cam, renderer, fight, monsters, hero, sound, castSpell }; // handy in the console
+hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName }));
+window.lantern = { me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);
