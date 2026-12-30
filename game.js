@@ -33,7 +33,7 @@ const PATHS = [
 const PLACES = [
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
-  ['Gloop Hollow', 90, -130, 20, true], ['Bramble Camp', 152, 112, 24, true], ['Winterhowl Den', -96, 162, 24, true], ['Goblin Fields', 122, 86, 30], ['Wolf Woods', -146, 98, 38],
+  ['Kabute Hollow', 90, -130, 20, true], ['Bramble Camp', 152, 112, 24, true], ['Winterhowl Den', -96, 162, 24, true], ['Goblin Fields', 122, 86, 30], ['Wolf Woods', -146, 98, 38],
 ];
 // bosses fight on cleared ground
 const arena = (x, z) => Math.min(...BOSSES.map(b => Math.hypot(x - b.x, z - b.z)));
@@ -380,10 +380,10 @@ const sails = new THREE.Group();
   b.cone('#0e6f7c', 5, 1.8, 0, 3.3, 0, 8).cone('#0e6f7c', 2.6, 2, 0, 4.6, 0, 8); glow.at(TERRACE.x - 4, y, TERRACE.z).ball(LIGHT, .45, 0, 2.8, 0);
 }
 { // arena dressing: goblin tents and stakes, mushrooms in the hollow, standing ice at the den
-  const [gloop, chief, elder] = BOSSES;
+  const [apo, chief, elder] = BOSSES;
   for (let i = 0; i < 5; i++) { const a = -1.2 + i * .75, x = chief.x + Math.cos(a) * 13, z = chief.z + Math.sin(a) * 13, y = ground(x, z); town.at(x, y, z, a).cone(i % 2 ? '#b5653f' : '#d9a860', 2, 3, 0, -.2, 0, 7); for (let k = 0; k < 3; k++) town.box('#7a4e2d', .09, 1.2, .09, Math.sin(k * 2.1) * .12, 2.5, Math.cos(k * 2.1) * .12, 0, Math.cos(k * 2.1) * .3, -Math.sin(k * 2.1) * .3); post(x, z, 1.7); }
   for (let i = 0; i < 16; i++) { const a = 2.6 + i * .13, x = chief.x + Math.cos(a) * 14, z = chief.z + Math.sin(a) * 14; if (i > 6 && i < 10) continue; town.at(x, ground(x, z), z).cyl('#7a4e2d', .16, .2, 1.9, 0, -.2, 0, 7).cone('#a8703f', .16, .4, 0, 1.7, 0, 7); post(x, z, .25); }
-  for (let i = 0; i < 12; i++) { const a = i * .52, r = 14 + (i % 3), s = .6 + (i % 4) * .3, x = gloop.x + Math.cos(a) * r, z = gloop.z + Math.sin(a) * r; town.at(x, ground(x, z), z).cyl('#fff1d6', .22 * s, .3 * s, 1.5 * s, 0, -.2, 0, 9).ball(i % 2 ? '#d8503a' : '#3fa894', .85 * s, 0, 1.35 * s, 0, .55); for (let k = 0; k < 4; k++) town.ball('#fff1d6', .12 * s, Math.cos(k * 1.7) * .5 * s, 1.68 * s, Math.sin(k * 1.7) * .5 * s, .6); post(x, z, .85 * s); }
+  for (let i = 0; i < 12; i++) { const a = i * .52, r = 14 + (i % 3), s = .6 + (i % 4) * .3, x = apo.x + Math.cos(a) * r, z = apo.z + Math.sin(a) * r; town.at(x, ground(x, z), z).cyl('#fff1d6', .22 * s, .3 * s, 1.5 * s, 0, -.2, 0, 9).ball(i % 2 ? '#d8503a' : '#3fa894', .85 * s, 0, 1.35 * s, 0, .55); for (let k = 0; k < 4; k++) town.ball('#fff1d6', .12 * s, Math.cos(k * 1.7) * .5 * s, 1.68 * s, Math.sin(k * 1.7) * .5 * s, .6); post(x, z, .85 * s); }
   for (let i = 0; i < 11; i++) { const a = i * .57, x = elder.x + Math.cos(a) * 13.5, z = elder.z + Math.sin(a) * 13.5, s = 1 + (i % 3) * .5; town.at(x, ground(x, z), z, a).ball('#a9aca3', .9 * s, 0, .2, 0, .8).cone('#a9dcf0', .38 * s, 2.2 * s, .1, .3, 0, 6).cone('#c9effa', .26 * s, 1.4 * s, .5 * s, .2, .2, 6); post(x, z, .8 * s); }
 }
 const townMesh = town.mesh();
@@ -867,7 +867,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   let left = Math.min(real, .1); while (left > 1e-5) { const dt = Math.min(left, 1 / 60); time.value += dt; step(dt); left -= dt; }
-  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); monsters.update(dt, me.p, camera, bumped, sound.hop); spells.update(dt, me, t, renderer.domElement.height * .9); arts.update(dt, me); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const t = time.value, dt = Math.min(real, .1); life(dt, t); placeCamera(dt, t); monsters.update(dt, me.p, camera, bumped); spells.update(dt, me, t, renderer.domElement.height * .9); arts.update(dt, me); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(me.p); g.mid.value.set(me.p.x - Math.sin(cam.yaw) * 22, me.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);

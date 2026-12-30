@@ -44,10 +44,10 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 | Monster | Level | Skills |
 |---|---|---|
-| Slimes | 1 to 8 | |
+| Duwendes, little forest folk with mushroom caps | 1 to 8 | |
 | Goblins | 10 to 11 | |
 | Wolves | 20 to 21 | |
-| Grand Gloop, slime boss | 10 | Leap slam, jelly rain |
+| Apo Kabute, duwende boss | 10 | Leap slam, spore rain |
 | Chief Bramblejaw, goblin boss | 16 | Hammer quake, firepots |
 | Old Winterhowl, wolf boss | 25 | Charge, ice howl |
 
@@ -56,7 +56,7 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 - `index.html`, `style.css`: page and on-screen controls
 - `game.js`: world, input, camera, combat and main loop
 - `hero.js`: the two characters and their animations
-- `monsters.js`: slimes, goblins, wolves, bosses and their skills
+- `monsters.js`: duwendes, goblins, wolves, bosses and their skills
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills
 - `icons.js`: skill button artwork, drawn as SVG

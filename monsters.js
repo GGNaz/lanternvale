@@ -1,30 +1,76 @@
-// Monsters: hopping slimes, goblin raiders, gale wolves and the three bosses with their skills.
+// Monsters: duwendes (little forest folk under mushroom caps), goblin raiders, gale wolves and the three bosses with their skills.
 import * as THREE from 'three';
 
-const KINDS = [
-  { body: '#6fcf5a', core: '#e9ff9a', hat: 'sprout', size: 1, hp: 30 },
-  { body: '#f0a63a', core: '#fff0a0', hat: 'cap', size: 1.15, hp: 42 },
-  { body: '#c66ad8', core: '#ffd0f2', hat: 'berry', size: .9, hp: 30 },
+const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
+  { ...FOLK, look: 'brown', body: '#a9683a', cloth: '#7d4a3c', size: .95, hp: 30 },
+  { ...FOLK, look: 'red', body: '#c94a31', cloth: '#5f6f3a', size: 1.08, hp: 42 },
+  { ...FOLK, look: 'gold', body: '#dc9a35', cloth: '#6a4a6e', size: .85, hp: 30 },
 ];
 // x, z, how many, level, type: the farther from the start, the stronger
 const CAMPS = [[20, 116, 3, 1], [46, 104, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3], [-36, -16, 3, 4], [52, -104, 4, 6], [-48, -108, 3, 8],
   [112, 96, 4, 10, 'goblin'], [146, 66, 3, 11, 'goblin'], [-132, 118, 3, 20, 'wolf'], [-165, 70, 3, 21, 'wolf']];
 const GOBLIN = { body: '#9aa84f', core: '#8a4b3a', size: 1.1, hp: 36, top: 1.55, speed: 4.3, sight: 10, reach: 1.9 }, WOLF = { body: '#6c6f86', core: '#c3c8dc', size: 1.25, hp: 42, top: 1.45, speed: 6.6, sight: 13, reach: 3.6 };
 export const BOSSES = [
-  { name: 'Grand Gloop', type: 'slime', x: 90, z: -130, level: 10, skills: ['leap', 'rain'], kind: { body: '#3fc4ac', core: '#fff3a0', hat: 'bloom', size: 2.6, hp: 130, top: 3.6 } },
+  { name: 'Apo Kabute', type: 'duwende', x: 90, z: -130, level: 10, skills: ['leap', 'rain'], kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.15, hp: 130, top: 3.5, speed: 3.4, sight: 16, reach: 3.2 } },
   { name: 'Chief Bramblejaw', type: 'goblin', x: 152, z: 112, level: 16, skills: ['quake', 'firepots'], kind: { ...GOBLIN, size: 2.5, hp: 170, top: 3.6, speed: 3.9, sight: 16, reach: 3.3 } },
   { name: 'Old Winterhowl', type: 'wolf', x: -96, z: 162, level: 25, skills: ['charge', 'howl'], kind: { ...WOLF, body: '#dfe9f2', core: '#8fd8f5', size: 2.7, hp: 200, top: 3.2, speed: 6.2, sight: 16, reach: 4.6 } },
 ];
 // experience grows faster than level, and tougher kinds give a little more
 const expFor = (level, kind) => Math.round(8 * level ** 1.45 * kind.hp / 30);
 const nameTag = level => { const c = document.createElement('canvas'); c.width = 128; c.height = 48; const g = c.getContext('2d'); g.font = '700 34px "Alegreya Sans",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#1d2b3a'; g.strokeText(`Lv ${level}`, 64, 25); g.fillStyle = level > 5 ? '#ff9a7a' : level > 2 ? '#ffd873' : '#fff6df'; g.fillText(`Lv ${level}`, 64, 25); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false }); };
-const jelly = (() => { // a dome that slumps outward where it meets the ground
-  const g = new THREE.SphereGeometry(1, 28, 20), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), low = Math.max(0, -y), a = Math.atan2(p.getZ(i), p.getX(i)), f = 1 + low * .28 + low * .07 * Math.sin(a * 6); p.setXYZ(i, p.getX(i) * f * .58, y > 0 ? y * .72 : y * .3, p.getZ(i) * f * .58); }
-  g.translate(0, .29, 0); g.computeVertexNormals(); return g;
-})();
+const loose = g => { const n = g.index ? g.toNonIndexed() : g; n.userData = {}; return n; };
+const SPIKE = loose(new THREE.ConeGeometry(1, 1, 7)), turnedCap = pts => loose(new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getPoints(16).map(p => (p.x = Math.max(.001, p.x), p)), 26));
+const CAP = turnedCap([[.9, -.09], [.98, -.07], [1, .02], [.9, .22], [.68, .43], [.36, .57], [0, .61]]);
+const tube = (pts, r, n) => loose(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, 7));
 const ball = new THREE.SphereGeometry(1, 16, 12);
 
+// a duwende: round belly, big ears, bare feet and a mushroom for a hat; the elder has a moss beard, leaves, charms and a curled staff
+function duwendeParts(Batch, elder, kind) {
+  const SK = elder ? '#c89570' : '#c79a78', SK2 = '#b07f5c', EAR = '#e07a5e', CLOTH = kind.cloth, ROPE = '#5a3823', MOSS = '#6f9436', MOSS2 = '#8db545', BONE = '#fff3da', B = () => new Batch(), p = {};
+  const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz);
+  const w = elder ? 1.25 : 1, body = B().ball(CLOTH, .245 * w, 0, .4, 0, 1, 1.05, .92).ball(SK, .15 * w, 0, .58, 0, .8, 1.1, .9);
+  for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; spike(body, i % 2 ? CLOTH : ROPE, .085 * w, .2 + (i % 3) * .04, Math.sin(a) * .2 * w, .22, Math.cos(a) * .18 * w, 3.14 - Math.cos(a) * .25, 0, Math.sin(a) * .25, .05); } // ragged hem
+  for (const y of elder ? [.33, .37, .5] : [.34]) for (let i = 0; i < 14; i++) { const a = i * .449; body.ball(i % 2 ? ROPE : '#7a5033', .032, Math.sin(a) * .262 * w * (y > .4 ? .98 : 1), y + (y > .4 ? Math.sin(a) * .05 : 0), Math.cos(a) * .235 * w, .8); }
+  for (let i = 0; i < (elder ? 22 : 9); i++) { const n = elder ? 11 : 9, a = i / n * 6.283 + (i >= n ? .28 : 0), k = i >= n ? 1.28 : 1; spike(body, i % 2 ? MOSS : MOSS2, .065 * w, .2 * w, Math.sin(a) * .185 * w * k, .575 - (k - 1) * .22, Math.cos(a) * .16 * w * k, 2.25 * Math.cos(a), 0, -2.25 * Math.sin(a), .03); } // leaf collar
+  if (elder) {
+    for (let i = -3; i <= 3; i++) if (i) body.ball(i % 2 ? '#cfd6dc' : '#aab4be', .032, i * .062, .5 + i * i * .006, .29 - Math.abs(i) * .018, 1.5, .8, .6);
+    body.box('#ffc53d', .1, .1, .03, 0, .4, .285, 0, 0, .785).box('#4fe0b8', .055, .055, .045, 0, .422, .288, 0, 0, .785); for (const x of [-1, 1]) body.ball('#8a6a48', .062, x * .27, .3, .13, 1.15).cyl(ROPE, .02, .03, .04, x * .27, .35, .13, 6);
+    for (const [x, y] of [[-.13, .2], [.12, .24], [.02, .16]]) spike(body, MOSS2, .035, .13, x, y, .24, 2.9, 0, x * 3, .015);
+  } else body.ball(ROPE, .045, .17, .3, .14, 1.2);
+  p.body = [body, 0, 0, 0];
+  // head and hat
+  const head = B().ball(SK, .25, 0, .13, 0, .88, 1.1, .96).ball(SK, .1, .13, .06, .13, .85).ball(SK, .1, -.13, .06, .13, .85).ball(SK2, .058, 0, .105, .25, .8, 1.25, .9);
+  for (const x of [-1, 1]) {
+    spike(head, SK, .1, .36, x * .4, .15, -.02, 0, x * .35, -x * 1.35, .035); spike(head, EAR, .065, .27, x * .385, .147, .008, 0, x * .35, -x * 1.35, .025);
+    head.ball('#fff8e4', .058, x * .1, .165, .198, 1.02, 1.05, .6).ball('#f0a81e', .04, x * .096, .163, .222, 1.1, 1, .5).ball('#1d120c', .022, x * .094, .163, .24, 1.25, 1, .5).ball('#ffffff', .009, x * .094 - .01, .177, .25).ball('#e58a6c', .045, x * .165, .085, .175, .7, 1, .5);
+    for (let i = 0; i < 3; i++) spike(head, elder ? MOSS : ROPE, .024, elder ? .11 : .07, x * (.06 + i * .035), .235 + i * .012, .21 - i * .012, 0, 0, -x * (1.9 - i * .1), .018);
+  }
+  head.ball('#5a1f1c', .085, 0, .02, .205, .42, 1.25, .5); for (const x of [-1, 1]) spike(head, BONE, .016, .05, x * .06, .012, .245); if (elder) for (const x of [-.025, .02]) head.box(BONE, .022, .022, .01, x, .035, .244);
+  if (elder) { head.ball(MOSS, .17, 0, -.1, .1, .85, 1.15, .75).ball('#5f8230', .12, 0, -.2, .1, 1, 1, .7); for (const x of [-1, 1]) head.ball(MOSS, .1, x * .19, .03, .09, 1.5, .7, .9).ball(MOSS, .07, x * .1, .245, .185, .5, 1.3, .7).ball('#5f8230', .1, x * .2, .2, .02, 1.2, .6, 1); }
+  if (elder) for (let k = 0; k < 3; k++) for (let i = -4; i <= 4; i++) { const a = i * (.36 - k * .04), q = .235 - k * .03; spike(head, (i + k) & 1 ? MOSS : MOSS2, .075, .2 + (4 - Math.abs(i)) * .025, Math.sin(a) * q, -.05 - k * .05 + Math.abs(i) * .022, Math.cos(a) * q - .01, 2.95, 0, -Math.sin(a) * .35, .035); }
+  else for (let i = -3; i <= 3; i++) spike(head, MOSS, .035, .12, i * .06, .27, .17 - Math.abs(i) * .02, 2.7, 0, i * .12, .025);
+  const R = elder ? .56 : .47, H = elder ? .3 : .26, UP = elder ? 1.4 : 1.1, put = (a, k) => [Math.sin(a) * R * k, H + R * UP * .61 * (1 - k ** 2.4), Math.cos(a) * R * k - .02];
+  head.add(CAP, kind.body, 0, H, -.02, R, R * UP, R).cyl('#e8c99a', R * .9, .15, .1, 0, H - .08 - (R - .47) * .3, -.02, 22); for (let i = 0; i < 22; i++) { const a = i * .2856; head.box('#c49a68', .012, .02, R * .68, Math.sin(a) * R * .53, H - .055, Math.cos(a) * R * .53 - .02, a, -.17); }
+  for (let i = 0; i < (elder ? 30 : 13); i++) { const [x, y, z] = put(i * 2.4, .22 + (i * .37 % 1) * .68); head.ball('#fff0d2', (elder ? .024 : .03) + (i % 3) * .013, x, y + .006, z, .5); }
+  if (elder) {
+    for (let i = 0; i < 20; i++) { const a = (i % 2 ? .95 : -1.3) + (i * .618 % 1) * 1.1 - .4, [x, y, z] = put(a, .4 + (i * .29 % 1) * .52); head.ball(i % 3 ? MOSS : MOSS2, .055 + (i % 3) * .015, x, y + .01, z, .6); }
+    for (const [a, k, q] of [[.8, .72, 1], [1.35, .8, .75], [1.1, .4, .8], [-1.1, .68, 1.05], [-1.6, .82, .7], [2.6, .6, .9]]) { const [x, y, z] = put(a, k); head.cyl('#fff0c4', .014 * q, .02 * q, .13 * q, x, y, z, 7).ball('#ffc65a', .058 * q, x, y + .135 * q, z, .7).ball('#fff3b8', .02 * q, x + .02, y + .165 * q, z + .025); }
+  }
+  p.head = [head, 0, elder ? .66 : .63, .02];
+  for (const x of [-1, 1]) {
+    const arm = B().ball(SK, .08 * w, 0, 0, 0).cyl(SK, .06 * w, .058 * w, .24, 0, -.25, 0, 8).ball(SK2, .072 * w, 0, -.28, .01, 1, .95, 1.05); for (let i = 0; i < 3; i++) arm.ball(SK2, .026 * w, (i - 1) * .04 * w, -.335, .03, 1.2); arm.cyl(ROPE, .07 * w, .072 * w, .065, 0, -.225, 0, 9);
+    for (let i = 0; i < 6; i++) spike(arm, i % 2 ? MOSS : MOSS2, .03, .1, Math.sin(i * 1.047) * .08 * w, -.17, Math.cos(i * 1.047) * .08 * w, .5 * Math.cos(i * 1.047), 0, -.5 * Math.sin(i * 1.047), .015);
+    if (elder) for (let i = 0; i < 12; i++) spike(arm, i % 2 ? MOSS : MOSS2, .06, .19 - (i > 5 ? .04 : 0), x * (.03 + (i > 5 ? .05 : 0)), .05 - (i > 5 ? .05 : 0), ((i % 6) - 2.5) * .05, 0, ((i % 6) - 2.5) * -.25 * x, -x * (1.95 + (i > 5 ? .35 : 0)), .02);
+    p[x < 0 ? 'armR' : 'armL'] = [arm, x * .27 * w, .56, 0];
+    const leg = B().ball('#4f3a2c', .105 * w, 0, -.03, 0, 1.1).cyl(SK, .055, .06, .1, 0, -.19, 0, 8).ball(SK, .085 * w, 0, -.165, .055, .5, .95, 1.5); for (let i = 0; i < 4; i++) leg.ball(SK2, .024 * w, (i - 1.5) * .038 * w, -.172, .165 * (elder ? 1.12 : 1), .9); p[x < 0 ? 'legR' : 'legL'] = [leg, x * .125 * w, .2, 0];
+  }
+  // staff: a twisted branch that ends in a curl
+  const curl = []; for (let i = 0; i <= 13; i++) { const a = -1.9 + i * .62, q = .165 * (1 - i / 17); curl.push([Math.sin(a) * q, .72 - Math.cos(a) * q * -1, 0]); }
+  const stick = B(), WOOD = '#74492a'; stick.add(tube([...(elder ? [[.05, -.5, 0]] : []), [.03, -.3, 0], [-.02, -.1, .02], [.015, .1, -.01], [-.025, .3, .02], [-.05, .47, 0], ...curl.slice(0)], elder ? .03 : .024, 60), WOOD, 0, 0, 0);
+  if (elder) { stick.add(tube([[.04, .02, .03], [-.04, .14, .03], [.03, .26, .03], [-.06, .38, .035], [-.02, .5, .03]], .012, 24), '#9ad85a', 0, 0, 0); for (const [x, y, a] of [[.16, .8, -.9], [-.13, .86, .7], [.1, .5, -1.1]]) spike(stick, WOOD, .02, .13, x, y, 0, 0, 0, a); stick.ball('#c8ff8a', .035, 0, .72, 0); } else spike(stick, MOSS2, .035, .12, .05, .5, 0, 0, 0, -1, .015);
+  p.staff = elder ? [stick, -.135, -.1, .09] : [stick, 0, -.28, .05];
+  return p;
+}
 // goblins and wolves are a few painted pieces hung on joints; shapes are shared, colours of light are not
 function goblinParts(Batch, chief) {
   const SK = '#9aa84f', SK2 = '#83923f', CLOTH = chief ? '#5d3a66' : '#8a4b3a', HIDE = '#5b3a26', BONE = '#efe3c6', B = () => new Batch(), p = {};
@@ -62,34 +108,23 @@ function wolfParts(Batch, elder) {
 
 export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, painted }) {
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
-  const plain = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7 }), dark = new THREE.MeshStandardMaterial({ color: '#2b1b2e', roughness: .25 }), white = new THREE.MeshBasicMaterial({ color: '#fff' }), stem = plain('#4f8f3a'), red = plain('#d8503a'), cream = plain('#fff1d6'), berry = plain('#7a2f8f');
   const all = [];
-  const forms = {}, form = (type, boss) => forms[type + boss] ??= Object.fromEntries(Object.entries((type === 'goblin' ? goblinParts : wolfParts)(Batch, boss)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
+  const forms = {}, form = (type, boss, kind) => forms[type + boss + (kind.look || '')] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, goblin: goblinParts, wolf: wolfParts }[type](Batch, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
   const spawn = (type, kind, x, z, level, i, tagMat, boss = null) => {
-    const { root, body, mat, core, joints } = type === 'slime' ? slimeBody(kind) : jointedBody(type, !!boss); scene.add(root);
+    const { root, body, mat, joints } = jointedBody(type, !!boss, kind); scene.add(root);
     const bar = new THREE.Group(); mesh(bar, new THREE.PlaneGeometry(1, .13), new THREE.MeshBasicMaterial({ color: '#1d2b3a' }), 0, 0, 0, 1); const fill = mesh(bar, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffc53d' }), 0, 0, .01, .94, .07); bar.visible = false; scene.add(bar);
-    const tag = new THREE.Sprite(tagMat), max = Math.round(kind.hp * (1 + .35 * (level - 1))), size = kind.size * (type === 'slime' && !boss ? 1 + .05 * (level - 1) : 1); tag.scale.set(.95, .36, 1); tag.visible = false; scene.add(tag);
-    all.push({ type, boss, x, z, y: ground(x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, core, joints, bar, fill, wait: i * .5, air: false, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.55 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 });
+    const tag = new THREE.Sprite(tagMat), max = Math.round(kind.hp * (1 + .35 * (level - 1))), size = kind.size * (type === 'duwende' && !boss ? 1 + .05 * (level - 1) : 1); tag.scale.set(.95, .36, 1); tag.visible = false; scene.add(tag);
+    all.push({ type, boss, x, z, y: ground(x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 });
   };
-  function jointedBody(type, boss) {
+  function jointedBody(type, boss, kind) {
     const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body);
-    for (const [k, [g, x, y, z]] of Object.entries(form(type, boss))) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; body.add(m); joints[k] = m; }
+    for (const [k, [g, x, y, z]] of Object.entries(form(type, boss, kind))) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; body.add(m); joints[k] = m; }
+    if (joints.staff) { joints.armR.add(joints.staff); if (boss) for (const [q, o] of [[.24, .22], [.12, .4]]) mesh(joints.staff, ball, new THREE.MeshBasicMaterial({ color: '#8dff5a', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .72, 0, q, q, q * .6).renderOrder = 2; } // the elder's staff glows
     return { root, body, mat, joints };
   }
-  function slimeBody(kind) {
-    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-    const mat = new THREE.MeshStandardMaterial({ color: kind.body, roughness: .16, transparent: true, opacity: .84, emissive: kind.body, emissiveIntensity: .16 });
-    const core = mesh(body, ball, new THREE.MeshBasicMaterial({ color: kind.core }), 0, .4, -.06, .17); mesh(body, jelly, mat, 0, 0, 0, 1).castShadow = true;
-    for (const s of [-1, 1]) { mesh(body, ball, dark, s * .17, .52, .485, .062, .095, .035); mesh(body, ball, white, s * .17 - .015, .56, .518, .018, .025, .01); } mesh(body, ball, dark, 0, .4, .555, .05, .022, .02);
-    if (kind.hat === 'sprout') { mesh(body, ball, stem, 0, 1.08, 0, .025, .13); for (const s of [-1, 1]) mesh(body, ball, stem, s * .14, 1.2, 0, .15, .035, .075).rotation.z = s * .45; }
-    if (kind.hat === 'cap') { mesh(body, ball, cream, 0, 1.03, 0, .1, .12); mesh(body, new THREE.SphereGeometry(1, 18, 10, 0, 6.2832, 0, 1.6), red, 0, 1.08, 0, .32, .24); for (let k = 0; k < 5; k++) mesh(body, ball, cream, Math.cos(k * 1.26) * .2, 1.25, Math.sin(k * 1.26) * .2, .045, .03); }
-    if (kind.hat === 'berry') { for (let k = 0; k < 4; k++) mesh(body, ball, berry, Math.cos(k * 2.1) * (k ? .1 : 0), 1.04 + (k ? 0 : .13), Math.sin(k * 2.1) * (k ? .1 : 0), .1); mesh(body, ball, stem, .08, 1.24, 0, .1, .025, .05); }
-    if (kind.hat === 'bloom') { for (let k = 0; k < 9; k++) { const a = k * .698, x = Math.cos(a) * .3, z = Math.sin(a) * .3; mesh(body, ball, stem, x, .97, z, .07, .035); for (let q = 0; q < 5; q++) mesh(body, ball, k % 2 ? cream : red, x + Math.cos(q * 1.257) * .05, 1.02, z + Math.sin(q * 1.257) * .05, .04, .025); mesh(body, ball, berry, x, 1.04, z, .028); } } // a crown of flowers
-    return { root, body, mat, core };
-  }
-  CAMPS.forEach(([cx, cz, n, level, type = 'slime'], c) => { const tagMat = nameTag(level); for (let i = 0; i < n; i++) {
+  CAMPS.forEach(([cx, cz, n, level, type = 'duwende'], c) => { const tagMat = nameTag(level); for (let i = 0; i < n; i++) {
     let x = cx, z = cz; for (let t = 0; t < 40; t++) { const a = i * 2.4 + t, d = 2 + i * 1.6 + t * .3; x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; if (open(x, z)) break; }
-    spawn(type, type === 'slime' ? KINDS[(c + i) % 3] : type === 'goblin' ? GOBLIN : WOLF, x, z, level, i, tagMat);
+    spawn(type, type === 'duwende' ? KINDS[(c + i) % 3] : type === 'goblin' ? GOBLIN : WOLF, x, z, level, i, tagMat);
   } });
   for (const b of BOSSES) spawn(b.type, b.kind, b.x, b.z, b.level, 0, nameTag(b.level), b);
 
@@ -110,7 +145,7 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
     marks.count = zones.length; lobs.count = lobbed; if (zones.length) { marks.instanceMatrix.needsUpdate = disc.attributes.tone.needsUpdate = disc.attributes.fill.needsUpdate = true; } if (lobbed) { lobs.instanceMatrix.needsUpdate = true; lobs.instanceColor.needsUpdate = true; }
   }
 
-  // droplets when a slime is hit or bursts
+  // bits that fly off when a monster is hit or defeated
   const N = 90, drops = new THREE.InstancedMesh(ball, new THREE.MeshStandardMaterial({ roughness: .2 }), N), bits = Array.from({ length: N }, () => ({ life: 0 })), M = new THREE.Matrix4(), col = new THREE.Color(); let next = 0;
   drops.frustumCulled = false; bits.forEach((_, i) => { drops.setMatrixAt(i, M.makeScale(0, 0, 0)); drops.setColorAt(i, col.set('#fff')); }); scene.add(drops);
   const splash = (s, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3.5; Object.assign(bits[next], { x: s.x, y: s.y + .5, z: s.z, vx: Math.cos(a) * v, vy: 2 + Math.random() * 4, vz: Math.sin(a) * v, life: .7, r: (.05 + Math.random() * .1) * (s.boss ? 2 : 1) }); drops.setColorAt(next, col.set(i % 3 ? s.kind.body : s.kind.core)); next = (next + 1) % N; } drops.instanceColor.needsUpdate = true; };
@@ -120,11 +155,11 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   function hurt(s, dmg, crit, dx, dz, push, freeze = 0) {
     dmg = Math.round(dmg * power);
     const d = Math.hypot(dx, dz) || 1, r = { x: s.x, y: s.y + s.top * .88, z: s.z, dmg, crit, burst: false, exp: s.exp, boss: s.boss }; s.hp -= dmg; s.flash = 1; if (s.boss) { push = 0; freeze = Math.min(freeze, 1.2); if (s.state === 'skill') freeze = 0; } else s.squash = 1;
-    if (!(s.boss && s.air)) { s.vx = dx / d * push; s.vz = dz / d * push; if (!s.boss) s.wait = .7; }
-    if (freeze) { s.frozen = freeze; s.mat.color.set('#a5e6ff'); } else if (s.type === 'slime' && !s.boss) { s.vy = 3.2; s.air = true; } splash(s, 7);
-    if (s.hp <= 0) { r.burst = true; s.dead = s.boss ? 90 : s.type === 'slime' ? 14 : 20; s.state = 'idle'; if (s.boss) zones.length = 0; thaw(s); s.root.visible = s.bar.visible = s.tag.visible = false; splash(s, s.boss ? 60 : 22); } return r;
+    if (!s.boss) { s.vx = dx / d * push; s.vz = dz / d * push; if (!s.boss) s.wait = .7; }
+    if (freeze) { s.frozen = freeze; s.mat.color.set('#a5e6ff'); } splash(s, 7);
+    if (s.hp <= 0) { r.burst = true; s.dead = s.boss ? 90 : s.type === 'duwende' ? 14 : 20; s.state = 'idle'; if (s.boss) zones.length = 0; thaw(s); s.root.visible = s.bar.visible = s.tag.visible = false; splash(s, s.boss ? 60 : 22); } return r;
   }
-  const thaw = s => { s.frozen = 0; s.mat.color.set(s.type === 'slime' ? s.kind.body : '#ffffff'); };
+  const thaw = s => { s.frozen = 0; s.mat.color.set('#ffffff'); };
   function strike(p, face, reach, heavy) {
     const hits = [];
     for (const s of all) {
@@ -140,13 +175,13 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
   function prowl(s, dt, me, dx, dz, d, hunt, away, onBump) {
     s.st += dt; const k = s.kind; let run = 0;
     if (s.state === 'idle') {
-      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = k.speed; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; if (s.type === 'goblin') sound.grunt(s.boss); else sound.growl(s.boss); } }
+      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = k.speed; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; sound[{ duwende: 'giggle', goblin: 'grunt', wolf: 'growl' }[s.type]](s.boss); } }
       else if (away > 4) { s.a = Math.atan2(s.hx - s.x, s.hz - s.z); run = k.speed * .6; }
       else { s.wait -= dt; if (s.wait < 0) { s.wait = 2 + Math.random() * 3; s.a = Math.random() * 6.28; } if (s.wait > 2.4) run = 1.3; }
     } else if (s.state === 'wind') { s.a = Math.atan2(dx, dz); if (s.st > (s.boss ? .6 : .48)) { s.state = 'swing'; s.st = 0; s.done = false; if (s.type === 'wolf') { s.vx = Math.sin(s.a) * 10; s.vz = Math.cos(s.a) * 10; } } }
     else if (s.state === 'swing') {
       const facing = (dx * Math.sin(s.a) + dz * Math.cos(s.a)) / (d || 1);
-      if (!s.done && Math.abs(s.y - me.y) < 1.6 && (s.type === 'goblin' ? s.st > .1 && d < k.reach + .25 && facing > .3 : d < .5 * s.size + .55)) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1); }
+      if (!s.done && Math.abs(s.y - me.y) < 1.6 && (s.type !== 'wolf' ? s.st > .1 && d < k.reach + .25 && facing > .3 : d < .5 * s.size + .55)) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1); }
       if (s.st > .38) { s.state = 'idle'; s.wait = s.boss ? .7 : .8 + Math.random() * .7; }
     }
     return run;
@@ -171,7 +206,7 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
       else if (s.st < s.length) return true;
       s.state = 'idle'; s.vx = s.vz = 0; s.done = false; s.wait = .6; s.skill = s.hp < s.max / 2 ? 2.4 : 4; return true;
     }
-    if (hunt && s.state === 'idle' && !s.air && (s.skill -= dt) < 0) { s.done = false; startSkill(s, me); return true; }
+    if (hunt && s.state === 'idle' && (s.skill -= dt) < 0) { s.done = false; startSkill(s, me); return true; }
     return false;
   }
   // joints
@@ -182,12 +217,14 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
       const crouch = s.state === 'wind' || busy && s.doing === 'charge' && s.st < s.length, howl = busy && s.doing === 'howl', leap = s.state === 'swing'; to(j.legL, leap ? -.9 : sw * amp); to(j.legR, leap ? -.8 : Math.sin(s.phase + .6) * amp); to(j.armL, leap ? .9 : -sw * amp); to(j.armR, leap ? .8 : -Math.sin(s.phase + .6) * amp);
       to(j.head, howl ? -1.05 : crouch ? .35 : s.state === 'swing' ? -.25 : .08 + sw * .06 * amp); to(j.tail, howl ? .5 : -.35 + amp * .5); j.tail.rotation.y = Math.sin(s.phase + s.st * 3) * .25; to(s.body, howl ? -.18 : crouch ? .1 : 0);
     } else {
-      const wind = s.state === 'wind' || busy && s.st < .9, hit = s.state === 'swing' || busy && s.st >= .9; to(j.legL, sw * amp); to(j.legR, -sw * amp); to(j.armL, busy && s.doing === 'firepots' ? -2.4 + Math.sin(s.st * 14) * .8 : -sw * amp - .1); to(j.armR, wind ? -2.7 : hit ? .25 : -.35 + sw * amp * .5); to(j.head, wind ? -.15 : hit ? .3 : 0); to(s.body, wind ? -.12 : hit ? .28 : amp * .1); s.body.rotation.z = sw * .06 * amp;
+      const wind = s.state === 'wind' || busy && s.st < .9, hit = s.state === 'swing' || busy && s.st >= .9; to(j.legL, sw * amp); to(j.legR, -sw * amp); to(j.armL, busy && (s.doing === 'firepots' || s.doing === 'rain') ? -2.4 + Math.sin(s.st * 14) * .8 : -sw * amp - .1); if (j.staff) { // the staff stands upright, is lifted, then comes down in front
+        to(j.armR, wind ? -2.1 : hit ? -1 : -.75 + sw * amp * .15); j.staff.userData.lean = (j.staff.userData.lean ?? 0) + ((wind ? -.7 : hit ? 1.35 : .06) - (j.staff.userData.lean ?? 0)) * e; j.staff.rotation.x = j.staff.userData.lean - j.armR.rotation.x; s.body.position.y = Math.abs(sw) * .09 * amp * s.size;
+      } else to(j.armR, wind ? -2.7 : hit ? .25 : -.35 + sw * amp * .5); to(j.head, wind ? -.15 : hit ? .3 : 0); to(s.body, wind ? -.12 : hit ? .28 : amp * .1); s.body.rotation.z = sw * .06 * amp;
     }
   }
 
   let danger = 0, foe = null;
-  function update(dt, me, camera, onBump, onHop) {
+  function update(dt, me, camera, onBump) {
     danger = 0; foe = null; runZones(dt, me, onBump);
     for (const s of all) {
       const far = Math.hypot(me.x - s.x, me.z - s.z) > 75; if (far && !s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
@@ -196,25 +233,14 @@ export function makeMonsters({ scene, ground, open, pushOut, sound, Batch, paint
       if (hunt || s.state === 'skill') danger = 1; if (s.boss) { if (hunt || s.state === 'skill') foe = s; else if (s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.max * .12 * dt); }
       const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, dx, dz, d, onBump) : false, ox = s.x, oz = s.z;
       if (s.frozen > 0 && (s.frozen -= dt) <= 0) thaw(s);
-      if (s.type !== 'slime') {
         const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'wolf' || busy && s.doing === 'charge' && s.st > s.length;
-        const mx = (run ? Math.sin(s.a) * run : 0) + s.vx, mz = (run ? Math.cos(s.a) * run : 0) + s.vz, nx = s.x + mx * dt, nz = s.z + mz * dt; if (ground(nx, nz) > .05 && Math.hypot(nx, nz) < 206) { s.x = nx; s.z = nz; } if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } pushOut(s, .32 * s.size, s.y); s.y = ground(s.x, s.z);
+        const mx = (run ? Math.sin(s.a) * run : 0) + s.vx, mz = (run ? Math.cos(s.a) * run : 0) + s.vz, nx = s.x + mx * dt, nz = s.z + mz * dt; if (ground(nx, nz) > .05 && Math.hypot(nx, nz) < 206) { s.x = nx; s.z = nz; } if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } pushOut(s, .32 * s.size, s.y); if (!(busy && s.doing === 'leap')) s.y = ground(s.x, s.z);
         if (!icy) animate(s, dt, Math.min(12, Math.hypot(s.x - ox, s.z - oz) / dt)); const near = .33 * s.size + .3; if (d < near && !dash && d > .01) { me.x += dx / d * (near - d); me.z += dz / d * (near - d); }
-      } else if (!busy && !s.air && !icy && (s.wait -= dt) < 0) { // hop
-        onHop(d);
-        s.a = hunt ? Math.atan2(dx, dz) : away > 5 ? Math.atan2(s.hx - s.x, s.hz - s.z) : Math.random() * 6.28; const v = (hunt ? 3.6 : 1.7) * (s.boss ? 1.35 : 1);
-        s.vx = Math.sin(s.a) * v; s.vz = Math.cos(s.a) * v; s.vy = hunt ? 4.6 : 3.4; s.air = true; s.wait = hunt ? .45 : 1 + Math.random() * 2.2;
-      }
-      if (s.air) {
-        const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; if (ground(nx, nz) > .05) { s.x = nx; s.z = nz; } pushOut(s, .5 * s.size, s.y); s.vy -= 14 * dt; s.y += s.vy * dt;
-      }
-      const g = ground(s.x, s.z); if (busy) s.air = false; else if (s.y <= g) { s.y = g; if (s.air) { s.air = false; s.squash = 1; } } else if (!s.air) s.y = g;
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
-      const t = performance.now() / 1000 + s.hx, wob = s.type !== 'slime' ? 0 : s.air || busy && s.doing === 'leap' ? -.14 : s.frozen > 0 ? 0 : s.squash * .38 * Math.cos((1 - s.squash) * 9) + Math.sin(t * 3) * .035; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
-      let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(s.x, s.y, s.z); s.mat.emissiveIntensity = s.type === 'slime' ? .16 + s.flash * (s.boss ? .7 : 1.6) : s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
+      const t = performance.now() / 1000 + s.hx, wob = icy ? 0 : busy && s.doing === 'leap' ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin(t * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
+      let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(s.x, s.y, s.z); s.mat.emissiveIntensity = s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
       s.tag.visible = d < 24 && !s.boss && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(s.x, s.y + s.top + .4, s.z);
       s.bar.visible = s.hp < s.max && !s.boss; if (s.bar.visible) { s.bar.position.set(s.x, s.y + s.top + .12, s.z); s.bar.quaternion.copy(camera.quaternion); const f = Math.max(0, s.hp / s.max); s.fill.scale.x = .94 * f; s.fill.position.x = -.47 * (1 - f); }
-      if (s.type === 'slime' && !busy && !(s.frozen > 0) && d < .55 * s.size + .4 && Math.abs(s.y - me.y) < 1) onBump(dx / (d || 1), dz / (d || 1), s.level);
     }
     bits.forEach((b, i) => { if (b.life <= 0) return; b.life -= dt; b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const r = b.life > 0 ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; });
   }

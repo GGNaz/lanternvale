@@ -89,7 +89,7 @@ export const sound = {
   jump: go(t => { note('sine', 270, t, .16, .16, .008, fx, 1.8); hiss(t, .12, .1, 700, 1600); }),
   land: go(t => { note('sine', 110, t, .12, .3, .003, fx, .5); hiss(t, .1, .16, 700, 250, 'lowpass'); }),
   step: go((t, ground) => { if (ground === 'water') hiss(t, .2, .16, jitter(900), 1700, 'bandpass', 1); else if (ground === 'stone') { hiss(t, .045, .2, jitter(2100), 1300, 'bandpass', 2); note('sine', 150, t, .05, .12, .002, fx, .6, false); } else hiss(t, ground === 'grass' ? .1 : .07, .13, jitter(ground === 'grass' ? 2600 : 900), 500, 'bandpass', .8); }),
-  hop: go((t, d) => { const v = .16 * Math.max(0, 1 - d / 16); if (v > .01) note('sine', jitter(190), t, .17, v, .01, fx, 1.9); }),
+  giggle: go((t, big) => [0, 3, 1, 5].forEach((n, i) => note('triangle', jitter(big ? 210 : 560) * 2 ** (n / 12), t + i * .075, .07, big ? .22 : .13, .006, fx, 1.12))),
   // called every frame: danger 0..1, distance to falling water
   tick(dt, danger, water) {
     if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime; heat += (danger - heat) * (1 - Math.exp(-dt * (danger > heat ? 2.5 : .5)));
