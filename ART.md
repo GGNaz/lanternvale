@@ -19,6 +19,8 @@ Lanternvale is a stylized, hand-painted 3D fantasy with Philippine folklore. Eve
 | Wood and leather | `#7a4e2d` `#a8703f` `#7d4b2b` `#4c2e1d` |
 | Stone and plaster | `#b9b3a4` `#cfc6b2` `#f6e7c8` `#f3ead2` |
 | Roofs and cloth | `#c8553d` `#17808a` `#d98032` `#8d5a97` `#2f6d46` |
+| Desert sand and rock | `#f0c886` `#e0b06a` `#b98058` `#ab714c` `#c38f68` |
+| Cactus and dry brush | `#5a8f46` `#74a457` `#b9934f` |
 | Metal | gold `#ffc53d`, bronze `#b0743a`, steel `#dce6ee` |
 | Dark line | `#43292a`, never pure black |
 

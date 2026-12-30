@@ -1,6 +1,7 @@
 // Monsters: duwendes (little forest folk under mushroom caps), tiyanaks (wailing red-eyed imps), tikbalangs (tall horse-headed forest spirits), shokoys (finned folk of the deep who never leave the water) and the four bosses with their skills.
 import * as THREE from 'three';
 import { between } from './physics.js';
+import { DESERT, inDesert } from './desert.js';
 
 const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
   { ...FOLK, look: 'brown', body: '#a9683a', cloth: '#7d4a3c', size: .95, hp: 30 },
@@ -10,7 +11,9 @@ const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
 // x, z, how many, level, type: the farther from the start, the stronger
 const CAMPS = [[20, 116, 3, 1], [46, 104, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3], [-36, -16, 3, 4], [52, -104, 4, 6], [-48, -108, 3, 8],
   [112, 96, 4, 10, 'tiyanak'], [146, 66, 3, 11, 'tiyanak'], [-132, 118, 3, 20, 'tikbalang'], [-165, 70, 3, 21, 'tikbalang'],
-  [62, -38, 3, 13, 'shokoy'], [92, -50, 3, 14, 'shokoy'], [-70, -57, 3, 15, 'shokoy'], [152, -58, 3, 16, 'shokoy']];
+  [62, -38, 3, 13, 'shokoy'], [92, -50, 3, 14, 'shokoy'], [-70, -57, 3, 15, 'shokoy'], [152, -58, 3, 16, 'shokoy'],
+  ...[[-42, 26, 3, 22, 'tiyanak'], [44, 32, 3, 22, 'tiyanak'], [-104, 98, 3, 23, 'tiyanak'], [-92, -8, 4, 24, 'tiyanak'], [92, 14, 3, 24, 'tikbalang'], [-34, -66, 3, 25, 'tikbalang'], [34, -84, 3, 26, 'tiyanak'],
+    [112, -66, 4, 27, 'tikbalang'], [-100, -92, 3, 28, 'tikbalang'], [8, -172, 3, 30, 'tikbalang']].map(([u, v, ...o]) => [DESERT.x + u, v, ...o])]; // Araw Desert, for heroes from level 20
 const TIYANAK = { body: '#b9b3c0', core: '#ff5a3c', size: 1.15, hp: 36, top: 1.45, speed: 4.3, sight: 10, reach: 1.9 }, TIKBALANG = { body: '#4d4c58', core: '#8db545', size: 1.25, hp: 42, top: 2.2, speed: 6.6, sight: 13, reach: 3.6 };
 // sink: how deep the feet hang below the surface while swimming
 const SHOKOY = { body: '#2fa866', core: '#bdf5e6', size: 1.4, hp: 40, top: 2.05, sink: .8, speed: 3, sight: 11, reach: 2.2 };
@@ -383,7 +386,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
       const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, dx, dz, d, onBump) : false, leap = busy && s.doing === 'leap' && s.state === 'skill'; if (icy && (s.frozen -= dt) <= 0) thaw(s);
       const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.doing === 'charge' && s.st > s.length; s.ghost = dash || leap;
       if (!leap) {
-        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, g = ground(s.x + mx, s.z + mz), dry = (s.kind.sink ? g < surface(s.x + mx, s.z + mz) - .3 : g > .05) && Math.hypot(s.x + mx, s.z + mz) < 206; // land folk stay out of the water, shokoys stay in it
+        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, g = ground(s.x + mx, s.z + mz), dry = (s.kind.sink ? g < surface(s.x + mx, s.z + mz) - .3 : g > .05) && Math.hypot(s.x + mx - (inDesert(s.x) ? DESERT.x : 0), s.z + mz) < 206; // land folk stay out of the water, shokoys stay in it
         world.move(s, dry ? mx : 0, dry ? mz : 0); if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } s.y = stand(s.kind, s.x, s.z);
       }
       s.speed = Math.min(12, Math.hypot(s.x - s.px, s.z - s.pz) / dt);

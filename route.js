@@ -4,7 +4,7 @@ export const BAY = { x: 22.5, z: 115, face: -Math.PI / 2 };
 const GATE = [1.2, 112]; // where the yard meets the main road
 // each point on the road, and the one before it on the way to the terminal
 const NODES = {
-  terminal: { at: [BAY.x, BAY.z], up: 'gate', out: [[9, 113]], in: [[9, 110.8], [32.5, 109], [36.2, 110], [36.2, 114], [32.5, 115]] }, gate: { at: GATE },
+  terminal: { at: [BAY.x, BAY.z], up: 'gate', out: [[9, 113]], in: [[9, 110.8], [32.5, 109], [36.2, 110], [36.2, 114], [32.5, 115]] }, gate: { at: GATE }, south: { at: [0, 176], up: 'gate' }, // the way out to the other map
   bend: { at: [4.6, 86], up: 'gate' }, plaza: { at: [0, 58], up: 'bend' }, fork: { at: [0, 6], up: 'plaza' }, north: { at: [0, -82], up: 'fork' },
   castle: { at: [0, -100], up: 'north' }, west: { at: [-34, 54], up: 'plaza' }, terrace: { at: [-56, 47.7], up: 'west' },
   east: { at: [40, 60], up: 'plaza' }, rise: { at: [74, 44], up: 'east' }, hill: { at: [96, 26], up: 'rise' }, mill: { at: [105, 26], up: 'hill' },
@@ -29,7 +29,7 @@ export function plan(from, to, clear = () => true) {
   return { ...smooth(pts), marks, to };
 }
 // rounds the corners and cuts the line into half-metre pieces
-function smooth(pts) {
+export function smooth(pts) {
   const out = [pts[0]], put = p => { const a = out.at(-1), d = gap(a, p), n = Math.floor(d / .5); for (let i = 1; i <= n; i++) out.push([a[0] + (p[0] - a[0]) * i * .5 / d, a[1] + (p[1] - a[1]) * i * .5 / d]); };
   for (let i = 1; i < pts.length - 1; i++) {
     const p = pts[i], a = pts[i - 1], b = pts[i + 1], da = gap(a, p), db = gap(p, b), k = Math.min(9, da * .48, db * .48), s = [p[0] + (a[0] - p[0]) * k / da, p[1] + (a[1] - p[1]) * k / da], e = [p[0] + (b[0] - p[0]) * k / db, p[1] + (b[1] - p[1]) * k / db]; put(s);

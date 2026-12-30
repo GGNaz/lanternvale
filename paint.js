@@ -126,20 +126,22 @@ export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strengt
 }
 
 /* The land: a broad painted colour map, with grass, dirt, rock and cobbles brushed over it close up. */
-export function landscape(map, splat) {
+// sand: a desert floor with wind ripples in place of grass
+export function landscape(map, splat, sand = false) {
   const m = new THREE.MeshStandardMaterial({ map, roughness: .95, metalness: 0 });
+  m.customProgramCacheKey = () => 'land' + sand;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { art: { value: art }, splat: { value: splat } });
     s.vertexShader = 'varying vec3 vLand;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position;');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vLand;uniform sampler2D splat;${COMMON}
-      void main() {vec2 xz=vLand.xz;vec4 sp=texture2D(splat,vMapUv);vec4 a=texture(art,vec3(xz*.21,7.)),b=texture(art,vec3(xz.yx*.053+.37,0.)),d=texture(art,vec3(xz*.19,8.)),r=texture(art,vec3(vec2(vLand.x+vLand.z*.8,vLand.y*1.3)*.045,9.)),c=texture(art,vec3(xz*.3,10.));
+      void main() {vec2 xz=vLand.xz;vec4 sp=texture2D(splat,vMapUv);vec4 a=texture(art,vec3(xz*${sand ? '.09,0.' : '.21,7.'})),b=texture(art,vec3(xz.yx*.053+.37,0.)),d=texture(art,vec3(xz*.19,8.)),r=texture(art,vec3(vec2(vLand.x+vLand.z*.8,vLand.y*1.3)*.045,9.)),c=texture(art,vec3(xz*.3,10.));
       float way=smoothstep(.34,.62,sp.r+(a.r-.5)*.55+(b.r-.5)*.5),stone=smoothstep(.3,.7,sp.g+(r.r-.5)*.5),pave=step(.5,sp.b);
       vec4 tx=mix(mix(mix(a,r,stone),d,way),c,pave);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 path=mix(vec3(.70,.46,.235),vec3(.53,.31,.145),smoothstep(.35,.65,b.r));
+      vec3 path=mix(${sand ? 'vec3(.76,.48,.235),vec3(.60,.35,.16)' : 'vec3(.70,.46,.235),vec3(.53,.31,.145)'},smoothstep(.35,.65,b.r));
       diffuseColor.rgb=mix(diffuseColor.rgb,path,way*(1.-pave));
       diffuseColor.rgb*=1.-.45*way*(1.-way)*4.*(1.-pave)*.6;
-      diffuseColor.rgb=painted(diffuseColor.rgb,tx.r,mix(.85,1.,stone));diffuseColor.rgb=painted(diffuseColor.rgb,b.r,.9);`)
+      diffuseColor.rgb=painted(diffuseColor.rgb,tx.r,mix(.85,1.,stone));diffuseColor.rgb=painted(diffuseColor.rgb,b.r,.9);${sand ? 'float wave=sin(xz.y*2.6+xz.x*.7+sin(xz.x*.32+xz.y*.11)*2.4+b.r*1.6),calm=smoothstep(60.,14.,length(vViewPosition))*(1.-way)*(1.-stone);diffuseColor.rgb*=1.+.075*wave*calm;' : ''}`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=tilted(normal,xz,tx.gb*2.-1.,mix(.55,.9,stone));')
       .replace('#include <lights_physical_pars_fragment>', SOFT);
   };

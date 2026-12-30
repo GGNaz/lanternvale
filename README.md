@@ -89,6 +89,17 @@ Each comes as a blade, bow or staff. Pesos and the bag are saved for each charac
 
 The **Jeepney Public Terminal** stands beside the first road (the blue house on the map). Walk up to the blue jeepney, choose a stop and pay the fare: ₱15 to Terrace Fields, ₱20 to Windmill Hill, ₱21 to Mirror Lake, ₱24 to Highspire Castle and ₱31 to the Elder Tree. You ride in front beside the driver and cannot be hurt on board. **Para po!** lets you off anywhere on the way. The jeepney waits where you got off, for a ride back or further on, and returns to the terminal once you have gone far away.
 
+## Maps
+
+The jeepney also travels between two maps. Choose one at the top of the fare board.
+
+| Map | Needs | Fare | Monsters |
+|---|---|---|---|
+| Lanternvale | nothing | free ride back | level 1 to 25 |
+| Araw Desert | level 20 | ₱60 | tiyanaks and tikbalangs, level 22 to 30 |
+
+Araw Desert has dunes, red mesas, cactus and lizards, with the Stone Arch to the west, the Cactus Garden to the east and Red Canyon to the north. If you are beaten there, you wake at its jeepney stop. Every new visit to the game starts in Lanternvale.
+
 ## Files
 
 - `index.html`, `style.css`: page and on-screen controls
@@ -99,6 +110,8 @@ The **Jeepney Public Terminal** stands beside the first road (the blue house on 
 - `folk.js`: the villagers and their wardrobe
 - `jeepney.js`: the jeepney, its painted sides, and the terminal
 - `route.js`: stops, roads and fares, with no drawing in it
+- `desert.js`: Araw Desert: its layout, dunes, mesas and plants
+- `tests/desert.test.mjs`: desert checks, run with `node --test tests/desert.test.mjs`
 - `ride.js`: paying, driving, getting on and off
 - `tests/route.test.mjs`: route and fare checks, run with `node --test tests/route.test.mjs`
 - `ART.md`: art direction and limits for every new model

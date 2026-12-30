@@ -14,8 +14,9 @@ import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
 import { makeFlourish } from './flourish.js';
 import { TERMINAL } from './route.js';
-import { makeJeep, buildTerminal } from './jeepney.js';
+import { makeJeep, buildTerminal, buildStop } from './jeepney.js';
 import { makeRide, farePlan } from './ride.js';
+import { DESERT, SPAWN, SIGHTS, MESAS, inDesert, road, dunes, buildDesert } from './desert.js';
 import { ICONS } from './icons.js';
 
 // ───────── helpers ─────────
@@ -49,6 +50,7 @@ const PLACES = [
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Shokoy Deep', 99, -65, 14, true], ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
   ['Kabute Hollow', 90, -130, 20, true], ['Hikbi Thicket', 152, 112, 24, true], ['Balete Grove', -96, 162, 24, true], ['Tiyanak Fields', 122, 86, 30], ['Tikbalang Woods', -146, 98, 38],
+  ...SIGHTS,
 ];
 // bosses fight on cleared ground
 const arena = (x, z) => Math.min(...BOSSES.filter(b => b.type !== 'shokoy').map(b => Math.hypot(x - b.x, z - b.z)));
@@ -56,6 +58,7 @@ const yard = (x, z) => Math.hypot(Math.max(0, Math.abs(x - TERMINAL.x) - TERMINA
 const wayDist = (x, z) => Math.min(pathDist(x, z), arena(x, z) - 8.5, yard(x, z) + 1.6);
 const riverZ = x => -48 + 10 * Math.sin(x * .03);
 function pathDist(x, z) {
+  if (inDesert(x)) return road(x - DESERT.x, z);
   let best = 1e9;
   for (const p of PATHS) for (let i = 1; i < p.length; i++) {
     const [ax, az] = p[i - 1], dx = p[i][0] - ax, dz = p[i][1] - az;
@@ -83,13 +86,14 @@ function shape(x, z) {
   h = mix(h, -4.2, Math.max(1 - smooth(4, 11, river), 1 - smooth(19, 30, Math.hypot(x - LAKE.x, z - LAKE.z))));
   return h;
 }
-const heights = new Float32Array(N * N);
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) heights[j * N + i] = shape(i * CELL - HALF, j * CELL - HALF);
+const heights = new Float32Array(N * N), sands = new Float32Array(N * N); // the ground of Lanternvale and of the desert
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { heights[j * N + i] = shape(i * CELL - HALF, j * CELL - HALF); sands[j * N + i] = dunes(i * CELL - HALF, j * CELL - HALF); }
 // Height of the drawn ground, using the same triangles as the mesh.
 function ground(x, z) {
+  const far = inDesert(x), H = far ? sands : heights; if (far) x -= DESERT.x;
   const u = clamp((x + HALF) / CELL, 0, N - 1.001), v = clamp((z + HALF) / CELL, 0, N - 1.001);
   const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * N + i;
-  const h00 = heights[o], h10 = heights[o + 1], h01 = heights[o + N], h11 = heights[o + N + 1];
+  const h00 = H[o], h10 = H[o + 1], h01 = H[o + N], h11 = H[o + N + 1];
   return a + b < 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b);
 }
 const inCastle = (x, z, m = 0) => Math.abs(x - CASTLE.x) < 37 + m && Math.abs(z - CASTLE.z) < 37 + m;
@@ -112,7 +116,7 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 const HAZE = new THREE.Color('#cfe5e6');
 scene.fog = new THREE.Fog(HAZE, 130, 640);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 1300);
-scene.add(new THREE.HemisphereLight('#cfe2ff', '#a9a36a', 1.05));
+const skylight = new THREE.HemisphereLight('#cfe2ff', '#a9a36a', 1.05); scene.add(skylight);
 const sun = new THREE.DirectionalLight('#ffe2b0', 3.5), SUN = new THREE.Vector3(-.55, .75, .42).normalize();
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { near: 1, far: 220 });
@@ -215,7 +219,7 @@ class LiteBatch extends Batch {
 
 // ───────── things you bump into (the rules of motion are in physics.js) ─────────
 const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
-const world = makeWorld({ floor, water: (x, z) => waterAt(x, z), edge: EDGE }), { solids, post, block } = world;
+const world = makeWorld({ floor, water: (x, z) => waterAt(x, z), edge: EDGE, far: DESERT.x }), { solids, post, block } = world;
 const nearSolid = (x, z, m) => solids.some(o => Math.hypot(x - o.x, z - o.z) < (o.r || Math.hypot(o.w, o.d)) + m);
 
 // ───────── ground, painted per pixel ─────────
@@ -285,7 +289,7 @@ const waterMat = new THREE.ShaderMaterial({
 for (const [x, y, z, s] of [[0, WATER, 0, SIZE], [POND.x, POND.y, POND.z, 24]]) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), waterMat); m.position.set(x, y, z); scene.add(m);
 }
-const waterAt = (x, z) => Math.hypot(x - POND.x, z - POND.z) < 12 ? POND.y : WATER;
+const waterAt = (x, z) => inDesert(x) ? -60 : Math.hypot(x - POND.x, z - POND.z) < 12 ? POND.y : WATER;
 
 // ───────── grass that follows the player ─────────
 const grass = (() => {
@@ -490,10 +494,10 @@ const spin = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vec
 const tint = new THREE.Color();
 const groves = [];
 // far: a simpler model for distant ones, or null for small things that are simply not drawn far away
-function scatter(b, spots, far = null, shadow = true) {
+function scatter(b, spots, far = null, shadow = true, mat = leafy) {
   const at = spots.map(([x, z, s], i) => spin.compose(new THREE.Vector3(x, ground(x, z) - .1, z), Q.setFromAxisAngle(UP, i * 2.4), new THREE.Vector3(s, s, s)).clone());
   const tones = spots.map((_, i) => { const v = .88 + (i * .618 % 1) * .22, w = (i * .37 % 1) * .14; return tint.setRGB(v + w, v + w * .3, v - w * .5).clone(); }); // no two trees quite the same green
-  const sets = [b, far].map((q, i) => { if (!q) return null; const m = new THREE.InstancedMesh(q.geometry(), leafy, spots.length); m.setColorAt(0, tint); m.count = 0; m.castShadow = shadow && !i; m.receiveShadow = shadow && !i; m.frustumCulled = false; scene.add(m); return m; });
+  const sets = [b, far].map((q, i) => { if (!q) return null; const m = new THREE.InstancedMesh(q.geometry(), mat, spots.length); m.setColorAt(0, tint); m.count = 0; m.castShadow = shadow && !i; m.receiveShadow = shadow && !i; m.frustumCulled = false; scene.add(m); return m; });
   groves.push({ spots, at, tones, sets });
 }
 // hands every plant to its detailed or its simple model; only needed again once the player has moved a few metres
@@ -502,7 +506,7 @@ function sortGroves() {
   const { x, z } = me.p; if (Math.hypot(x - sorted.x, z - sorted.y) < 5) return; sorted.set(x, z);
   for (const { spots, at, tones, sets } of groves) {
     const n = [0, 0], edge = sets[1] ? gfx.trees : gfx.small;
-    spots.forEach((p, i) => { const k = Math.hypot(p[0] - x, p[1] - z) < edge ? 0 : 1, m = sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
+    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : 1, m = d < 900 && sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
     sets.forEach((m, k) => { if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } });
   }
 }
@@ -626,6 +630,14 @@ const props = (() => {
     m.setMatrixAt(i, M.compose(at, p.spin, one)); }); if (moved) m.instanceMatrix.needsUpdate = true; } } };
 })();
 
+// ───────── Araw Desert, the second map ─────────
+const desert = buildDesert({ THREE, KIND, painted, leafy, landscape, Batch, LiteBatch, scene, ground, world, scatter, beast, makePerson, buildStop, size: SIZE, half: HALF, cell: CELL, n: N, heights: sands, tex: 512 }); folk.push(desert.guide);
+// the light and the air of the map the player is in
+let there = null;
+function setMap(far) {
+  there = far; HAZE.set(far ? '#dde6e2' : '#cfe5e6'); scene.fog.color.copy(HAZE); skylight.groundColor.set(far ? '#d9a866' : '#a9a36a'); grass.visible = !far; drift.clouds.position.x = far ? DESERT.x : 0; sorted.x = 1e9;
+}
+
 // ───────── player state and input ─────────
 const me = { // the hero's body; `p` is where physics has him, `shown.p` is where he is drawn
   p: new THREE.Vector3(0, 0, 146), get x() { return this.p.x; }, set x(v) { this.p.x = v; }, get y() { return this.p.y; }, set y(v) { this.p.y = v; }, get z() { return this.p.z; }, set z(v) { this.p.z = v; },
@@ -669,7 +681,7 @@ function combat(dt) {
 }
 // the bag and the shop; the game waits while either is open
 const bag = makeBag({ $, fight, kind: () => kind, sound, logo: shop.sign, onChange() { save(); showLoot(); }, onToggle(open) { letGo(); hud.inert = open; } });
-const ride = makeRide({ $, jeep, me, cam, fight, world, solid: jeepBody, road: floor, sound, say: (...a) => say(...a), onPay(n) { fight.gold -= n; save(); showLoot(); sound.coin(); pop(me.p.x, me.p.y + 2.1, me.p.z, `−₱${n}`, 'gold'); }, onToggle(open) { letGo(); hud.inert = open; } });
+const ride = makeRide({ $, jeep, me, cam, fight, world, solid: jeepBody, road: floor, sound, say: (...a) => say(...a), onPay(n) { fight.gold -= n; save(); showLoot(); sound.coin(); pop(me.p.x, me.p.y + 2.1, me.p.z, `−₱${n}`, 'gold'); }, onToggle(open) { letGo(); hud.inert = open; }, onFade(on, text) { $('fade').classList.toggle('on', on); if (text) $('fade').firstChild.textContent = text; } });
 ride.pose(driver, true);
 const paused = () => bag.mode || ride.open;
 const atShop = () => !ride.riding && Math.hypot(me.p.x - shop.front.x, me.p.z - shop.front.z) < 3.2;
@@ -751,7 +763,7 @@ function showBoss() {
 }
 function bumped(x, z, level, mult = 1) {
   if (fight.safe > 0 || fight.cast?.guard || !playing || ride.riding) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
-  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
+  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; { const far = inDesert(me.p.x), x = far ? SPAWN.x : 0, z = far ? SPAWN.z : 146; me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   showHealth();
 }
 const ways = [...document.querySelectorAll('.way')];
@@ -917,7 +929,7 @@ function walk(dt) {
 function show(dt, k) {
   between(me, k, shown.p); let turn = me.face - me.was; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); shown.face = me.face - turn * (1 - k);
   const pace = clamp(me.speed / 10.5, 0, 1), stride = Math.floor(me.phase / Math.PI); me.phase += me.speed * dt * mix(2.5, 1.35, pace);
-  if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
+  if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : there || pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
   hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.1; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
   hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
   ride.display(k, time.value); if (ride.riding) { ride.sit(hero); hero.seated = true; } else if (hero.seated) { hero.seated = false; hero.root.scale.setScalar(1); }
@@ -968,23 +980,29 @@ function roam(dt) { // chickens, sheep and the buffalo
 }
 
 // ───────── minimap ─────────
-const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canvas'), MAP = touch ? 1536 : 2048; mapImg.width = mapImg.height = MAP;
+const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canvas'), sandImg = document.createElement('canvas'), MAP = touch ? 1536 : 2048; mapImg.width = mapImg.height = MAP;
 { const raw = document.createElement('canvas'), im = new ImageData(new Uint8ClampedArray(paint), TEX, TEX), px = im.data, c = mapImg.getContext('2d'); raw.width = raw.height = TEX;
   for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) { const x = (i + .5) / TEX * SIZE - HALF, z = (j + .5) / TEX * SIZE - HALF, deep = waterAt(x, z) - ground(x, z); if (deep > 0) px.set(deep < .5 ? [122, 205, 226] : [58, 150, 200], (j * TEX + i) * 4); }
   raw.getContext('2d').putImageData(im, 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.lineWidth = .8; c.strokeStyle = '#33241a'; c.lineJoin = 'round';
   const spot = (color, x, z, r) => { c.fillStyle = color; c.beginPath(); c.arc(x, z, r, 0, 7); c.fill(); };
-  for (const o of [...solids, { ...terminal.roof, w: terminal.roof.w / 2, d: terminal.roof.d / 2, c: 1, s: 0, top: 9 }]) if (!o.r && o.w > 1 && o.top > -50) { // roofs seen from above, with a lit side and a ridge
+  for (const o of [...solids.filter(o => !inDesert(o.x)), { ...terminal.roof, w: terminal.roof.w / 2, d: terminal.roof.d / 2, c: 1, s: 0, top: 9 }]) if (!o.r && o.w > 1 && o.top > -50) { // roofs seen from above, with a lit side and a ridge
     const castle = Math.abs(o.x) < 40 && o.z < -100; c.save(); c.translate(o.x, o.z); c.fillStyle = '#1d2b3a55'; c.rotate(-Math.atan2(o.s, o.c)); c.fillRect(-o.w + .8, -o.d + .8, o.w * 2, o.d * 2); c.fillStyle = castle ? '#fff6df' : '#c8553d'; c.fillRect(-o.w, -o.d, o.w * 2, o.d * 2);
     if (!castle) { c.fillStyle = '#e88058'; if (o.w > o.d) c.fillRect(-o.w, -o.d, o.w * 2, o.d); else c.fillRect(-o.w, -o.d, o.w, o.d * 2); } c.strokeRect(-o.w, -o.d, o.w * 2, o.d * 2); c.restore();
   }
   for (const [x, z, s, color] of [...TREES, [ELDER.x, ELDER.z, 4.5, '#4f9c3c']].sort((a, b) => a[1] - b[1])) { const r = 2.9 * s; spot('#1d2b3a55', x + r * .3, z + r * .4, r * 1.1); spot('#24502a', x, z, r * 1.12); spot(color, x, z, r * .94); spot('#ffffff30', x - r * .28, z - r * .3, r * .5); }
 }
+{ // the desert's map: sand, mesas, cactus and boulders
+  const raw = document.createElement('canvas'), c = sandImg.getContext('2d'), n = 512; sandImg.width = sandImg.height = MAP; raw.width = raw.height = n; raw.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(desert.chart), n, n), 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.strokeStyle = '#4a2a1a'; c.lineWidth = .9; c.lineJoin = 'round';
+  const crag = (x, z, r, color) => { c.fillStyle = color; c.beginPath(); for (let i = 0; i < 11; i++) { const a = i * .571, k = r * (.9 + .16 * Math.sin(i * 2.6 + x)); c.lineTo(x + Math.cos(a) * k, z + Math.sin(a) * k); } c.closePath(); c.fill(); };
+  for (const [u, v, r] of [...MESAS, [-109.8, 25.2, 3], [-98.2, 18.8, 3]]) { crag(u + 1.6, v + 2, r * 1.08, '#5a2f1a55'); crag(u, v, r * 1.06, '#96603f'); c.stroke(); crag(u - r * .06, v - r * .08, r * .8, '#c08a62'); }
+  for (const [x, z, s, color] of [...desert.plants].sort((a, b) => a[1] - b[1])) { const rock = color === '#ab714c', r = (rock ? 2.3 : 1.7) * s, u = x - DESERT.x; crag(u + .5, z + .6, r * 1.1, '#5a2f1a55'); crag(u, z, r * 1.15, rock ? '#6f4530' : '#2f5f2a'); crag(u, z, r * .85, color); }
+}
 function drawMap() {
   const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
-  const span = s / z; c.drawImage(mapImg, (me.p.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
+  const span = s / z; c.drawImage(there ? sandImg : mapImg, (me.p.x - (there ? DESERT.x : 0) + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
   c.strokeStyle = '#33241a'; c.lineWidth = 5; c.lineJoin = 'round';
   for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, the jeepney terminal a blue one, bosses are red crowns; far ones wait at the rim
-    let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
+    if (inDesert(x) !== there) continue; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
     c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = { shop: '#2fae6a', jeep: '#3f8fe8' }[boss] ?? (boss ? '#f0503f' : '#ffc53d'); c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
   }
   c.save(); c.translate(mid, mid); c.rotate(Math.PI - me.face); c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath(); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore();
@@ -997,7 +1015,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
-  const k = clock(paused() ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   sortGroves(); renderer.render(scene, camera);
@@ -1011,10 +1029,10 @@ function frame(ms) {
 ride.park();
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
-  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (saved.playing) enter(saved.name || CLASSES[kind].title); }
+  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (inDesert(me.p.x)) ride.waitInDesert(); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
   window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { ride, jeep, loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { ground, ride, jeep, loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

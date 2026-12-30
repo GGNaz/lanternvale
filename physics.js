@@ -17,22 +17,23 @@ export function between(b, k, out) {
   out.x = b.x - dx * j; out.y = b.y - dy * j; out.z = b.z - dz * j; return out;
 }
 
-export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 264 }) {
+export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 264, far = 0 }) { // far: x of the middle of a second map, or 0
   const solids = [], actors = [], props = [], world = { solids, actors, props, onHit: null };
 
   // ── fixed things live in a grid, so a body only looks at its own neighbourhood
   const side = Math.ceil(half * 2 / CELL), cell = v => Math.max(0, Math.min(side - 1, Math.floor((v + half) / CELL)));
+  const second = x => far && x > far / 2, col = x => second(x) ? side + cell(x - far) : cell(x), wide = far ? side * 2 : side, squares = wide * side; // the second map has its own half of the grid
   let start = null, list = null, seen = null, built = -1, stamp = 0, found = null, count = 0;
   function build() {
-    const spread = visit => solids.forEach((o, n) => { const x = o.r || Math.abs(o.c) * o.w + Math.abs(o.s) * o.d, z = o.r || Math.abs(o.s) * o.w + Math.abs(o.c) * o.d; for (let j = cell(o.z - z); j <= cell(o.z + z); j++) for (let i = cell(o.x - x); i <= cell(o.x + x); i++) visit(j * side + i, n); });
-    start = new Int32Array(side * side + 1); spread(k => start[k + 1]++); for (let k = 0; k < side * side; k++) start[k + 1] += start[k];
-    const at = start.slice(); list = new Int32Array(start[side * side]); spread((k, n) => { list[at[k]++] = n; });
+    const spread = visit => solids.forEach((o, n) => { const x = o.r || Math.abs(o.c) * o.w + Math.abs(o.s) * o.d, z = o.r || Math.abs(o.s) * o.w + Math.abs(o.c) * o.d; for (let j = cell(o.z - z); j <= cell(o.z + z); j++) for (let i = col(o.x - x); i <= col(o.x + x); i++) visit(j * wide + i, n); });
+    start = new Int32Array(squares + 1); spread(k => start[k + 1]++); for (let k = 0; k < squares; k++) start[k + 1] += start[k];
+    const at = start.slice(); list = new Int32Array(start[squares]); spread((k, n) => { list[at[k]++] = n; });
     seen = new Uint32Array(solids.length); found = new Array(solids.length); stamp = 0; built = solids.length;
   }
   function look(x, z, r) { // fills `found` with the solids near a spot
     if (built !== solids.length) build();
-    count = 0; stamp++; const i1 = cell(x + r), j1 = cell(z + r);
-    for (let j = cell(z - r); j <= j1; j++) for (let i = cell(x - r); i <= i1; i++) for (let k = start[j * side + i], end = start[j * side + i + 1]; k < end; k++) { const n = list[k]; if (seen[n] !== stamp) { seen[n] = stamp; found[count++] = solids[n]; } }
+    count = 0; stamp++; const i1 = col(x + r), j1 = cell(z + r);
+    for (let j = cell(z - r); j <= j1; j++) for (let i = col(x - r); i <= i1; i++) for (let k = start[j * wide + i], end = start[j * wide + i + 1]; k < end; k++) { const n = list[k]; if (seen[n] !== stamp) { seen[n] = stamp; found[count++] = solids[n]; } }
   }
 
   // ── contacts: each test leaves a direction (nx, nz) and a depth here instead of making an object
@@ -75,7 +76,7 @@ export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 2
       for (let i = 0; i < count; i++) { const o = found[i]; if (b.y >= o.top - .02 || !touches(b, o, b.r)) continue; b.x += nx * deep; b.z += nz * deep; bounce(b); if (deep > 1e-4) clean = false; }
       if (clean) break;
     }
-    const d = Math.hypot(b.x, b.z); if (d > edge) { nx = -b.x / d; nz = -b.z / d; b.x *= edge / d; b.z *= edge / d; bounce(b); }
+    const mid = second(b.x) ? far : 0, ex = b.x - mid, d = Math.hypot(ex, b.z); if (d > edge) { nx = -ex / d; nz = -b.z / d; b.x = mid + ex * edge / d; b.z *= edge / d; bounce(b); }
   }
   // moves a body in hops no longer than half its radius, so it cannot skip over even a paper-thin wall
   function move(b, dx, dz) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (b.r * .5))); for (let i = 0; i < n; i++) { b.x += dx / n; b.z += dz / n; resolve(b); } }

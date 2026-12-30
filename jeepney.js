@@ -109,4 +109,15 @@ export function buildTerminal({ town, glow, scene, block, post, fares }) {
   b.box(WOOD, .12, 2.6, .12, -2.7, .25, -.4).box(WOOD, .1, 1.72, 1.94, -2.7, 1.15, 0); for (const s of [-1, 1]) paint(list, 1.8, 1.58, -2.7 + s * .06, 2.01, 0, s * PI / 2);
   return { people: [{ x: X - 6.7, z: Z - 1.2, y: y + .25, a: -2, look: { hair: '#241a18', top: '#fff0cf', trim: '#c93a30', cut: 'short', hat: 'bandana', wear: ['vest'], skin: '#b97a50', legs: '#4a5a78' } }, { x: X + 5.4, z: Z + .15, y: y + .25, a: PI, look: { hair: '#3a2620', top: '#2c66bf', trim: '#ffc53d', cut: 'bun', skin: '#d49a6c' } }], roof: { x: X, z: Z, w: W + 1.6, d: D + 1.6 } };
 }
+// a small roadside stop: a cloth-roofed shelter with a bench and a sign
+export function buildStop({ Batch, scene, x, y, z, ry, name, block, post }) {
+  const b = new Batch().at(x, y, z, ry), c = Math.cos(ry), s = Math.sin(ry), put = (u, v) => [x + u * c + v * s, z - u * s + v * c];
+  for (const u of [-3, 3]) for (const v of [-1.6, 1.6]) { b.cyl(WOOD, .13, .16, v < 0 ? 3 : 3.5, u, -.2, v, 7); post(...put(u, v), .2); }
+  b.as = 0; for (let i = 0; i < 8; i++) b.box(['#2c66bf', '#ffc53d', '#c93a30', '#fff6df'][i % 4], .86, .1, 4.4, -3.01 + i * .86, 3.04, 0, 0, -.15); for (let i = 0; i < 15; i++) b.add(FLAG, ['#ffc53d', '#e2453a', '#3fa85a', '#3d86d8'][i % 4], -3.2 + i * .457, 3.02, 2.1, .16, .34, .02); b.as = null;
+  b.box(WOOD, 4.6, .12, .6, 0, .5, -1).box(WOOD, 4.6, .5, .1, 0, .75, -1.3); for (const u of [-2, 2]) b.box('#5d6068', .12, .55, .5, u, 0, -1); block(...put(0, -1.1), 4.6, .8, ry, y + .62);
+  b.cyl('#b5673c', .3, .22, .7, 2.5, 0, .4, 10).cyl('#b5673c', .2, .3, .2, 2.5, .7, .4, 10); // a clay water jar
+  for (const u of [-1.9, 1.9]) b.box(WOOD, .14, 1.9, .14, u, 2.9, 2.0); b.box(WOOD, 4.7, 1.3, .14, 0, 3.75, 2.05); b.mesh();
+  const art = canvas(1024, 270, (g, w, h) => { g.fillStyle = '#ffc53d'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f4f9e'; g.fillRect(10, 10, w - 20, h - 20); g.fillStyle = '#c5322c'; g.fillRect(10, h - 74, w - 20, 64); sun(g, 104, 100, 78, '#ffc53d'); sun(g, w - 104, 100, 78, '#ffc53d'); text(g, name, w / 2, 102, 104, '#fff', '#12305f', w - 400, '900'); text(g, 'JEEPNEY STOP  ·  PABALIK NG LANTERNVALE', w / 2, h - 40, 34, '#fff', null, w - 80, '900'); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.17), new THREE.MeshBasicMaterial({ map: art })), [px, pz] = put(0, 2.14); m.position.set(px, y + 4.4, pz); m.rotation.y = ry; scene.add(m);
+}
 export { BAY };
