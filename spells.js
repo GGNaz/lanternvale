@@ -51,7 +51,7 @@ export function makeSpells({ surface, blast, scene, ground, blocked, monsters, s
     const segs = path.slice(1).map((p, i) => [path[i], p, .075]); for (const k of [3, 6]) { const p = path[k], q = [p[0] + rand(-1.6, 1.6), p[1] - 1.3, p[2] + rand(-1.6, 1.6)]; segs.push([p, q, .03]); } bolts.push({ life: 1, segs });
   }
 
-  const damage = (s, dmg, from, push, freeze = 0) => { const crit = Math.random() < .12; onHit(monsters.hurt(s, Math.round(dmg * (crit ? 1.7 : 1)), crit, (s.x - from.x), (s.z - from.z), push, freeze)); };
+  const damage = (s, dmg, from, push, freeze = 0, tint) => { const crit = Math.random() < .12; onHit(monsters.hurt(s, Math.round(dmg * (crit ? 1.7 : 1)), crit, (s.x - from.x), (s.z - from.z), push, freeze, tint)); };
   const alive = (p, r) => monsters.all.filter(s => !s.dead && Math.hypot(s.x - p.x, s.z - p.z) < r).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
 
   function begin(color, me) { circle.material.color.set(color); circleLife = 1; circle.position.set(me.p.x, Math.max(me.p.y, surface(me.p.x, me.p.z)) + .06, me.p.z); }

@@ -6,14 +6,14 @@ export const WOLF = { fur: [FUR, FUR2, CREAM, RUST], cloth: [GREEN], metal: [BRO
 
 // a tuft of fur: a pointed drop whose tip leans `lean` radians away from straight up, turned to face `a`
 const DROP = new THREE.LatheGeometry([[.001, -.5], [.7, -.38], [.86, -.18], [.6, .1], [.27, .38], [.001, .64]].map(p => new THREE.Vector2(...p)), 5);
-const tuft = (w, len, lean, a, x, y, z) => DROP.clone().scale(w, len, w * .6).translate(0, len * .36, 0).rotateX(lean).rotateY(a).translate(x, y, z);
+export const tuft = (w, len, lean, a, x, y, z) => DROP.clone().scale(w, len, w * .6).translate(0, len * .36, 0).rotateX(lean).rotateY(a).translate(x, y, z);
 // tufts all the way round an oval
-function fringe(n, rx, rz, y, w, len, lean, from = 0, sweep = Math.PI * 2) {
+export function fringe(n, rx, rz, y, w, len, lean, from = 0, sweep = Math.PI * 2) {
   n = Math.round(n * 1.5);
   return Array.from({ length: n }, (_, i) => { const a = from + (i + .5) / n * sweep; return tuft(w, len * (.8 + (i * 7 % 5) * .1), lean + (i % 3 - 1) * .14, a + (i % 2 - .5) * .3, Math.sin(a) * rx, y + (i % 2) * .008, Math.cos(a) * rz); });
 }
 // a leather strap that lies flat against the body
-function strap(points, w, t = .009) {
+export function strap(points, w, t = .009) {
   const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), n = points.length * 3, pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const p = c.getPointAt(i / n), d = c.getTangentAt(i / n), out = new THREE.Vector3(p.x, 0, p.z); out.addScaledVector(d, -out.dot(d)).normalize(); const side = d.clone().cross(out);
@@ -22,7 +22,7 @@ function strap(points, w, t = .009) {
   for (let i = 0; i < n; i++) for (let j = 0; j < 6; j++) { const a = i * 7 + j, b = a + 7; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const plate = (points, depth, bevel = .004) => { const s = new THREE.Shape(); points.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 }).translate(0, 0, -depth / 2); };
+export const plate = (points, depth, bevel = .004) => { const s = new THREE.Shape(); points.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 }).translate(0, 0, -depth / 2); };
 const CREST = [[0, -.05], [-.016, -.028], [-.04, -.012], [-.03, .006], [-.042, .05], [-.014, .026], [0, .03], [.014, .026], [.042, .05], [.03, .006], [.04, -.012], [.016, -.028]]; // a wolf's head
 
 export function makeWolf({ grp, part, turned: smooth, lock, join, soft, S: ball, wearFace, hips, chest }) {

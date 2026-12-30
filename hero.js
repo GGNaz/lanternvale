@@ -1,16 +1,17 @@
-// The two heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in wolf.js.
+// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in wolf.js, the archer in cat.js.
 import * as THREE from 'three';
 import { KIND, painted } from './paint.js';
 import { WOLF, makeWolf } from './wolf.js';
+import { CAT, makeCat } from './cat.js';
 
 const SKIN = '#f3bf96', GOLD = '#ffc53d', STEEL = '#dce6ee';
 const LOOKS = {
-  sword: WOLF,
+  sword: WOLF, archer: CAT,
   wizard: { HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'] },
 };
-const HAIRS = [LOOKS.wizard.HAIR, ...WOLF.fur], CLOTHS = ['#6a3a94', '#4650a3', ...WOLF.cloth], METALS = [GOLD, STEEL, ...WOLF.metal];
+const HAIRS = [LOOKS.wizard.HAIR, ...WOLF.fur, ...CAT.fur], CLOTHS = ['#6a3a94', '#4650a3', ...WOLF.cloth, ...CAT.cloth], METALS = [GOLD, STEEL, ...WOLF.metal];
 const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.includes(c) ? .62 : .85, side: CLOTHS.includes(c) ? THREE.DoubleSide : THREE.FrontSide },
-  { mode: 'part', kind: HAIRS.includes(c) ? KIND.wood : METALS.includes(c) ? KIND.metal : 0, strength: c === SKIN || c === WOLF.skin ? .3 : HAIRS.includes(c) ? 1 : .8 });
+  { mode: 'part', kind: HAIRS.includes(c) ? KIND.wood : METALS.includes(c) ? KIND.metal : 0, strength: c === SKIN || c === WOLF.skin || c === CAT.skin ? .3 : HAIRS.includes(c) ? 1 : .8 });
 const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
 ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normalize(normal)*.0055;'); };
 
@@ -50,14 +51,18 @@ function face(mood, look) {
       const top = mood === 'fierce' ? -28 : -39;
       g.beginPath(); g.moveTo(-46, 4); g.quadraticCurveTo(-26, top, 8, top + 2); g.quadraticCurveTo(44, top + 8, 50, 2); g.quadraticCurveTo(38, 44, 2, 44); g.quadraticCurveTo(-34, 42, -46, 4); g.closePath(); g.fillStyle = '#fffdf6'; g.fill(); g.save(); g.clip();
       const ir = g.createLinearGradient(0, -44, 0, 44); ir.addColorStop(0, look.eyes[0]); ir.addColorStop(.55, look.eyes[1]); ir.addColorStop(1, look.eyes[2]); g.fillStyle = ir; g.beginPath(); g.ellipse(0, 0, 30, 42, 0, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#0d2b42'; g.stroke();
-      g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, 13, 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
+      g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, look.cat ? 7 : 13, look.cat ? 27 : 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
       g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11, -16, 9, 12, 0, 0, 7); g.fill(); g.beginPath(); g.arc(s * 12, 20, 5.5, 0, 7); g.fill(); g.restore();
-      line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32);
+      line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32); if (look.cat) { line(8, '#3a1d1c', 44, 0, 58, -6, 66, -22); line(6, '#3a1d1c', 34, -14, 48, -22, 54, -36); }
     }
     if (look.wolf) mood === 'fierce' ? line(26, look.brow, -56, -30, -12, -62, 58, -84) : line(24, look.brow, -52, -50, -6, -80, 58, -84); else if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
     g.restore();
   }
-  if (!look.wolf) { // the wolf's nose and mouth are modelled
+  if (look.cat) { // a small cat's mouth with one fang, and markings on the cheeks
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) line(8, '#8a5232aa', 256 + s * 196, 296 + i * 24, 256 + s * 172, 300 + i * 22, 256 + s * 152, 310 + i * 18);
+    if (mood === 'fierce') { g.fillStyle = '#6d2320'; g.beginPath(); g.moveTo(224, 366); g.quadraticCurveTo(256, 380, 288, 366); g.quadraticCurveTo(280, 408, 256, 408); g.quadraticCurveTo(232, 408, 224, 366); g.fill(); }
+    line(6, '#8d3f31', 218, 362, 236, 384, 256, 366, 276, 384, 294, 362); g.fillStyle = '#fffdf6'; for (const x of mood === 'fierce' ? [234, 278] : [278]) { g.beginPath(); g.moveTo(x - 7, 374); g.lineTo(x + 7, 373); g.lineTo(x, 391); g.fill(); }
+  } else if (!look.wolf) { // the wolf's nose and mouth are modelled
   line(5, '#c07a55', 252, 318, 262, 326, 268, 318);
   if (mood === 'fierce') { g.fillStyle = '#6d2320'; g.beginPath(); g.moveTo(222, 366); g.quadraticCurveTo(256, 354, 292, 364); g.quadraticCurveTo(284, 408, 256, 408); g.quadraticCurveTo(230, 406, 222, 366); g.fill(); g.fillStyle = '#e8837a'; g.beginPath(); g.ellipse(257, 398, 18, 9, 0, 0, 7); g.fill(); }
   else line(6.5, '#8d3f31', 222, 366, 260, 392, 300, 358);
@@ -150,7 +155,7 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
 }
 
 export function makeHero(scene, type = 'sword') {
-  const look = LOOKS[type], wizard = type === 'wizard';
+  const look = LOOKS[type], wizard = type === 'wizard', archer = type === 'archer';
   const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
   const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
     const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); p.add(m); return m;
@@ -167,7 +172,7 @@ export function makeHero(scene, type = 'sword') {
   const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
   return m => { if (skin.map !== moods[m]) skin.map = moods[m]; };
   };
-  const kit = { grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }, { head, mood, skirts, tail, scarf = [], A, L, hip, blade, shine, staff, flame } = wizard ? makeWizard(kit) : makeWolf(kit);
+  const kit = { grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }, { head, mood, skirts, tail, scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, wings, ears } = (wizard ? makeWizard : archer ? makeCat : makeWolf)(kit);
 
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(shine ?? S, edgeMat); glint.visible = false; blade?.add(glint);
 
@@ -194,7 +199,7 @@ export function makeHero(scene, type = 'sword') {
   let drawn = 0, blink = 2;
   /* swing: null, or { combo: 0|1|2, u: 0..1 }; cast: null, or { pose: 'aim'|'sky', u: 0..1 } */
   function act(swing, cast, ready, t, dt) {
-    if (wizard) return conjure(swing, cast, t, dt);
+    if (wizard) return conjure(swing, cast, t, dt); if (bow) return shoot(swing, cast, ready, t, dt);
     const move = cast; cast = null; // sword skills reuse the swings, held or stretched
     if (move) { const u = move.u; swing = move.pose === 'slash' ? { combo: 0, u } : move.pose === 'whirl' ? { combo: 0, u: .22 + Math.min(.3, u) } : move.pose === 'dash' ? { combo: 1, u: Math.min(.5, .1 + u) } : { combo: 2, u: u < .68 ? .1 + u * .2 : Math.min(.95, .3 + (u - .68) * 2) }; }
     const want = swing || ready ? 1 : 0; if (want !== drawn) { drawn = want; (want ? A[0][2] : hip).add(blade); blade.position.set(0, 0, 0); blade.rotation.set(0, 0, 0); }
@@ -230,8 +235,34 @@ export function makeHero(scene, type = 'sword') {
     const f = 1 + Math.sin(t * 11) * .07 + (swing || cast ? .6 : 0); flame.scale.set(.04 * f, .06 * f, .04 * f);
     express(swing || cast, t, dt);
   }
+  // the archer: both hands are placed on the bow and the string, and the arms bend to reach them
+  const V = () => new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0), dir = V(), grip = V(), hold = V(), to = V(), bend = V(), upper = V(), lower = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), qAim = new THREE.Quaternion(), qIn = new THREE.Quaternion(), elbow = V(), eul = new THREE.Euler();
+  let up = 0, high = 0, back = 0; const moved = bow ? [chest, A[0][0], A[0][1], A[1][0], A[1][1]] : [], kept = moved.map(() => new THREE.Euler());
+  // bend an arm so its hand reaches `spot` (in the chest's own space), with the elbow towards `pole`; w blends from the walking pose
+  function reach([a, b], spot, pole, w) {
+    const l1 = .25, l2 = .29; to.copy(spot).sub(a.position); const d = Math.min(l1 + l2 - .004, Math.max(.12, to.length())); to.normalize(); bend.copy(pole).addScaledVector(to, -pole.dot(to)).normalize();
+    const c = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), s = Math.sqrt(Math.max(0, 1 - c * c)); upper.copy(to).multiplyScalar(c).addScaledVector(bend, s); lower.copy(to).multiplyScalar(d).addScaledVector(upper, -l1).normalize();
+    q1.setFromUnitVectors(DOWN, upper); q2.copy(q1).invert(); lower.applyQuaternion(q2); q3.setFromUnitVectors(DOWN, lower); a.quaternion.slerp(q1, w); b.quaternion.slerp(q3, w);
+  }
+  function rest() { moved.forEach((o, i) => { if (kept[i].on) o.rotation.copy(kept[i]); }); } // give the walking pose its own angles back before it continues
+  function shoot(swing, cast, ready, t, dt) {
+    moved.forEach((o, i) => { kept[i].copy(o.rotation); kept[i].on = true; });
+    const k = 1 - Math.exp(-20 * dt), u = cast ? cast.u : swing ? swing.u : -1, loose = cast?.pose === 'leap' ? .3 : .34, pull = u < 0 || u > loose ? 0 : Math.min(1, u / (loose * .8)), sky = cast?.pose === 'sky';
+    up += ((swing || cast ? 1 : ready ? .55 : 0) - up) * k; high += ((sky ? 1.15 : cast?.pose === 'leap' ? -.12 : 0) - high) * k; back += ((u < 0 ? 0 : u < .75 ? Math.max(pull, u > loose ? .9 : 0) : 0) - back) * k;
+    chest.rotation.y += (-.85 - chest.rotation.y) * up; chest.rotation.x += ((sky ? -.2 : .02) - chest.rotation.x) * up; head.rotation.y = .72 * up; head.rotation.x += (-high * .5 - head.rotation.x) * up;
+    dir.set(0, Math.sin(high), Math.cos(high)); qIn.copy(chest.quaternion).invert();
+    grip.set(.2, .405, 0).applyQuaternion(chest.quaternion).addScaledVector(dir, .5); grip.x -= .07; grip.y += .03; hold.copy(grip).addScaledVector(dir, -(.15 + .37 * back)); hold.x -= .012;
+    reach(A[1], grip.applyQuaternion(qIn), elbow.set(.5, -1, -.2).applyQuaternion(qIn), up); reach(A[0], hold.applyQuaternion(qIn), elbow.set(-1, .25, -.5).applyQuaternion(qIn), Math.min(1, up * (u < 0 ? .5 : 1.2)));
+    // the bow keeps its own direction, whatever the hand does
+    q1.copy(hips.quaternion).multiply(chest.quaternion).multiply(A[1][0].quaternion).multiply(A[1][1].quaternion).multiply(A[1][2].quaternion).invert(); q2.setFromEuler(eul.set(1.12, 0, -.32)); qAim.setFromEuler(eul.set(-high, 0, -.12)); bow.quaternion.copy(q1).multiply(q2.slerp(qAim, up));
+    string(.15 + .37 * pull, pull > .05);
+    const l = L.map(q => q[0].rotation.x); skirts[0].rotation.x = Math.min(0, ...l) * .8; skirts[1].rotation.x = Math.max(0, ...l) * .7;
+    tail.forEach((o, i) => { o.rotation.x = i ? (i < 4 ? .1 : .34) + Math.sin(t * 1.9 - i * .5) * .07 : .75 + Math.sin(t * 1.3) * .06; o.rotation.z = Math.sin(t * 1.6 - i * .55) * (.06 + i * .018); });
+    wings.forEach(([w, s, roll], i) => { const f = Math.sin(t * (cast ? 22 : 3.2) - (i & 1) * .6) * (cast ? .4 : .14); w.rotation.set(-.35, s * (.5 + f), -s * roll); }); ears.forEach((e, i) => { const n = Math.sin(t * .9 + i * 2.1); e.rotation.z = (i ? -1 : 1) * (.3 + (n > .96 ? (n - .96) * 7 : 0) + (cast || swing ? .18 : 0)); });
+    express(swing || cast, t, dt);
+  }
   function express(busy, t, dt) {
     blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const feel = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; mood(feel);
   }
-  return { root, hips, chest, head, L, A, tail, scarf, act };
+  return { root, hips, chest, head, L, A, tail, scarf, act, rest };
 }

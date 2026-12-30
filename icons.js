@@ -1,4 +1,4 @@
-// The eight skill buttons: a carved frame, a painted stone and an emblem, drawn as SVG.
+// The twelve skill buttons: a carved frame, a painted stone and an emblem, drawn as SVG.
 const INK = '#23150f', C = 70;
 const turn = (a, s) => `<g transform="rotate(${a} ${C} ${C})">${s}</g>`, round = (list, f) => list.map(a => turn(a, f(a))).join('');
 const CROSS = [0, 90, 180, 270], CORNERS = [45, 135, 225, 315], sixth = [0, 60, 120, 180, 240, 300];
@@ -51,5 +51,14 @@ export const ICONS = {
       `<path d="M32 56h26M28 70h16M32 84h26M44 95h20M46 46h16" stroke="#cfeaff" stroke-opacity=".85" stroke-width="3.2" stroke-linecap="round"/><path d="M62 42 104 70 62 98 78 70z" fill="#a6dcff" fill-opacity=".55" stroke="#e8f7ff" stroke-width="2" stroke-linejoin="round"/><g transform="rotate(90 70 70) translate(0 -1)">${blade('#f4faff', '#123150')}</g>`),
     button(4, 's4', { ring: ['#d99a72', '#8f4a30', '#552415'], plate: ['#c98a68', '#7d3d28', '#4d2014'], stone: ['#e8673a', '#9c2f1a', '#4f120c'], deco: 'claw', gem: '#ffd08a' },
       `<path d="M70 96 48 86l-12 5M70 96l22-10 12 5M70 96l-14 9M70 96l14 9" fill="none" stroke="#ffd36b" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 80c5-13 14-20 29-20s24 7 29 20c-8-8-17-11-29-11s-21 3-29 11z" fill="#ffb45c" stroke="#6d1c0c" stroke-width="2"/><path d="M52 33v14M88 33v14M44 42v9M96 42v9" stroke="#ffd9a0" stroke-width="3" stroke-linecap="round"/><g transform="rotate(180 70 70) translate(7 8) scale(.9)">${blade('#fff4e0', '#5a160a')}</g>`),
+  ],  archer: [
+    button(1, 'a1', { ring: JADE, plate: WOOD, stone: ['#9ccb4a', '#4f8a2a', '#214a16'], deco: 'leaf', gem: '#ecffb8', top: true },
+      `<path d="M34 92l14-14M44 102l12-12M32 78l8-8" stroke="#e4ffb0" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/><g transform="rotate(45 70 70)">${lit('M70 30l11 19h-7v44l8 8v10l-12-9-12 9v-10l8-8V49h-7z', '#e6ff9a', '#21420f', '#f6ffd6')}<path d="M66 60l-9-5M74 68l9-5M66 78l-9-5" stroke="#8fd04a" stroke-width="3.4" stroke-linecap="round"/></g>`),
+    button(2, 'a2', { ring: WOOD, plate: JADE, stone: ['#5aa66a', '#256b45', '#0d3a28'], deco: 'hook', gem: '#c8ffb0' },
+      `${round([0, 120, 240], () => `<path d="M70 70C62 52 78 46 88 40c8-6 2-14-5-10-4 3-2 8 2 8" fill="none" stroke="#173c1c" stroke-width="10" stroke-linecap="round"/><path d="M70 70C62 52 78 46 88 40c8-6 2-14-5-10-4 3-2 8 2 8" fill="none" stroke="#9be05a" stroke-width="5.500" stroke-linecap="round"/><path d="M69 55l-9-3M78 45l-3-9" stroke="#f0ffd0" stroke-width="3" stroke-linecap="round"/>`)}<circle cx="70" cy="70" r="11" fill="#dcff9a" stroke="#173c1c" stroke-width="2.500"/>${glint(70, 70, 7)}`),
+    button(3, 'a3', { ring: SKY, plate: SKY, stone: ['#8fe0cc', '#3a9a94', '#155055'], deco: 'wind', gem: '#e6fff6', top: true },
+      `<g fill="none" stroke-linecap="round"><path d="M34 60h40c14 0 14-18 2-18-7 0-9 7-5 10M34 74h56c14 0 15 18 2 18-7 0-9-7-5-10M40 88h26" stroke="#0f4448" stroke-width="9"/><path d="M34 60h40c14 0 14-18 2-18-7 0-9 7-5 10M34 74h56c14 0 15 18 2 18-7 0-9-7-5-10M40 88h26" stroke="#e8fffa" stroke-width="4.500"/></g><path d="M40 42l-12 12 12 12z" fill="#fff3b0" stroke="#0f4448" stroke-width="2.400" stroke-linejoin="round" transform="translate(4 13)"/>`),
+    button(4, 'a4', { ring: ['#f2b8cc', '#b8647f', '#6e2f48'], plate: BRONZE, stone: ['#f08ab4', '#b0447a', '#5c1a44'], deco: 'leaf', gem: '#ffe3ee' },
+      `${[[50, 34], [72, 26], [93, 38]].map(([x, y]) => `<path d="M${x + 6} ${y}l-9 34" stroke="#ffe0ec" stroke-width="3.600" stroke-linecap="round"/><path d="M${x - 5} ${y + 42}l-3-12 11 3z" fill="#fff6d8" stroke="#5c1a44" stroke-width="1.600"/>`).join('')}<g transform="translate(0 20)">${round([0, 72, 144, 216, 288], () => '<path d="M70 70c-9-7-9-16 0-23 9 7 9 16 0 23z" fill="#ffd9e8" stroke="#7a2250" stroke-width="2"/>')}<circle cx="70" cy="70" r="6" fill="#ffd257" stroke="#7a2250" stroke-width="2"/></g>`),
   ],
 };

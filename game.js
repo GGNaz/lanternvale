@@ -5,6 +5,7 @@ import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeTutorial } from './tutorial.js';
+import { makeShots, SHOTS } from './bow.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
 import { ICONS } from './icons.js';
@@ -539,6 +540,7 @@ function person({ skin = '#f7cfa8', hair = '#b5532a', coat = '#f4ead2', trim = '
 }
 // pace: 0 idle … 1 sprint; air: off the ground; wade: swimming
 function pose(p, phase, pace, air, wade, t, dt) {
+  p.rest?.();
   const k = damp(14, dt), set = (o, x, z = 0) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.z += (z - o.rotation.z) * k; }, amp = Math.min(1.05, pace * 1.5);
   for (const i of [0, 1]) {
     const ph = phase + i * Math.PI, s = i ? 1 : -1, sw = Math.sin(ph), rise = Math.max(0, Math.cos(ph));
@@ -552,10 +554,11 @@ function pose(p, phase, pace, air, wade, t, dt) {
   p.tail.forEach((o, i) => { o.rotation.x = (i ? .05 : .62) + pace * (i ? .06 : .5) + Math.sin(t * (3 + pace * 6) - i) * .06; o.rotation.z = Math.sin(t * 2.2 - i * .8) * (.05 + pace * .06); });
   p.scarf.forEach(([o, i, s]) => { o.rotation.x = (i ? .03 : .12) + pace * (i ? .06 : 1.25) + Math.sin(t * (2.5 + pace * 9) - i * .9 + s) * (.04 + pace * .13); o.rotation.z = s * (i ? 0 : .12) + Math.sin(t * 2 - i + s) * .04; });
 }
-// the two characters a player can create
+// the three characters a player can create; nimble: how much of her speed she keeps while attacking
 const CLASSES = {
   sword: { title: 'Swordsman', skills: ARTS, hp: 110, grow: 13, mana: 6 },
   wizard: { title: 'Wizard', skills: SPELLS, hp: 85, grow: 10, mana: 9 },
+  archer: { title: 'Archer', skills: SHOTS, hp: 90, grow: 11, mana: 9, nimble: .75 },
 };
 const heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword');
 const folk = [
@@ -628,15 +631,15 @@ showHealth();
 function attack() { if (fight.cast) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
-  const magic = kind === 'wizard', s = monsters.nearest(me.p, magic ? 14 : 4.2); if (!magic) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
-  if (!magic && me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
+  const far = { wizard: 14, archer: 17 }[kind], s = monsters.nearest(me.p, far ?? 4.2); if (!far) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
+  if (!far && me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
 }
 function combat(dt) {
   fight.safe = Math.max(0, fight.safe - dt); if (playing && kind === 'sword' && fight.t < 0 && fight.ready > 0 && fight.ready <= dt) sound.sheathe(); fight.ready = Math.max(0, fight.ready - dt); fight.shake = Math.max(0, fight.shake - dt * 5);
   if (fight.t >= 0) {
     fight.t += dt / SWING[fight.combo];
     if (!fight.struck && fight.t > .34) {
-      fight.struck = true; if (kind === 'wizard') spells.spark(me); const hits = kind === 'wizard' ? [] : monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2); if (kind === 'sword') world.blast(me.p.x, me.p.y + .5, me.p.z, 2, fight.combo === 2 ? 190 : 120, Math.sin(me.face), Math.cos(me.face));
+      fight.struck = true; if (kind === 'wizard') spells.spark(me); if (kind === 'archer') shots.loose(me, fight.combo); const hits = kind !== 'sword' ? [] : monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2); if (kind === 'sword') world.blast(me.p.x, me.p.y + .5, me.p.z, 2, fight.combo === 2 ? 190 : 120, Math.sin(me.face), Math.cos(me.face));
       if (hits.length) { fight.shake = fight.combo === 2 ? .8 : .45; hits.forEach(landed); fight.mana = Math.min(100, fight.mana + 4); }
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
@@ -667,20 +670,21 @@ function landed(h) { // any hit, from sword or spell
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const spells = makeSpells({ surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
 const arts = makeArts({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
+const shots = makeShots({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
   if (fight.waits[i] > 0 || fight.mana < spell.cost) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
   fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose, time: spell.time || .5, guard: spell.guard };
   if (spell.aim) { const s = monsters.nearest(me.p, spell.aim); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); }
-  if (kind === 'wizard') spells.begin(spell.color, me); else { fight.ready = 1.1; arts.begin(i, me, fight.cast); }
+  if (kind === 'wizard') spells.begin(spell.color, me); else { fight.ready = 1.1; moves[kind].begin(i, me, fight.cast); }
 }
 const spellButtons = [...document.querySelectorAll('#spells button')];
 spellButtons.forEach((b, i) => { b.addEventListener('pointerdown', e => { e.preventDefault(); castSpell(i); }); b.addEventListener('click', e => { if (!e.detail) castSpell(i); }); b.addEventListener('animationend', () => b.classList.remove('no')); });
 const drawn = []; // only touch the page when a value really changes
 function magic(dt) {
   fight.mana = Math.min(100, fight.mana + CLASSES[kind].mana * dt);
-  if (fight.cast) { const c = fight.cast; c.u += dt / c.time; if (kind === 'sword') { fight.ready = 1.1; if (arts.tick(c, me)) c.u = Math.min(c.u, .7); } else if (!c.done && c.u > .36) { c.done = true; spells.release(c.i, me); } if (c.u >= 1) fight.cast = null; }
+  if (fight.cast) { const c = fight.cast; c.u += dt / c.time; if (moves[kind]) { fight.ready = 1.1; if (moves[kind].tick(c, me)) c.u = Math.min(c.u, .7); } else if (!c.done && c.u > .36) { c.done = true; spells.release(c.i, me); } if (c.u >= 1) fight.cast = null; }
   CLASSES[kind].skills.forEach((s, i) => { fight.waits[i] = Math.max(0, fight.waits[i] - dt); const left = Math.ceil(fight.waits[i] / s.wait * 40) / 40, poor = fight.mana < s.cost, key = left + '|' + poor; if (drawn[i] !== key) { drawn[i] = key; spellButtons[i].style.setProperty('--left', left); spellButtons[i].classList.toggle('poor', poor); } });
   const m = Math.round(fight.mana); if (drawn.mana !== m) { drawn.mana = m; $('mana').style.setProperty('--full', m / 100); $('mana').setAttribute('aria-valuenow', m); }
 }
@@ -770,8 +774,8 @@ $('full').addEventListener('click', e => { e.currentTarget.blur(); fullscreen(fa
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
   kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
-  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); shown.length = 0; showExp(); showHealth();
-  stage.classList.toggle('wizard', k === 'wizard');
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth();
+  for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
   $('play').textContent = s ? `Continue at level ${s.level}` : 'Create'; if (k === 'sword' && !playing) fight.ready = 1.3; // shows the sword for a moment
@@ -816,12 +820,12 @@ function readMove(dt) { // once a frame; the steps that follow use what it finds
 // ───────── one step of the game, always 1/60 s ─────────
 function step(dt) {
   world.begin(); me.was = me.face; walk(dt); combat(dt); if (playing) magic(dt);
-  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); roam(dt); world.solve();
+  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); shots.step(dt); roam(dt); world.solve();
   me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60) me.speed = 0; // woke up somewhere else
 }
 function walk(dt) {
   const ix = playing ? move.x : 0, iy = playing ? move.y : 0, mag = Math.min(1, Math.hypot(ix, iy));
-  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 : move.sprint ? 10.5 : 6) * (fight.t >= 0 ? .3 : fight.cast ? .45 : 1);
+  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 : move.sprint ? 10.5 : 6) * (fight.t >= 0 ? CLASSES[kind].nimble ?? .3 : fight.cast ? .45 : 1);
   const tx = (ix * cs + iy * sn) * top, tz = (-ix * sn + iy * cs) * top, k = damp(me.ground ? 11 : 3, dt);
   me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; me.ghost = fight.cast?.pose === 'dash';
   if (mag > .05 && fight.t < 0 && !fight.cast) { let d = Math.atan2(tx, tz) - me.face; d = Math.atan2(Math.sin(d), Math.cos(d)); me.face += d * damp(12, dt); }
@@ -848,7 +852,7 @@ const eye = new THREE.Vector3(), aim = new THREE.Vector3(); let aimY = null;
 function placeCamera(dt, t) {
   aimY = aimY === null ? shown.p.y : mix(aimY, shown.p.y, damp(12, dt));
   const yaw = playing ? cam.yaw : -.42 + (calm ? 0 : Math.sin(t * .12) * .12), pitch = playing ? cam.pitch : .1, want = playing ? cam.dist : 4.4;
-  aim.set(shown.p.x, aimY + 1.45, shown.p.z); if (!playing) { aim.x -= Math.cos(yaw) * 1.5; aim.z += Math.sin(yaw) * 1.5; }
+  aim.set(shown.p.x, aimY + 1.45, shown.p.z); if (!playing) { const side = clamp($('title').offsetWidth / 2 / (H * .218), 1.5, 4); aim.x -= Math.cos(yaw) * side; aim.z += Math.sin(yaw) * side; } // stands midway between the cards and the edge
   const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp; let d = want;
   for (let s = .8; s <= want; s += .3) { const x = aim.x + dx * s, y = aim.y + dy * s, z = aim.z + dz * s; if (world.inside(x, z, y)) { d = Math.max(.9, s - .4); break; } }
   cam.now = d < cam.now ? mix(cam.now, d, damp(22, dt)) : mix(cam.now, d, damp(5, dt));
@@ -909,7 +913,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing) readMove(dt);
-  const k = clock(real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);
