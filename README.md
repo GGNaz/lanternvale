@@ -59,5 +59,6 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 - `monsters.js`: slimes, goblins, wolves, bosses and their skills
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills
+- `icons.js`: skill button artwork, drawn as SVG
 - `paint.js`: hand-painted textures and materials, made in code
 - `sound.js`: music and sound effects, made in code

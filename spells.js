@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 
 export const SPELLS = [
-  { name: 'Firefly Flare', cost: 18, wait: .6, color: '#ffb83d', pose: 'aim', aim: 14, icon: 'M15 11a6 6 0 1 0 .1 0zM19 11 27 4M14 9l2-6M22 17l7-2' },
-  { name: 'Frost Bloom', cost: 34, wait: 5, color: '#8fe6ff', pose: 'aim', aim: 0, icon: 'M16 3v26M5 9.5l22 13M27 9.5l-22 13M12 5l4 4 4-4M12 27l4-4 4 4' },
-  { name: 'Storm Call', cost: 45, wait: 7, color: '#b9a2ff', pose: 'sky', aim: 0, icon: 'M18 3 7 18h8l-2 11 12-16h-8z' },
-  { name: 'Hearth Glow', cost: 40, wait: 10, color: '#ffd98a', pose: 'sky', aim: 0, icon: 'M16 28C7 21 4 17 4 12a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-3 9-12 16zM16 13v8M12 17h8' },
+  { name: 'Firefly Flare', cost: 18, wait: .6, color: '#ffb83d', pose: 'aim', aim: 14 },
+  { name: 'Frost Bloom', cost: 34, wait: 5, color: '#8fe6ff', pose: 'aim', aim: 0 },
+  { name: 'Storm Call', cost: 45, wait: 7, color: '#b9a2ff', pose: 'sky', aim: 0 },
+  { name: 'Hearth Glow', cost: 40, wait: 10, color: '#ffd98a', pose: 'sky', aim: 0 },
 ];
 const rand = (a, b) => a + Math.random() * (b - a);
 const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };

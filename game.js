@@ -5,6 +5,7 @@ import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
+import { ICONS } from './icons.js';
 
 // ───────── helpers ─────────
 const $ = id => document.getElementById(id);
@@ -755,7 +756,7 @@ function choose(k) {
   kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
   Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); shown.length = 0; showExp(); showHealth();
   stage.classList.toggle('wizard', k === 'wizard');
-  c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.style.setProperty('--c', q.color); b.querySelector('path').setAttribute('d', q.icon); });
+  c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
   $('play').textContent = s ? `Continue at level ${s.level}` : 'Create'; if (k === 'sword' && !playing) fight.ready = 1.3; // shows the katana for a moment
 }

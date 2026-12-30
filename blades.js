@@ -3,10 +3,10 @@ import * as THREE from 'three';
 
 // time: how long the move lasts; aim: how far away a foe can be for the hero to turn to it; guard: cannot be hurt meanwhile
 export const ARTS = [
-  { name: 'Crescent Wave', cost: 18, wait: .9, time: .42, color: '#8ff0dc', pose: 'slash', aim: 14, icon: 'M23 3C12 5 5 13 4 26c6-8 14-11 24-10-1-6-2-10-5-13z' },
-  { name: 'Whirlwind Cut', cost: 34, wait: 5, time: .8, color: '#ffd06a', pose: 'whirl', aim: 0, icon: 'M17 16a2 2 0 1 0-3 2c3 2 8 0 8-5s-6-8-11-6-8 8-6 14 8 8 14 6' },
-  { name: 'Gale Dash', cost: 28, wait: 4, time: .36, color: '#a4d8ff', pose: 'dash', aim: 9, guard: true, icon: 'M4 10h9M2 16h9M4 22h9M15 5l12 11-12 11' },
-  { name: 'Skyfall Strike', cost: 45, wait: 8, time: .95, color: '#ffa184', pose: 'slam', aim: 7, guard: true, icon: 'M16 3v17M10 14l6 7 6-7M4 28l6-4M28 28l-6-4M16 29v-3' },
+  { name: 'Crescent Wave', cost: 18, wait: .9, time: .42, color: '#8ff0dc', pose: 'slash', aim: 14 },
+  { name: 'Whirlwind Cut', cost: 34, wait: 5, time: .8, color: '#ffd06a', pose: 'whirl', aim: 0 },
+  { name: 'Gale Dash', cost: 28, wait: 4, time: .36, color: '#a4d8ff', pose: 'dash', aim: 9, guard: true },
+  { name: 'Skyfall Strike', cost: 45, wait: 8, time: .95, color: '#ffa184', pose: 'slam', aim: 7, guard: true },
 ];
 const rand = (a, b) => a + Math.random() * (b - a);
 
