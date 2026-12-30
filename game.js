@@ -4,6 +4,7 @@ import { makeHero } from './hero.js';
 import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
+import { makeTutorial } from './tutorial.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
 import { ICONS } from './icons.js';
@@ -782,9 +783,14 @@ function create() {
   const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; nameBox.focus(); return; }
   nameBox.blur(); sound.begin(); if (touch && !document.fullscreenElement) fullscreen(true); enter(name);
 }
+const move = { x: 0, y: 0, sprint: false }; // what the player is asking for
+let lesson = 0; // where to pick the tutorial up after the page was updated
+const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound, kind: () => kind, onEnd(skipped) { if (skipped) hintKeys(); else { say('You are ready. Enjoy the adventure!', 4000); sound.levelUp(); } } });
+$('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; saves[kind] = { name, level: fight.level, exp: fight.exp }; saves.last = kind; keep(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
+function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+function hintKeys() { $('keys').hidden = false; setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
 const showSound = () => { $('sound').lastElementChild.textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
 const flipSound = () => { sound.toggle(); showSound(); }; showSound();
 $('sound').addEventListener('click', e => { e.currentTarget.blur(); flipSound(); });
@@ -794,7 +800,6 @@ document.addEventListener('visibilitychange', () => sound.sleep(document.hidden)
 for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (playing) sound.begin(); });
 $('play').addEventListener('click', create);
 
-const move = { x: 0, y: 0, sprint: false };
 function readMove(dt) { // once a frame; the steps that follow use what it finds
   const k = c => input.keys.has(c) ? 1 : 0;
   let x = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'), y = k('KeyS') + k('ArrowDown') - k('KeyW') - k('ArrowUp');
@@ -904,7 +909,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing) readMove(dt);
-  const k = clock(real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); props.show(k); showBoss(); floatPops(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   renderer.render(scene, camera);
@@ -916,10 +921,10 @@ function frame(ms) {
 }
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
-  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; if (saved.playing) enter(saved.name || CLASSES[kind].title); }
+  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (saved.playing) enter(saved.name || CLASSES[kind].title); }
   window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName }));
-window.lantern = { world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
+hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
+window.lantern = { tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

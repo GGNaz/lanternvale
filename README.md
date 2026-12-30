@@ -38,6 +38,10 @@ Choose a character, type a name and create it. Your browser keeps one character 
 | Skill 3 | Gale Dash: dash through foes unharmed | Storm Call: lightning on up to five foes |
 | Skill 4 | Skyfall Strike: leap and slam the ground | Hearth Glow: heals 40% of health |
 
+## Tutorial
+
+New players get a short tutorial that ticks off each step as they do it: walk, look, sprint, jump, attack, use a skill, read the bars and map, then defeat a Duwende. **Skip tutorial** ends it. Once finished or skipped it does not come back in that browser, unless you press **Tutorial** on the title screen.
+
 ## Levels
 
 Defeated monsters give experience, and higher-level monsters give more. When the EXP bar passes 100% your character gains a level: health and mana refill, maximum health rises and all damage rises by 8%. Higher-level monsters also hit harder.
@@ -62,6 +66,7 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 - `hero.js`: the wizard, and how both characters move
 - `wolf.js`: the swordsman, a wolf warrior
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
+- `tutorial.js`: the first-time tutorial
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills
 - `icons.js`: skill button artwork, drawn as SVG
