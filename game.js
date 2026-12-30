@@ -514,9 +514,10 @@ const bush = new Batch().clump('#4b9a3e', .75, 0, .45, 0, .8, 40).clump('#5cab45
 for (let i = 0; i < 9; i++) bush.ball(i % 3 ? '#ff6f91' : '#ffd1dc', .11, Math.cos(i * 1.7) * .62, .62 + (i % 3) * .2, Math.sin(i * 1.7) * .62);
 const bloom = new Batch(); for (let i = 0; i < 7; i++) { const x = Math.cos(i * 2.4) * .35 * Math.sqrt(i), z = Math.sin(i * 2.4) * .35 * Math.sqrt(i); bloom.box('#4b9a3e', .03, .42, .03, x, 0, z).add(geo('petal', () => new THREE.OctahedronGeometry(1)), ['#ffd83d', '#ffffff', '#ff8fb1'][i % 3], x, .46, z, .1, .05, .1); }
 const stone = new Batch().ball('#a9aca3', .4, 0, .08, 0, .5).ball('#bfc1b6', .25, .45, .06, .2, .5);
-scatter(oak, spots(touch ? 130 : 190, 4, .9, 1.7, .45));
-scatter(pine, spots(110, 4, 1.1, 2.2, .35, (x, z) => z < -20 || Math.hypot(x, z) > 170));
-scatter(palm, [[-9, 128, 1.1], [11, 122, 1], [-12, 108, 1.2], [-31, 84, 1.1], [24, 88, 1], [-24, 30, 1], [27, 22, 1.1], ...spots(26, 4, .85, 1.25, .3, (x, z) => z > -30)].map(s => (s.length && post(s[0], s[1], .3), s)));
+const TREES = [], plot = (color, list) => { for (const [x, z, s] of list) TREES.push([x, z, s, color]); return list; }; // also drawn on the map
+scatter(oak, plot('#4f9c3c', spots(touch ? 130 : 190, 4, .9, 1.7, .45)));
+scatter(pine, plot('#2f7d4f', spots(110, 4, 1.1, 2.2, .35, (x, z) => z < -20 || Math.hypot(x, z) > 170)));
+scatter(palm, plot('#6cbb48', [[-9, 128, 1.1], [11, 122, 1], [-12, 108, 1.2], [-31, 84, 1.1], [24, 88, 1], [-24, 30, 1], [27, 22, 1.1], ...spots(26, 4, .85, 1.25, .3, (x, z) => z > -30)].map(s => (s.length && post(s[0], s[1], .3), s))));
 scatter(bamboo, [[13, 134, 1.2], [15, 131, 1], [12, 138, 1.1], [-10, 140, 1.1], [-13, 137, 1], ...spots(34, 3, .9, 1.4, .8, (x, z) => x > 10 && z > 60 || x < -60 && z < 0)]);
 scatter(bush, spots(150, 1.6, .7, 1.3, 0));
 scatter(bloom, spots(260, .8, .8, 1.3, 0, (x, z) => Math.hypot(x, z) < 190), false);
@@ -605,7 +606,7 @@ const me = { p: new THREE.Vector3(0, 0, 146), vx: 0, vz: 0, vy: 0, face: Math.PI
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9 };
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, burst: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
 const monsters = makeMonsters({ scene, ground, pushOut, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
@@ -617,7 +618,7 @@ const looks = new Map(); let tap = null;
 const local = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top = y + 'px'; };
 const maxHp = () => CLASSES[kind].hp + CLASSES[kind].grow * (fight.level - 1);
-const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n} / ${max}`; };
+const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n}/${max}`; };
 showHealth();
 function attack() { if (fight.cast) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
@@ -656,7 +657,7 @@ try {
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
-  if (h.burst) { sound.burst(); fight.burst++; fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } $('count').textContent = `Monsters defeated: ${fight.burst}`; }
+  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const spells = makeSpells({ scene, ground, blocked, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
@@ -710,7 +711,7 @@ function resize() {
   home = [Math.max(110, W * .1), H - 104]; if (joyId === null) setJoy(...home);
 }
 let quality = 1;
-addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => { resize(); $('full').textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; });
+addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => { resize(); $('full').lastElementChild.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; });
 resize();
 
 const moveJoy = (x, y) => {
@@ -777,10 +778,10 @@ function create() {
   const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; nameBox.focus(); return; }
   nameBox.blur(); sound.begin(); if (touch && !document.fullscreenElement) fullscreen(true); enter(name);
 }
-function enter(name) { heroName = name; saves[kind] = { name, level: fight.level, exp: fight.exp }; saves.last = kind; keep(); $('who').textContent = `${name} the ${CLASSES[kind].title}`; play(); }
+function enter(name) { heroName = name; saves[kind] = { name, level: fight.level, exp: fight.exp }; saves.last = kind; keep(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
 function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
-const showSound = () => { $('sound').textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
+const showSound = () => { $('sound').lastElementChild.textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
 const flipSound = () => { sound.toggle(); showSound(); }; showSound();
 $('sound').addEventListener('click', e => { e.currentTarget.blur(); flipSound(); });
 addEventListener('keydown', e => { if (e.code === 'KeyM' && e.target !== $('name') && !e.repeat && !e.ctrlKey && !e.metaKey) flipSound(); });
@@ -857,18 +858,26 @@ function life(dt, t) {
 }
 
 // ───────── minimap ─────────
-const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canvas'); mapImg.width = mapImg.height = TEX;
-{ const c = mapImg.getContext('2d'), im = new ImageData(new Uint8ClampedArray(paint), TEX, TEX), px = im.data;
-  for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) { const x = (i + .5) / TEX * SIZE - HALF, z = (j + .5) / TEX * SIZE - HALF; if (ground(x, z) < waterAt(x, z)) px.set([58, 160, 196], (j * TEX + i) * 4); }
-  c.putImageData(im, 0, 0); c.scale(TEX / SIZE, TEX / SIZE); c.translate(HALF, HALF); c.lineWidth = 1.2; c.strokeStyle = '#1d2b3a';
-  for (const o of solids) if (!o.r && o.w > 1) { c.save(); c.translate(o.x, o.z); c.rotate(-Math.atan2(o.s, o.c)); c.fillStyle = Math.abs(o.x) < 40 && o.z < -100 ? '#fff6df' : '#c8553d'; c.fillRect(-o.w, -o.d, o.w * 2, o.d * 2); c.strokeRect(-o.w, -o.d, o.w * 2, o.d * 2); c.restore(); }
+const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canvas'), MAP = touch ? 1536 : 2048; mapImg.width = mapImg.height = MAP;
+{ const raw = document.createElement('canvas'), im = new ImageData(new Uint8ClampedArray(paint), TEX, TEX), px = im.data, c = mapImg.getContext('2d'); raw.width = raw.height = TEX;
+  for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) { const x = (i + .5) / TEX * SIZE - HALF, z = (j + .5) / TEX * SIZE - HALF, deep = waterAt(x, z) - ground(x, z); if (deep > 0) px.set(deep < .5 ? [122, 205, 226] : [58, 150, 200], (j * TEX + i) * 4); }
+  raw.getContext('2d').putImageData(im, 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.lineWidth = .8; c.strokeStyle = '#33241a'; c.lineJoin = 'round';
+  const spot = (color, x, z, r) => { c.fillStyle = color; c.beginPath(); c.arc(x, z, r, 0, 7); c.fill(); };
+  for (const o of solids) if (!o.r && o.w > 1) { // roofs seen from above, with a lit side and a ridge
+    const castle = Math.abs(o.x) < 40 && o.z < -100; c.save(); c.translate(o.x, o.z); c.fillStyle = '#1d2b3a55'; c.rotate(-Math.atan2(o.s, o.c)); c.fillRect(-o.w + .8, -o.d + .8, o.w * 2, o.d * 2); c.fillStyle = castle ? '#fff6df' : '#c8553d'; c.fillRect(-o.w, -o.d, o.w * 2, o.d * 2);
+    if (!castle) { c.fillStyle = '#e88058'; if (o.w > o.d) c.fillRect(-o.w, -o.d, o.w * 2, o.d); else c.fillRect(-o.w, -o.d, o.w, o.d * 2); } c.strokeRect(-o.w, -o.d, o.w * 2, o.d * 2); c.restore();
+  }
+  for (const [x, z, s, color] of [...TREES, [ELDER.x, ELDER.z, 4.5, '#4f9c3c']].sort((a, b) => a[1] - b[1])) { const r = 2.9 * s; spot('#1d2b3a55', x + r * .3, z + r * .4, r * 1.1); spot('#24502a', x, z, r * 1.12); spot(color, x, z, r * .94); spot('#ffffff30', x - r * .28, z - r * .3, r * .5); }
 }
 function drawMap() {
-  const s = 280, z = 1.75, k = TEX / SIZE; mapCtx.fillStyle = '#7a8782'; mapCtx.fillRect(0, 0, s, s);
-  const span = s / z; mapCtx.drawImage(mapImg, (me.p.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
-  mapCtx.fillStyle = '#ffc53d'; mapCtx.strokeStyle = '#1d2b3a'; mapCtx.lineWidth = 4;
-  for (const [, x, y, , boss] of PLACES) { mapCtx.fillStyle = boss ? '#f0503f' : '#ffc53d'; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > 122) { dx *= 122 / d; dy *= 122 / d; } mapCtx.beginPath(); mapCtx.arc(140 + dx, 140 + dy, 7, 0, 7); mapCtx.stroke(); mapCtx.fill(); }
-  mapCtx.save(); mapCtx.translate(140, 140); mapCtx.rotate(Math.PI - me.face); mapCtx.beginPath(); mapCtx.moveTo(0, -17); mapCtx.lineTo(12, 13); mapCtx.lineTo(0, 6); mapCtx.lineTo(-12, 13); mapCtx.closePath(); mapCtx.fillStyle = '#fff'; mapCtx.stroke(); mapCtx.fill(); mapCtx.restore();
+  const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
+  const span = s / z; c.drawImage(mapImg, (me.p.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
+  c.strokeStyle = '#33241a'; c.lineWidth = 5; c.lineJoin = 'round';
+  for (const [, x, y, , boss] of PLACES) { // places are gold houses, bosses are red crowns; far ones wait at the rim
+    let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
+    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = boss ? '#f0503f' : '#ffc53d'; c.fill(); c.fillStyle = boss ? '#ffd9a0' : '#7a4a12'; c.fillRect(boss ? -11 : -3, boss ? 5 : 3, boss ? 22 : 6, boss ? 3 : 8); c.restore();
+  }
+  c.save(); c.translate(mid, mid); c.rotate(Math.PI - me.face); c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath(); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore();
 }
 
 // ───────── main loop ─────────
