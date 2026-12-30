@@ -12,6 +12,7 @@ import { buildShop } from './shop.js';
 import { makeShots, SHOTS } from './bow.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
+import { makeFlourish } from './flourish.js';
 import { ICONS } from './icons.js';
 
 // ───────── helpers ─────────
@@ -687,13 +688,14 @@ function landed(h) { // any hit, from sword or spell
   if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); loot.drop(h, kind); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
-const spells = makeSpells({ surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
-const arts = makeArts({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
+const flair = makeFlourish({ scene, surface, rich: () => level === 'high', hero: () => hero.root }); // the richer skill effects of High graphics
+const spells = makeSpells({ flair, surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
+const arts = makeArts({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
 const loot = makeLoot({ scene, surface, blocked: world.inside, sound, fx: spells.fx,
   onFull() { sound.fizzle(); say('Your bag is full', 2500); },
   onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+${n} gold`, 'gold'); },
   onWeapon(id) { if (!bag.hasRoom()) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${itemName(kind, id)}! Damage +${Math.round(ITEMS[id].bonus * 100)}%` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
-const shots = makeShots({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
+const shots = makeShots({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
@@ -966,7 +968,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !bag.mode) readMove(dt);
-  const k = clock(bag.mode ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(bag.mode ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   sortGroves(); renderer.render(scene, camera);

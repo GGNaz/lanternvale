@@ -11,7 +11,7 @@ export const SHOTS = [
 ];
 const rand = (a, b) => a + Math.random() * (b - a), PETAL = '#ff9fc8', LIGHT = '#d8ff8a';
 
-export function makeShots({ surface, scene, ground, blocked, monsters, sound, fx, blast }) {
+export function makeShots({ surface, scene, ground, blocked, monsters, sound, fx, blast, flair }) {
   const N = 40, arrows = Array.from({ length: N }, () => ({ life: 0, hit: new Set() })), rains = [], O = new THREE.Object3D(), at = new THREE.Vector3(), way = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), tone = new THREE.Color(); let next = 0;
   const many = (g, m, n) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; scene.add(o); return o; };
   // an arrow flies along +y: a bright shaft with a head and leaf feathers, and a long soft tail of light
@@ -34,41 +34,42 @@ export function makeShots({ surface, scene, ground, blocked, monsters, sound, fx
 
   function begin(i, me, cast) {
     cast.spot = null; const s = monsters.nearest(me.p, SHOTS[i].aim); cast.foe = s;
-    if (i === 2) { me.vy = 5.4; me.ground = false; sound.swing(false); fx.spray(me.p.x, me.p.y + .2, me.p.z, 24, '#c8ffe6', 4, .2, .5); fx.ring(me.p.x, surface(me.p.x, me.p.z), me.p.z, '#b8f5e0', 5); }
-    if (i === 3) fx.spray(me.p.x, me.p.y + 1, me.p.z, 14, PETAL, 2, .22, .6, 1.5, 1);
+    if (i === 2) { me.vy = 5.4; me.ground = false; sound.swing(false); fx.spray(me.p.x, me.p.y + .2, me.p.z, 24, '#c8ffe6', 4, .2, .5); fx.ring(me.p.x, surface(me.p.x, me.p.z), me.p.z, '#b8f5e0', 5); flair.play('windStep', me); }
+    if (i === 3) { fx.spray(me.p.x, me.p.y + 1, me.p.z, 14, PETAL, 2, .22, .6, 1.5, 1); flair.play('petalCast', me); }
+    if (i === 0) flair.play('thorn', me);
   }
   // runs every step while a skill is under way
   function tick(cast, me) {
     const { i, u } = cast, dx = Math.sin(me.face), dz = Math.cos(me.face), foe = cast.foe && !cast.foe.dead ? cast.foe : null;
-    if (i === 2 && u < .75) { me.vx = -dx * 13; me.vz = -dz * 13; fx.spray(me.p.x, me.p.y + .6, me.p.z, 1, '#c8ffe6', .8, .2, .4, 0, 0); }
+    if (i === 2 && u < .75) { me.vx = -dx * 13; me.vz = -dz * 13; fx.spray(me.p.x, me.p.y + .6, me.p.z, 1, '#c8ffe6', .8, .2, .4, 0, 0); flair.play('windTrail', cast); }
     if (cast.done || u < (i === 2 ? .3 : .34)) return false; cast.done = true;
     if (i === 0) { fire(me, me.face, foe, { speed: 28, pierce: true, steer: 0, low: 18, top: 25, push: 3, wide: 2, color: '#e4ff9a' }); sound.bow(true); }
     if (i === 1) {
       const x = foe ? foe.x : me.p.x + dx * 6, z = foe ? foe.z : me.p.z + dz * 6; sound.vine(); fx.ring(x, surface(x, z), z, '#8fe06a', 9); vines.length = 0; vineAge = 0;
       for (let k = 0; k < VINES; k++) { const a = k * 2.4, r = .5 + Math.sqrt(k / VINES) * 3.2, vx = x + Math.cos(a) * r, vz = z + Math.sin(a) * r; vines.push({ x: vx, y: surface(vx, vz), z: vz, a: a + 1, s: rand(.9, 1.7), late: r * .06 }); }
-      fx.spray(x, surface(x, z) + .3, z, 40, '#a5e85a', 4, .22, .8, 2); blast(x, surface(x, z), z, 3.4, 60);
+      fx.spray(x, surface(x, z) + .3, z, 40, '#a5e85a', 4, .22, .8, 2); flair.play('vines', x, surface(x, z), z); blast(x, surface(x, z), z, 3.4, 60);
       for (const s of monsters.all) if (!s.dead && Math.hypot(s.x - x, s.z - z) < 3.6 + s.size * .3) fx.damage(s, rand(10, 15), { x, z }, 0, 3.2, '#a8e27c');
     }
     if (i === 2) { for (const fan of [-.16, 0, .16]) fire(me, me.face + (foe ? 0 : fan), foe, { fan: fan || undefined, low: 9, top: 13 }); sound.bow(false); }
-    if (i === 3) { const x = foe ? foe.x : me.p.x + dx * 8, z = foe ? foe.z : me.p.z + dz * 8; rains.push({ x, z, foe, left: 18, wait: .25 }); fx.spray(me.p.x, me.p.y + 2.4, me.p.z, 26, PETAL, 3, .26, .8, 5, 3); sound.bow(true); sound.petals(); }
+    if (i === 3) { const x = foe ? foe.x : me.p.x + dx * 8, z = foe ? foe.z : me.p.z + dz * 8; const spot = { x, z, foe, left: 18, wait: .25 }; rains.push(spot); flair.play('petals', spot, surface(x, z)); fx.spray(me.p.x, me.p.y + 2.4, me.p.z, 26, PETAL, 3, .26, .8, 5, 3); sound.bow(true); sound.petals(); }
     return false;
   }
 
-  function strike(a, s) { a.hit.add(s); fx.damage(s, rand(a.low, a.top), { x: a.x - a.vx * .1, z: a.z - a.vz * .1 }, a.push); fx.spray(a.x, a.y, a.z, 8, a.color, 2.5, .2, .35, .5); }
+  function strike(a, s) { a.hit.add(s); fx.damage(s, rand(a.low, a.top), { x: a.x - a.vx * .1, z: a.z - a.vz * .1 }, a.push); fx.spray(a.x, a.y, a.z, 8, a.color, 2.5, .2, .35, .5); if (a.pierce) flair.play('thornHit', a); }
   function step(dt) {
     for (const r of rains) { // petals and arrows over one spot, for about a second and a half
       if ((r.wait -= dt) > 0) continue; r.wait = .075; r.left--; if (r.foe && !r.foe.dead) { r.x += (r.foe.x - r.x) * .25; r.z += (r.foe.z - r.z) * .25; } const under = r.left % 2 ? monsters.all.filter(s => !s.dead && Math.hypot(s.x - r.x, s.z - r.z) < 3.8) : [], s = under[(r.left >> 1) % under.length]; // every other arrow seeks someone below
       const q = s ? .4 : Math.sqrt(Math.random()) * 3.6, w = Math.random() * 6.283, x = (s ?? r).x + Math.cos(w) * q, z = (s ?? r).z + Math.sin(w) * q, y = surface(x, z) + 9, a = arrows[next]; next = (next + 1) % N;
-      a.hit.clear(); Object.assign(a, { life: 1, target: null, steer: 0, pierce: false, rain: true, color: PETAL, wide: 1.2, x: x - 1.2, y, z, px: x - 1.2, py: y, pz: z, vx: 3, vy: -22, vz: 0, speed: 22 }); fx.spray(x, y - 5, z, 2, PETAL, 1.2, .24, 1.1, 0, 2);
+      a.hit.clear(); Object.assign(a, { life: 1, target: null, steer: 0, pierce: false, rain: true, color: PETAL, wide: 1.2, x: x - 1.2, y, z, px: x - 1.2, py: y, pz: z, vx: 3, vy: -22, vz: 0, speed: 22 }); fx.spray(x, y - 5, z, 2, PETAL, 1.2, .24, 1.1, 0, 2); flair.play('petalFall', x, y, z);
     }
     if (rains.length && rains[0].left <= 0) rains.shift();
     for (const a of arrows) {
       if (a.life <= 0) continue; a.life -= dt; a.px = a.x; a.py = a.y; a.pz = a.z; const s = a.target;
       if (s && !s.dead && a.steer) { way.set(s.x - a.x, s.y + chestOf(s) - a.y, s.z - a.z).normalize(); const k = 1 - Math.exp(-a.steer * dt); a.vx += (way.x * a.speed - a.vx) * k; a.vy += (way.y * a.speed - a.vy) * k; a.vz += (way.z * a.speed - a.vz) * k; }
       a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
-      if (a.rain) { const g = surface(a.x, a.z); if (a.y > g + .2) continue; a.life = 0; a.rain = false; fx.spray(a.x, g + .2, a.z, 7, PETAL, 2.6, .24, .6, 1.5, 3); blast(a.x, g, a.z, 1, 40); for (const m of monsters.all) if (!m.dead && Math.hypot(m.x - a.x, m.z - a.z) < 1.15 + m.size * .35) fx.damage(m, rand(5, 7.5), a, .8); continue; }
+      if (a.rain) { const g = surface(a.x, a.z); if (a.y > g + .2) continue; a.life = 0; a.rain = false; fx.spray(a.x, g + .2, a.z, 7, PETAL, 2.6, .24, .6, 1.5, 3); flair.play('petalLand', a.x, g, a.z); blast(a.x, g, a.z, 1, 40); for (const m of monsters.all) if (!m.dead && Math.hypot(m.x - a.x, m.z - a.z) < 1.15 + m.size * .35) fx.damage(m, rand(5, 7.5), a, .8); continue; }
       if (a.pierce) { const low = surface(a.x, a.z) + .6; if (a.y < low) { a.y = low; a.vy = Math.max(0, a.vy); } } // skims the ground, so it reaches everyone in line
-      if (a.pierce) fx.spray(a.x, a.y, a.z, 1, a.color, .7, .2, .4, 0, 0);
+      if (a.pierce) { fx.spray(a.x, a.y, a.z, 1, a.color, .7, .2, .4, 0, 0); flair.play('thornFly', a); }
       for (const m of monsters.all) if (!m.dead && !a.hit.has(m) && Math.hypot(m.x - a.x, m.z - a.z) < m.size * .36 + .28 && a.y > m.y - .2 && a.y < m.y + m.top + .4) { strike(a, m); if (!a.pierce) { a.life = 0; break; } }
       if (a.life > 0 && (a.y < ground(a.x, a.z) || blocked(a.x, a.z, a.y))) { a.life = 0; fx.spray(a.x, a.y, a.z, 6, a.color, 2, .16, .3, 1); }
       blast(a.x, a.y - .5, a.z, .3, 14, a.vx / a.speed, a.vz / a.speed);

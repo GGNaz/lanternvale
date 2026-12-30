@@ -42,7 +42,7 @@ Choose a character, type a name and create it. Your browser keeps one character 
 
 ## Graphics
 
-The **Graphics** button on the title screen switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
+The **Graphics** button on the title screen switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
 
 ## Tutorial
 
@@ -96,6 +96,7 @@ Each comes as a blade, bow or staff. Gold and the bag are saved for each charact
 - `hero.js`: the wizard, and how all three characters move
 - `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
+- `flourish.js`: the richer skill effects, used on High graphics only
 - `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
 - `loot.js`: gold, weapons and picking them up

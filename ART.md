@@ -7,6 +7,7 @@ Lanternvale is a stylized, hand-painted 3D fantasy with Philippine folklore. Eve
 - **Shapes:** rounded, chunky and easy to read from 20 metres. One clear idea per silhouette (salakot, mushroom cap, horse head). Leave out detail that cannot be seen in play.
 - **Surfaces:** always `painted()` from `paint.js`, never a plain Three.js material. It adds the brushwork, worn edges, cool shadows and warm highlights. Pick the right `KIND` (wood, stone, leaf, metal and so on).
 - **Glow:** only for magic, lamps and lit windows, with an additive or basic material.
+- **Skill effects:** the plain version of a skill must read clearly on its own. Extra layers go in `flourish.js`, are drawn on High only, and never change damage or timing.
 - **Light:** one warm sun, a soft blue sky light and light haze. Do not add lights to single objects.
 
 ## Colours
