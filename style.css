@@ -16,7 +16,7 @@ button{font:700 17px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);bac
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #tools{position:absolute;top:calc(14px + var(--t));left:calc(14px + var(--l));display:flex;gap:10px}
 #mana{width:190px;height:12px;margin-top:7px;border-radius:6px;border:2px solid var(--ink);background:linear-gradient(#5cc8f2,#2f8fd8) 0 0/calc(var(--full,1)*100%) 100% no-repeat #1d2b3a99}
-#spells{position:absolute;right:calc(24px + var(--r));bottom:calc(136px + var(--b));display:flex;gap:10px}
+#spells{position:absolute;right:calc(24px + var(--r));bottom:calc(152px + var(--b));display:flex;gap:10px}
 #spells button{position:relative;width:58px;height:58px;padding:0;border-radius:50%;overflow:hidden;background:var(--c)}
 #spells button::after{content:"";position:absolute;inset:0;background:conic-gradient(#13202ccc calc(var(--left,0)*360deg),#0000 0)}
 #spells .poor{background:#8f9aa3}
@@ -36,11 +36,22 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #bossName{display:block;white-space:nowrap;font:600 20px/1.1 "Grenze Gotisch",Georgia,serif}
 #bossBar{height:16px;margin-top:3px;border:2px solid var(--ink);border-radius:8px;background:linear-gradient(#c56bff,#7a2bc9) 0 0/calc(var(--full,1)*100%) 100% no-repeat #1d2b3a99}
 
-#joy{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:#1d2b3a55;border:3px solid #fff6dfcc;pointer-events:none}
-#knob{position:absolute;left:35px;top:35px;width:52px;height:52px;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}
-#acts{position:absolute;right:calc(24px + var(--r));bottom:calc(24px + var(--b));display:flex;align-items:flex-end;gap:14px}
-#acts button{border-radius:50%;padding:0;width:74px;height:74px}
-#acts #hit{width:98px;height:98px;background:var(--gold)}
+#joy{position:absolute;width:168px;height:168px;margin:-84px 0 0 -84px;pointer-events:none;filter:drop-shadow(0 4px 5px #0006)}
+#joy>svg{width:100%;height:100%;display:block;overflow:visible}
+#knob{position:absolute;left:52px;top:52px;width:64px;height:64px;filter:drop-shadow(0 4px 3px #0008)}
+#knob svg{display:block}
+.way path{fill:#8fdcf8;stroke:#2c5a72;stroke-width:1.5;stroke-linejoin:round}
+.way.on path{fill:#ffd36b;stroke:#7a4a12}
+#acts{position:absolute;right:calc(20px + var(--r));bottom:calc(28px + var(--b));display:flex;align-items:flex-end;gap:12px}
+#acts button{position:relative;border:0;border-radius:50%;padding:0;width:84px;height:84px;background:none;filter:drop-shadow(0 3px 4px #0006);transition:transform .08s,filter .12s}
+#acts #hit{width:112px;height:112px}
+#acts svg{width:100%;height:100%;display:block;overflow:visible}
+#acts span{position:absolute;left:0;right:0;top:calc(100% + 3px);font-size:14px;color:var(--cream);text-shadow:0 1px 3px #000c,0 0 2px #000c}
+#acts kbd{position:absolute;right:-6px;top:-5px;margin:0;font-size:12px;line-height:1;padding:3px 6px;border:1.5px solid #4a2c12;background:#f1d9ac;color:#4a2c12}
+#acts #hit kbd{right:4px;top:6px}
+#acts button:active{transform:scale(.93);filter:brightness(1.18)}
+#acts button[aria-pressed=true]{filter:drop-shadow(0 0 9px #ffc53d) brightness(1.14)}
+#hit .staff,.wizard #hit .sword{display:none}.wizard #hit .staff{display:inline}
 #vitals{position:absolute;top:calc(68px + var(--t));left:calc(16px + var(--l));color:var(--cream);text-shadow:0 1px 3px #000a;font-weight:700;font-variant-numeric:lining-nums}
 #vitals p{margin:4px 0 0}#vitals #who{margin:0 0 4px}
 #health,#exp{position:relative;width:190px;height:22px;border-radius:11px;border:2px solid var(--ink);overflow:hidden;background:#1d2b3a99}
@@ -49,7 +60,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #exp{margin-top:7px}
 #exp::before{background:linear-gradient(#ffd95c,#d99a16);transform:scaleX(var(--full,0))}
 #hp,#expText{position:absolute;inset:0;text-align:center;font-size:14px;line-height:18px;color:#fff;text-shadow:0 1px 2px #000c}
-#acts button[aria-pressed=true],#acts button:active{background:var(--teal);color:var(--cream)}
 #keys{position:absolute;left:0;right:0;bottom:calc(18px + var(--b));margin:0 auto;width:fit-content;max-width:calc(100% - 640px);text-align:center;line-height:1.7;color:var(--cream);text-shadow:0 1px 3px #000a;pointer-events:none;transition:opacity 1s}
 kbd{font:inherit;font-weight:700;background:var(--cream);color:var(--ink);text-shadow:none;border-radius:5px;padding:1px 7px;margin-right:3px}
 #title{position:absolute;left:0;bottom:0;padding:0 24px calc(32px + var(--b)) calc(40px + var(--l));width:min(600px,100%);color:var(--cream);text-shadow:0 2px 10px #13202ccc}
@@ -70,6 +80,6 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 #name[aria-invalid=true]{border-color:#c5322c;box-shadow:0 0 0 2px #c5322c}
 #play{font-size:19px;min-height:54px;padding:0 24px;background:var(--gold);text-shadow:none;white-space:nowrap}
 #play:disabled{background:var(--cream);cursor:progress}
-@media(pointer:coarse){#spells span{display:none}}
+@media(pointer:coarse){#spells span,#acts kbd{display:none}}
 @media(pointer:coarse),(max-width:900px){#keys{display:none}}
-@media(max-height:480px),(max-width:480px){#map{width:108px;height:108px}#place{font-size:30px}#count{display:none}#title{padding-bottom:calc(16px + var(--b));width:min(540px,62%)}h1{font-size:46px}#picks{margin-top:4px}#picks legend{margin-bottom:4px;font-size:17px}#picks label{padding:8px 12px;font-size:15px}#picks b{font-size:23px}#hint{margin:6px 0;font-size:15px}#name,#play{height:48px;min-height:48px;font-size:17px}#play{padding:0 18px}}
+@media(max-height:480px),(max-width:480px){#map{width:108px;height:108px}#place{font-size:30px}#count{display:none}#joy{width:148px;height:148px;margin:-74px 0 0 -74px}#knob{left:45px;top:45px;width:58px;height:58px}#acts button{width:76px;height:76px}#acts kbd{right:-10px;top:-11px;font-size:11px}#acts #hit{width:100px;height:100px}#spells{bottom:calc(140px + var(--b))}#title{padding-bottom:calc(16px + var(--b));width:min(540px,62%)}h1{font-size:46px}#picks{margin-top:4px}#picks legend{margin-bottom:4px;font-size:17px}#picks label{padding:8px 12px;font-size:15px}#picks b{font-size:23px}#hint{margin:6px 0;font-size:15px}#name,#play{height:48px;min-height:48px;font-size:17px}#play{padding:0 18px}}
