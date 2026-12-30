@@ -11,7 +11,7 @@ export const ARTS = [
 ];
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function makeArts({ scene, ground, blocked, monsters, sound, fx, blast }) {
+export function makeArts({ surface, scene, ground, blocked, monsters, sound, fx, blast }) {
   const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
   // a crescent lying flat, its belly towards +z
   function crescent(radius, width) {
@@ -34,7 +34,7 @@ export function makeArts({ scene, ground, blocked, monsters, sound, fx, blast })
   }
   // runs every step while a skill is under way; returns true to hold the move where it is
   function tick(cast, me) {
-    const { x, y, z } = me.p, dx = Math.sin(me.face), dz = Math.cos(me.face), { i, u } = cast;
+    const { x, z } = me.p, y = Math.max(me.p.y, surface(x, z)), dx = Math.sin(me.face), dz = Math.cos(me.face), { i, u } = cast;
     if (i === 0 && !cast.done && u > .36) { cast.done = true; const w = waves.find(w => w.life <= 0) || waves[0]; w.hit.clear(); Object.assign(w, { life: 1, x: x + dx, y: y + .95, z: z + dz, dx, dz }); w.g.rotation.set(0, me.face, .2); w.px = w.x; w.py = w.y; w.pz = w.z; sound.wave(); }
     if (i === 1 && cast.beat < 3 && u > [.1, .4, .7][cast.beat]) { cast.beat++; sound.swing(true); blast(x, y + .5, z, 3, 110); fx.ring(x, y + .5, z, '#ffb43c', 7.5); for (let k = 0; k < 14; k++) { const a = k * .449; fx.spray(x + Math.sin(a) * 2.6, y + 1, z + Math.cos(a) * 2.6, 1, '#ffcf70', 1.6, .24, .45, .6, 0); } for (const s of near(me.p, 3.3)) fx.damage(s, rand(9, 13), me.p, 1.2); }
     if (i === 2) { me.vx = dx * 23; me.vz = dz * 23; fx.spray(x, y + .9, z, 2, '#a4d8ff', 1.2, .2, .4, 0, 0); for (const s of near(me.p, 1.5)) if (!cast.hit.has(s)) { cast.hit.add(s); fx.damage(s, rand(20, 27), me.p, 3); fx.burst(s.x, s.y + .8, s.z, '#cfeaff', 3); } if (u >= 1) { me.vx *= .3; me.vz *= .3; } }
@@ -47,7 +47,7 @@ export function makeArts({ scene, ground, blocked, monsters, sound, fx, blast })
   }
   function step(dt) {
     for (const w of waves) if (w.life > 0) {
-      w.px = w.x; w.py = w.y; w.pz = w.z; w.life -= dt * 1.25; w.x += w.dx * 17 * dt; w.z += w.dz * 17 * dt; const gy = ground(w.x, w.z) + .95; w.y += (gy - w.y) * (1 - Math.exp(-10 * dt)); if (blocked(w.x, w.z, w.y)) w.life = Math.min(w.life, .12); blast(w.x, w.y - .9, w.z, 1, 12, w.dx, w.dz);
+      w.px = w.x; w.py = w.y; w.pz = w.z; w.life -= dt * 1.25; w.x += w.dx * 17 * dt; w.z += w.dz * 17 * dt; const gy = surface(w.x, w.z) + .95; w.y += (gy - w.y) * (1 - Math.exp(-10 * dt)); if (blocked(w.x, w.z, w.y)) w.life = Math.min(w.life, .12); blast(w.x, w.y - .9, w.z, 1, 12, w.dx, w.dz);
       fx.spray(w.x + w.dz * rand(-1.4, 1.4), w.y, w.z - w.dx * rand(-1.4, 1.4), 1, '#9ff5e2', .8, .2, .4, .2, 0);
       for (const s of near(w, 1.6)) if (!w.hit.has(s)) { w.hit.add(s); fx.damage(s, rand(16, 22), { x: w.x - w.dx * 2, z: w.z - w.dz * 2 }, 3); }
     }

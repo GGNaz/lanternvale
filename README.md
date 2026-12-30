@@ -47,8 +47,10 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 | Duwendes, little forest folk with mushroom caps | 1 to 8 | |
 | Tiyanaks, wailing red-eyed imps | 10 to 11 | |
 | Tikbalangs, horse-headed forest spirits | 20 to 21 | |
+| Shokoys, finned folk of the deep who stay in the lake and river | 13 to 16 | |
 | King Duwende, duwende boss | 10 | Leap slam, spore rain |
 | King Tiyanak, tiyanak boss | 16 | Great wail, santelmo (ghost fire) |
+| King Shokoy, shokoy boss in Mirror Lake | 20 | Whirlpool, rolling tide |
 | King Tikbalang, tikbalang boss | 25 | Charge, thunder neigh |
 
 ## Files
@@ -59,7 +61,7 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 - `tests/physics.test.mjs`: physics checks, run with `node --test tests/physics.test.mjs`
 - `hero.js`: the wizard, and how both characters move
 - `wolf.js`: the swordsman, a wolf warrior
-- `monsters.js`: duwendes, tiyanaks, tikbalangs, bosses and their skills
+- `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills
 - `icons.js`: skill button artwork, drawn as SVG

@@ -33,11 +33,11 @@ const PATHS = [
 ];
 const PLACES = [
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
-  ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
+  ['Shokoy Deep', 99, -65, 14, true], ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
   ['Kabute Hollow', 90, -130, 20, true], ['Hikbi Thicket', 152, 112, 24, true], ['Balete Grove', -96, 162, 24, true], ['Tiyanak Fields', 122, 86, 30], ['Tikbalang Woods', -146, 98, 38],
 ];
 // bosses fight on cleared ground
-const arena = (x, z) => Math.min(...BOSSES.map(b => Math.hypot(x - b.x, z - b.z)));
+const arena = (x, z) => Math.min(...BOSSES.filter(b => b.type !== 'shokoy').map(b => Math.hypot(x - b.x, z - b.z)));
 const wayDist = (x, z) => Math.min(pathDist(x, z), arena(x, z) - 8.5);
 const riverZ = x => -48 + 10 * Math.sin(x * .03);
 function pathDist(x, z) {
@@ -612,7 +612,8 @@ const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
 const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
-const monsters = makeMonsters({ scene, ground, world, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
+const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
+const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 me.p.y = ground(me.p.x, me.p.z); world.actor(me);
 
 const stage = $('stage'), joy = $('joy'), knob = $('knob'), hud = $('hud');
@@ -663,12 +664,12 @@ function landed(h) { // any hit, from sword or spell
   if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
-const spells = makeSpells({ blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
-const arts = makeArts({ scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
+const spells = makeSpells({ surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
+const arts = makeArts({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
-  if (fight.waits[i] > 0 || fight.mana < spell.cost || me.swim) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
+  if (fight.waits[i] > 0 || fight.mana < spell.cost) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
   fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose, time: spell.time || .5, guard: spell.guard };
   if (spell.aim) { const s = monsters.nearest(me.p, spell.aim); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); }
   if (kind === 'wizard') spells.begin(spell.color, me); else { fight.ready = 1.1; arts.begin(i, me, fight.cast); }

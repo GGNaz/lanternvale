@@ -12,7 +12,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
 const canvasTexture = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
 
-export function makeSpells({ blast, scene, ground, blocked, monsters, sound, onHit, onHeal }) {
+export function makeSpells({ surface, blast, scene, ground, blocked, monsters, sound, onHit, onHeal }) {
   // sparks: one pool of glowing points for every spell
   const N = 420, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), look = new Float32Array(N * 2), sparks = Array.from({ length: N }, () => ({ life: 0 })), tone = new THREE.Color(); let next = 0;
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('tone', new THREE.BufferAttribute(col, 3)); pg.setAttribute('look', new THREE.BufferAttribute(look, 2));
@@ -54,7 +54,7 @@ export function makeSpells({ blast, scene, ground, blocked, monsters, sound, onH
   const damage = (s, dmg, from, push, freeze = 0) => { const crit = Math.random() < .12; onHit(monsters.hurt(s, Math.round(dmg * (crit ? 1.7 : 1)), crit, (s.x - from.x), (s.z - from.z), push, freeze)); };
   const alive = (p, r) => monsters.all.filter(s => !s.dead && Math.hypot(s.x - p.x, s.z - p.z) < r).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
 
-  function begin(color, me) { circle.material.color.set(color); circleLife = 1; circle.position.set(me.p.x, me.p.y + .06, me.p.z); }
+  function begin(color, me) { circle.material.color.set(color); circleLife = 1; circle.position.set(me.p.x, Math.max(me.p.y, surface(me.p.x, me.p.z)) + .06, me.p.z); }
   const ring = (x, y, z, color, size) => { wave.material.color.set(color); wave.position.set(x, y + .1, z); waveLife = 1; waveSize = size; };
   // the wizard's ordinary attack: a small spark from the staff that costs nothing
   function spark(me) {
@@ -62,12 +62,12 @@ export function makeSpells({ blast, scene, ground, blocked, monsters, sound, onH
     Object.assign(f, { life: .9, mini: true, x: x + dx * .8, y: y + 1.5, z: z + dz * .8, vx: dx * 15, vy: -.3, vz: dz * 15, target }); spray(f.x, f.y, f.z, 6, '#ffe2a0', 1.5, .16, .3); sound.spark();
   }
   function release(i, me) {
-    const { x, y, z } = me.p, dx = Math.sin(me.face), dz = Math.cos(me.face);
+    const { x, z } = me.p, y = Math.max(me.p.y, surface(x, z)), dx = Math.sin(me.face), dz = Math.cos(me.face);
     if (i === 0) {
       const f = flares.find(f => f.life <= 0) || flares[0], target = alive(me.p, 18).find(s => ((s.x - x) * dx + (s.z - z) * dz) > 0);
       Object.assign(f, { life: 1.5, mini: false, x: x + dx * .7, y: y + 1.2, z: z + dz * .7, vx: dx * 15, vy: .5, vz: dz * 15, target }); spray(f.x, f.y, f.z, 12, '#ffd06a', 2.5, .22, .4); sound.flare();
     } else if (i === 1) {
-      spikes.length = 0; for (let k = 0; k < ICE; k++) { const ring = k < 12 ? 1.9 : 4.1, a = k * (k < 12 ? .5236 : .2856) + rand(-.1, .1), r = ring + rand(-.4, .5), sx = x + Math.cos(a) * r, sz = z + Math.sin(a) * r; spikes.push({ x: sx, y: ground(sx, sz) - .1, z: sz, a, s: rand(.7, 1.35) * (k < 12 ? .8 : 1.2), late: ring * .05 }); }
+      spikes.length = 0; for (let k = 0; k < ICE; k++) { const ring = k < 12 ? 1.9 : 4.1, a = k * (k < 12 ? .5236 : .2856) + rand(-.1, .1), r = ring + rand(-.4, .5), sx = x + Math.cos(a) * r, sz = z + Math.sin(a) * r; spikes.push({ x: sx, y: surface(sx, sz) - .1, z: sz, a, s: rand(.7, 1.35) * (k < 12 ? .8 : 1.2), late: ring * .05 }); }
       iceAge = 0; ice.visible = true; wave.material.color.set('#8fe6ff'); wave.position.set(x, y + .1, z); waveLife = 1; waveSize = 12; spray(x, y + .4, z, 60, '#bdf1ff', 7, .2, .9, 1.5); sound.frost();
       blast(x, y, z, 5.6, 150); for (const s of alive(me.p, 5.6)) damage(s, rand(12, 17), me.p, 1.5, 3.6);
     } else if (i === 2) {
@@ -85,12 +85,12 @@ export function makeSpells({ blast, scene, ground, blocked, monsters, sound, onH
   function step(dt) {
     for (const f of flares) {
       if (f.life > 0) {
-        f.px = f.x; f.py = f.y; f.pz = f.z; f.life -= dt; const s = f.target; if (s && !s.dead) { const ax = s.x - f.x, ay = s.y + .5 - f.y, az = s.z - f.z, l = Math.hypot(ax, ay, az) || 1, k = 1 - Math.exp(-9 * dt); f.vx += (ax / l * 15 - f.vx) * k; f.vy += (ay / l * 15 - f.vy) * k; f.vz += (az / l * 15 - f.vz) * k; }
+        f.px = f.x; f.py = f.y; f.pz = f.z; f.life -= dt; const s = f.target; if (s && !s.dead) { const ax = s.x - f.x, ay = s.y + (s.kind.sink ?? .5) - f.y, az = s.z - f.z, l = Math.hypot(ax, ay, az) || 1, k = 1 - Math.exp(-9 * dt); f.vx += (ax / l * 15 - f.vx) * k; f.vy += (ay / l * 15 - f.vy) * k; f.vz += (az / l * 15 - f.vz) * k; }
         f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (!s) f.y = Math.max(f.y, ground(f.x, f.z) + .8); spray(f.x, f.y, f.z, 2, '#ff9f38', .7, .2, .45, .3, 0);
-        if (f.life <= 0 || f.y < ground(f.x, f.z) || blocked(f.x, f.z, f.y) || monsters.all.some(q => !q.dead && Math.hypot(q.x - f.x, q.y + .5 - f.y, q.z - f.z) < .55 * q.size + .3)) explode(f);
+        if (f.life <= 0 || f.y < ground(f.x, f.z) || blocked(f.x, f.z, f.y) || monsters.all.some(q => !q.dead && Math.hypot(q.x - f.x, q.y + (q.kind.sink ?? .5) - f.y, q.z - f.z) < .55 * q.size + .3)) explode(f);
       }
     }
-    for (let i = strikes.length - 1; i >= 0; i--) { const q = strikes[i]; if ((q.t -= dt) > 0) continue; strikes.splice(i, 1); const x = q.s ? q.s.x : q.x, z = q.s ? q.s.z : q.z, y = q.s ? q.s.y : ground(x, z); bolt(x, y, z); burst(x, y + .6, z, '#c9b6ff', 6); spray(x, y + .3, z, 24, '#c7b3ff', 6, .2, .5, 2); sound.thunder(); blast(x, y, z, 1.8, 180); if (q.s && !q.s.dead) damage(q.s, rand(24, 32), q.from, 3); }
+    for (let i = strikes.length - 1; i >= 0; i--) { const q = strikes[i]; if ((q.t -= dt) > 0) continue; strikes.splice(i, 1); const x = q.s ? q.s.x : q.x, z = q.s ? q.s.z : q.z, y = q.s ? Math.max(q.s.y, surface(x, z)) : surface(x, z); bolt(x, y, z); burst(x, y + .6, z, '#c9b6ff', 6); spray(x, y + .3, z, 24, '#c7b3ff', 6, .2, .5, 2); sound.thunder(); blast(x, y, z, 1.8, 180); if (q.s && !q.s.dead) damage(q.s, rand(24, 32), q.from, 3); }
   }
   // how it looks, once a frame
   function show(dt, k, me, t, scale) {
@@ -102,7 +102,7 @@ export function makeSpells({ blast, scene, ground, blocked, monsters, sound, onH
       for (const [p, q, r] of b.segs) { if (n >= RODS - 1) break; A.set(...p); B.set(...q); O.position.copy(A).add(B).multiplyScalar(.5); const l = A.distanceTo(B); O.quaternion.setFromUnitVectors(UP, B.sub(A).normalize()); for (const wide of [1, 2.4]) { O.scale.set(r * w * wide, l, r * w * wide); O.updateMatrix(); rods.setMatrixAt(n++, O.matrix); } } }
     rods.count = n; if (n) rods.instanceMatrix.needsUpdate = true;
     if (iceAge < 3.6) { iceAge += dt; spikes.forEach((c, i) => { const up = Math.min(1, Math.max(0, (iceAge - c.late) / .16)), gone = Math.max(0, (iceAge - 2.9 - c.late) / .4), s = c.s * (up < 1 ? up * 1.15 : 1) * Math.max(0, 1 - gone); O.position.set(c.x, c.y, c.z); O.rotation.set(Math.sin(c.a) * .42, c.a, -Math.cos(c.a) * .42); O.scale.set(s, s * 1.05, s); O.updateMatrix(); ice.setMatrixAt(i, O.matrix); }); ice.instanceMatrix.needsUpdate = true; } else ice.visible = false;
-    circleLife = Math.max(0, circleLife - dt * 1.25); circle.visible = circleLife > 0; circle.material.opacity = Math.min(1, circleLife * 1.8); circle.scale.setScalar(3.1 * (1 - (1 - Math.min(1, (1 - circleLife) * 5)) ** 3)); circle.rotation.y = t * 1.2; circle.position.set(me.p.x, me.p.y + .07, me.p.z);
+    circleLife = Math.max(0, circleLife - dt * 1.25); circle.visible = circleLife > 0; circle.material.opacity = Math.min(1, circleLife * 1.8); circle.scale.setScalar(3.1 * (1 - (1 - Math.min(1, (1 - circleLife) * 5)) ** 3)); circle.rotation.y = t * 1.2; circle.position.set(me.p.x, Math.max(me.p.y, surface(me.p.x, me.p.z)) + .07, me.p.z);
     waveLife = Math.max(0, waveLife - dt * 2); wave.visible = waveLife > 0; wave.material.opacity = waveLife; wave.scale.setScalar(waveSize * (1 - waveLife ** 2) + .1);
     flashLife = Math.max(0, flashLife - dt * 5); flash.visible = flashLife > 0; flash.material.opacity = flashLife; if (flashLife) flash.scale.setScalar(flash.userData.size * (1.3 - flashLife * .5));
     sparks.forEach((p, i) => { if (p.life > 0) { p.life -= dt * p.rate; p.vy -= p.fall * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z; look[i * 2] = p.size; } look[i * 2 + 1] = Math.max(0, Math.min(1, p.life * 1.6)); if (p.life <= 0) look[i * 2] = 0; });
