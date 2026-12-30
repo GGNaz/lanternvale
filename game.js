@@ -632,7 +632,7 @@ const me = { // the hero's body; `p` is where physics has him, `shown.p` is wher
   vx: 0, vz: 0, vy: 0, r: .34, h: 1.8, mass: 90, face: Math.PI, was: Math.PI, speed: 0, phase: 0, ground: true, swim: false, wish: 0, late: 0,
 };
 const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
-const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9 };
+const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9, free: 9, drag: 0 }; // free: seconds since the player last turned the view on purpose
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
 const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
@@ -784,13 +784,13 @@ canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   const onStick = Math.hypot(x - jc[0], y - jc[1]) < 84;
   if (joyId === null && (onStick || e.pointerType !== 'mouse' && x < W * .42 && y > H * .3)) { joyId = e.pointerId; if (!onStick) setJoy(clamp(x, 70, W), clamp(y, 70, H - 70)); moveJoy(x, y); }
-  else { if (e.pointerType === 'mouse') tap = [x, y, performance.now()]; looks.set(e.pointerId, [x, y]); canvas.classList.add('look'); }
+  else { cam.drag = 0; if (e.pointerType === 'mouse') tap = [x, y, performance.now()]; looks.set(e.pointerId, [x, y]); canvas.classList.add('look'); }
 });
 canvas.addEventListener('pointermove', e => {
   const [x, y] = local(e); if (e.pointerId === joyId) return moveJoy(x, y);
   const l = looks.get(e.pointerId); if (!l) return;
   if (looks.size === 2) { const o = [...looks].find(([id]) => id !== e.pointerId)[1]; cam.dist = clamp(cam.dist * Math.hypot(l[0] - o[0], l[1] - o[1]) / Math.max(20, Math.hypot(x - o[0], y - o[1])), 2.6, 12); }
-  const k = touch ? .0065 : .0048; cam.yaw -= (x - l[0]) * k; cam.pitch = clamp(cam.pitch + (y - l[1]) * k, -.25, 1.25); cam.idle = 0; looks.set(e.pointerId, [x, y]);
+  const k = touch ? .0065 : .0048; cam.yaw -= (x - l[0]) * k; cam.pitch = clamp(cam.pitch + (y - l[1]) * k, -.25, 1.25); cam.idle = 0; if ((cam.drag += Math.abs(x - l[0]) + Math.abs(y - l[1])) > 10) cam.free = 0; looks.set(e.pointerId, [x, y]); // a tap that wobbles is not a drag
 });
 const lift = e => { if (e.pointerId === joyId) { joyId = null; input.jx = input.jy = 0; setJoy(...home); } looks.delete(e.pointerId); if (!looks.size) canvas.classList.remove('look'); };
 canvas.addEventListener('pointerup', e => { // a mouse click that did not drag is an attack
@@ -888,7 +888,7 @@ function readMove(dt) { // once a frame; the steps that follow use what it finds
   let sprint = input.sprint || k('ShiftLeft') || k('ShiftRight');
   try { // a plugged-in game controller also works where the browser allows it
     const g = navigator.getGamepads?.().find?.(Boolean);
-    if (g) { const [a, b, c, d] = g.axes; if (Math.hypot(a, b) > .18) { x = a; y = b; } if (Math.hypot(c, d) > .18) { cam.yaw -= c * 2.7 * dt; cam.pitch = clamp(cam.pitch + d * 1.8 * dt, -.25, 1.25); cam.idle = 0; } if (g.buttons[0]?.pressed && !readMove.held) input.jump = true; readMove.held = g.buttons[0]?.pressed; if (g.buttons[2]?.pressed && !readMove.hit) attack(); readMove.hit = g.buttons[2]?.pressed; sprint ||= g.buttons[5]?.pressed || g.buttons[10]?.pressed; }
+    if (g) { const [a, b, c, d] = g.axes; if (Math.hypot(a, b) > .18) { x = a; y = b; } if (Math.hypot(c, d) > .18) { cam.yaw -= c * 2.7 * dt; cam.pitch = clamp(cam.pitch + d * 1.8 * dt, -.25, 1.25); cam.idle = cam.free = 0; } if (g.buttons[0]?.pressed && !readMove.held) input.jump = true; readMove.held = g.buttons[0]?.pressed; if (g.buttons[2]?.pressed && !readMove.hit) attack(); readMove.hit = g.buttons[2]?.pressed; sprint ||= g.buttons[5]?.pressed || g.buttons[10]?.pressed; }
   } catch {}
   setKnob(x, y); move.x = x; move.y = y; move.sprint = !!sprint;
 }
@@ -924,7 +924,13 @@ function show(dt, k) {
   if (Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 60) driver.express(dt); driver.root.visible = Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 90;
   hero.root.visible = !(fight.safe > 0 && Math.sin(fight.safe * 32) > .35);
   // the camera eases round behind you while you steer, unless you just moved it yourself
-  cam.idle += dt; if (playing && cam.idle > 1.2 && Math.hypot(move.x, move.y) > .2) cam.yaw -= move.x * dt * .95;
+  const foe = playing && !paused() && !ride.riding ? monsters.boss : null; cam.idle += dt; cam.free += dt; if (foe) { if (cam.free > 1.5) focus(foe.root.position, dt); }
+  else if (playing && cam.idle > 1.2 && Math.hypot(move.x, move.y) > .2) cam.yaw -= move.x * dt * .95;
+}
+// in a boss fight the view turns by itself to keep the boss ahead: a little slack so it stays calm, a top speed, and gentler when the boss is on top of you
+function focus(b, dt) {
+  const dx = shown.p.x - b.x, dz = shown.p.z - b.z, off = Math.atan2(dx, dz) - cam.yaw, turn = Math.atan2(Math.sin(off), Math.cos(off)), over = Math.sign(turn) * Math.max(0, Math.abs(turn) - .1);
+  cam.yaw += clamp(over * damp(5, dt), -3.2 * dt, 3.2 * dt) * smooth(.8, 3.5, Math.hypot(dx, dz));
 }
 const eye = new THREE.Vector3(), aim = new THREE.Vector3(); let aimY = null;
 function placeCamera(dt, t) {

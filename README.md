@@ -17,7 +17,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Action | PC | Phone |
 |---|---|---|
 | Move | WASD, arrow keys or on-screen joystick | Joystick |
-| Look | Drag the mouse | Drag on the right |
+| Look | Drag the mouse (turns by itself in boss fights) | Drag on the right (turns by itself in boss fights) |
 | Zoom | Scroll | Pinch |
 | Sprint | Shift | Sprint button |
 | Jump | Space | Jump button |
