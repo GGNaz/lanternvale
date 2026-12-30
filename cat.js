@@ -1,6 +1,6 @@
 // The archer: a diwata, half woman and half cat. Long dark hair, a crown of leaves and sampaguita, leaf wings and a bow of living wood.
 import * as THREE from 'three';
-import { tuft, fringe, plate, strap } from './wolf.js';
+import { tuft, fringe, plate, strap } from './swordsman.js';
 
 const SKIN = '#d8a077', HAIR = '#4b332f', STREAK = '#a8683a', FUR = '#b9763f', STRIPE = '#5b382b', CREAM = '#f1dfbd', GREEN = '#2f7a4b', DEEP = '#1f5238', LEAF = '#6fae3f', LEAF2 = '#a5cf55', GOLD = '#ffc53d', HIDE = '#7a4a2c', DARK = '#4a2d1f', WHITE = '#fffaf0', PINK = '#e58f8a', WOOD = '#7d5230', CLAW = '#3a2a2c';
 export const CAT = { fur: [HAIR, STREAK, FUR, STRIPE, CREAM], cloth: [GREEN, DEEP, LEAF, LEAF2], metal: [], skin: SKIN, brow: '#4b332f', eyes: ['#1d6b3c', '#58b83f', '#f0ea6a'], cat: true };

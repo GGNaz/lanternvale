@@ -40,6 +40,10 @@ Choose a character, type a name and create it. Your browser keeps one character 
 | Skill 3 | Gale Dash: dash through foes unharmed | Wind Step: leap back unharmed while shooting three arrows | Storm Call: lightning on up to five foes |
 | Skill 4 | Skyfall Strike: leap and slam the ground | Rain of Petals: arrows fall over a wide area | Hearth Glow: heals 40% of health |
 
+## Graphics
+
+The **Graphics** button on the title screen switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
+
 ## Tutorial
 
 New players get a short tutorial that ticks off each step as they do it: walk, look, sprint, jump, attack, use a skill, read the bars and map, then defeat a Duwende. **Skip tutorial** ends it. Once finished or skipped it does not come back in that browser, unless you press **Tutorial** on the title screen.
@@ -86,8 +90,11 @@ Each comes as a blade, bow or staff. Gold and the bag are saved for each charact
 - `game.js`: world, input, camera, combat and main loop
 - `physics.js`: fixed-step physics (collisions, gravity, friction, bounce, mass, stacking), with no drawing or game rules in it
 - `tests/physics.test.mjs`: physics checks, run with `node --test tests/physics.test.mjs`
+- `figure.js`: the body kit shared by heroes and villagers: joints, painted faces, outlines
+- `folk.js`: the villagers and their wardrobe
+- `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
-- `wolf.js`: the swordsman, a wolf warrior
+- `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
 - `cat.js`: the archer, a cat diwata
 - `bow.js`: the archer's arrows and skills

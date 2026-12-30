@@ -1,0 +1,54 @@
+# Art direction
+
+Lanternvale is a stylized, hand-painted 3D fantasy with Philippine folklore. Every new character, monster, weapon, building and prop follows this page.
+
+## Look
+
+- **Shapes:** rounded, chunky and easy to read from 20 metres. One clear idea per silhouette (salakot, mushroom cap, horse head). Leave out detail that cannot be seen in play.
+- **Surfaces:** always `painted()` from `paint.js`, never a plain Three.js material. It adds the brushwork, worn edges, cool shadows and warm highlights. Pick the right `KIND` (wood, stone, leaf, metal and so on).
+- **Glow:** only for magic, lamps and lit windows, with an additive or basic material.
+- **Light:** one warm sun, a soft blue sky light and light haze. Do not add lights to single objects.
+
+## Colours
+
+| Use | Colours |
+|---|---|
+| Leaves and grass | `#4f9c3c` `#62ad42` `#7cc24c` `#6fb843` |
+| Wood and leather | `#7a4e2d` `#a8703f` `#7d4b2b` `#4c2e1d` |
+| Stone and plaster | `#b9b3a4` `#cfc6b2` `#f6e7c8` `#f3ead2` |
+| Roofs and cloth | `#c8553d` `#17808a` `#d98032` `#8d5a97` `#2f6d46` |
+| Metal | gold `#ffc53d`, bronze `#b0743a`, steel `#dce6ee` |
+| Dark line | `#43292a`, never pure black |
+
+Bright red names and crowns belong to monsters. Yellow is for buttons and rewards.
+
+## People
+
+- Build with `makeFigure()` from `figure.js`. It gives the joints, the painted face with expressions and the dark outline. Call `fuse()` once at the end.
+- Same proportions for everyone: about 1.8 m tall, hips at 0.88 m, head slightly large (about 0.35 m wide), big readable eyes, sturdy hands and boots.
+- Joints: hips, chest, head, and two for each arm and leg. `pose()` in `game.js` moves them all, so a new figure walks without extra work.
+- Villagers come from the wardrobe in `folk.js`: hair, hat and clothes are mixed by name. Add new clothes there so everyone can wear them.
+- Each playable class needs its own outline from behind: broad shoulder plates, wings and tail, or a tall hat.
+
+## Monsters
+
+- Build with `Batch` in `monsters.js`, using separate parts for every joint that moves. Parts use only the shapes `Batch` offers plus shared custom ones, so the simpler distant model comes for free.
+- A boss is its own kind, larger and richer: crown or trophy, second colour, aura ring.
+
+## Limits
+
+Triangles, counted on the detailed model:
+
+| Model | At most |
+|---|---|
+| Playable character | 130,000 (one on screen) |
+| Boss | 35,000 |
+| Monster | 21,000 |
+| Villager | 30,000 |
+| Tree or large plant | 2,500, and 700 for its distant model |
+| Prop | 2,500 |
+
+- Anything placed more than a few times is instanced (`scatter()` or `InstancedMesh`). Buildings are merged with `Batch`.
+- Every plant type over 200 triangles has a distant model.
+- No image files: textures share one set of painted layers, so a new material costs no download.
+- Check new work on **Low**, **Medium** and **High**, and on a phone-sized screen.

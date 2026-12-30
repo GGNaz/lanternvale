@@ -1,74 +1,14 @@
-// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in wolf.js, the archer in cat.js.
+// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in swordsman.js, the archer in cat.js.
 import * as THREE from 'three';
-import { KIND, painted } from './paint.js';
-import { WOLF, makeWolf } from './wolf.js';
+import { makeFigure, v3 } from './figure.js';
+import { SWORDSMAN, makeSwordsman } from './swordsman.js';
 import { CAT, makeCat } from './cat.js';
 
 const SKIN = '#f3bf96', GOLD = '#ffc53d', STEEL = '#dce6ee';
 const LOOKS = {
-  sword: WOLF, archer: CAT,
-  wizard: { HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'] },
+  sword: SWORDSMAN, archer: CAT,
+  wizard: { fur: ['#d3c9ee'], cloth: ['#6a3a94', '#4650a3'], skin: SKIN, HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'] },
 };
-const HAIRS = [LOOKS.wizard.HAIR, ...WOLF.fur, ...CAT.fur], CLOTHS = ['#6a3a94', '#4650a3', ...WOLF.cloth, ...CAT.cloth], METALS = [GOLD, STEEL, ...WOLF.metal];
-const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.includes(c) ? .62 : .85, side: CLOTHS.includes(c) ? THREE.DoubleSide : THREE.FrontSide },
-  { mode: 'part', kind: HAIRS.includes(c) ? KIND.wood : METALS.includes(c) ? KIND.metal : 0, strength: c === SKIN || c === WOLF.skin || c === CAT.skin ? .3 : HAIRS.includes(c) ? 1 : .8 });
-const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
-ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normalize(normal)*.0055;'); };
-
-const v3 = p => new THREE.Vector3(...p);
-// a smooth turned form from [radius, height] pairs, bottom to top
-function turned(profile, sx = 1, sz = 1, from = 0, sweep = Math.PI * 2, steps = 4, sides = 24) {
-  const pts = new THREE.SplineCurve(profile.map(p => new THREE.Vector2(...p))).getPoints(profile.length * steps).map(p => (p.x = Math.max(.0005, p.x), p));
-  return new THREE.LatheGeometry(pts, sides, from, sweep).scale(sx, 1, sz);
-}
-// a tapering lock of hair along a curve
-function lock(points, width, thick = .5, n = 9, m = 8) {
-  const curve = new THREE.CatmullRomCurve3(points.map(v3)), f = curve.computeFrenetFrames(n), pos = [], uv = [], idx = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, p = curve.getPointAt(t), w = width * Math.sqrt(Math.max(0, 1 - t ** 2.4)) * (.55 + .45 * Math.min(1, t * 4)) + .0008;
-    const out = p.clone().sub(new THREE.Vector3(0, .2, -.02)); out.addScaledVector(f.tangents[i], -out.dot(f.tangents[i])).normalize(); const side = out.clone().cross(f.tangents[i]).negate();
-    for (let j = 0; j <= m; j++) { const a = j / m * 6.2832; const q = p.clone().addScaledVector(out, Math.cos(a) * w * thick).addScaledVector(side, Math.sin(a) * w); pos.push(q.x, q.y, q.z); uv.push(j / m * .5 + points[0][0] * 3, t * .5); }
-  }
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
-function join(list) {
-  const out = { position: [], normal: [], uv: [] };
-  for (const g0 of list) { const g = g0.index ? g0.toNonIndexed() : g0; for (const k in out) for (const v of g.attributes[k].array) out[k].push(v); }
-  const g = new THREE.BufferGeometry(); for (const k in out) g.setAttribute(k, new THREE.Float32BufferAttribute(out[k], k === 'uv' ? 2 : 3)); return g;
-}
-
-// the face is painted, with three expressions
-function face(mood, look) {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round';
-  const line = (w, col, ...p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
-  if (look.wolf) for (const s of [-1, 1]) { const b = g.createRadialGradient(256 + s * 150, 400, 20, 256 + s * 130, 400, 120); b.addColorStop(0, '#e8d8b8'); b.addColorStop(.6, '#e8d8b8cc'); b.addColorStop(1, '#e8d8b800'); g.fillStyle = b; g.fillRect(0, 260, 512, 252); }
-  for (const s of [-1, 1]) {
-    const b = g.createRadialGradient(256 + s * 122, 322, 4, 256 + s * 122, 322, 46); b.addColorStop(0, '#e8745a44'); b.addColorStop(1, '#e8745a00'); g.fillStyle = b; g.fillRect(0, 250, 512, 150);
-    g.save(); g.translate(256 + s * 96, 262); g.scale(s, look.wolf ? .8 : 1);
-    if (mood === 'blink') { line(11, '#3a1d1c', -46, 6, 4, 34, 50, 0); }
-    else {
-      const top = mood === 'fierce' ? -28 : -39;
-      g.beginPath(); g.moveTo(-46, 4); g.quadraticCurveTo(-26, top, 8, top + 2); g.quadraticCurveTo(44, top + 8, 50, 2); g.quadraticCurveTo(38, 44, 2, 44); g.quadraticCurveTo(-34, 42, -46, 4); g.closePath(); g.fillStyle = '#fffdf6'; g.fill(); g.save(); g.clip();
-      const ir = g.createLinearGradient(0, -44, 0, 44); ir.addColorStop(0, look.eyes[0]); ir.addColorStop(.55, look.eyes[1]); ir.addColorStop(1, look.eyes[2]); g.fillStyle = ir; g.beginPath(); g.ellipse(0, 0, 30, 42, 0, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#0d2b42'; g.stroke();
-      g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, look.cat ? 7 : 13, look.cat ? 27 : 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
-      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11, -16, 9, 12, 0, 0, 7); g.fill(); g.beginPath(); g.arc(s * 12, 20, 5.5, 0, 7); g.fill(); g.restore();
-      line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32); if (look.cat) { line(8, '#3a1d1c', 44, 0, 58, -6, 66, -22); line(6, '#3a1d1c', 34, -14, 48, -22, 54, -36); }
-    }
-    if (look.wolf) mood === 'fierce' ? line(26, look.brow, -56, -30, -12, -62, 58, -84) : line(24, look.brow, -52, -50, -6, -80, 58, -84); else if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
-    g.restore();
-  }
-  if (look.cat) { // a small cat's mouth with one fang, and markings on the cheeks
-    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) line(8, '#8a5232aa', 256 + s * 196, 296 + i * 24, 256 + s * 172, 300 + i * 22, 256 + s * 152, 310 + i * 18);
-    if (mood === 'fierce') { g.fillStyle = '#6d2320'; g.beginPath(); g.moveTo(224, 366); g.quadraticCurveTo(256, 380, 288, 366); g.quadraticCurveTo(280, 408, 256, 408); g.quadraticCurveTo(232, 408, 224, 366); g.fill(); }
-    line(6, '#8d3f31', 218, 362, 236, 384, 256, 366, 276, 384, 294, 362); g.fillStyle = '#fffdf6'; for (const x of mood === 'fierce' ? [234, 278] : [278]) { g.beginPath(); g.moveTo(x - 7, 374); g.lineTo(x + 7, 373); g.lineTo(x, 391); g.fill(); }
-  } else if (!look.wolf) { // the wolf's nose and mouth are modelled
-  line(5, '#c07a55', 252, 318, 262, 326, 268, 318);
-  if (mood === 'fierce') { g.fillStyle = '#6d2320'; g.beginPath(); g.moveTo(222, 366); g.quadraticCurveTo(256, 354, 292, 364); g.quadraticCurveTo(284, 408, 256, 408); g.quadraticCurveTo(230, 406, 222, 366); g.fill(); g.fillStyle = '#e8837a'; g.beginPath(); g.ellipse(257, 398, 18, 9, 0, 0, 7); g.fill(); }
-  else line(6.5, '#8d3f31', 222, 366, 260, 392, 300, 358);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
 
 function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }) {
   const { HAIR, LINEN, TEAL, PLUM, HIDE, DARK } = LOOKS.wizard;
@@ -156,23 +96,8 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
 
 export function makeHero(scene, type = 'sword') {
   const look = LOOKS[type], wizard = type === 'wizard', archer = type === 'archer';
-  const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
-  const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); p.add(m); return m;
-  };
-  const S = new THREE.SphereGeometry(1, 20, 14), ring = (r, t) => new THREE.TorusGeometry(r, t, 8, 24), soft = (w, h, d) => { const s = new THREE.Shape(), r = Math.min(w, h) * .28; s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return new THREE.ExtrudeGeometry(s, { depth: d * .5, bevelSize: d * .2, bevelThickness: d * .25, bevelSegments: 2 }).translate(0, 0, -d * .25); };
-  const hips = grp(root, 0, .88, 0), chest = grp(hips, 0, .04, 0);
-
-  // the painted face lies just over the front of the skull; returns a way to change the expression
-  const wearFace = (head, skull) => {
-  const front = skull.toNonIndexed(), keep = { position: [], normal: [], uv: [] };
-  for (let i = 0; i < front.attributes.position.count; i += 3) { const p = front.attributes.position, n = front.attributes.normal; if (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) < .12) continue; for (let j = i; j < i + 3; j++) { const x = p.getX(j), y = p.getY(j); keep.position.push(x * 1.006, y * 1.006, p.getZ(j) * 1.008); keep.normal.push(n.getX(j), n.getY(j), n.getZ(j)); keep.uv.push(x / .36 + .5, y / .4 + .5); } }
-  const mask = new THREE.BufferGeometry(); for (const k in keep) mask.setAttribute(k, new THREE.Float32BufferAttribute(keep[k], k === 'uv' ? 2 : 3));
-  const moods = { calm: face('calm', look), blink: face('blink', look), fierce: face('fierce', look) }, skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
-  const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
-  return m => { if (skin.map !== moods[m]) skin.map = moods[m]; };
-  };
-  const kit = { grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }, { head, mood, skirts, tail, scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, light, wings, ears } = (wizard ? makeWizard : archer ? makeCat : makeWolf)(kit);
+  const kit = makeFigure(look), { root, hips, chest, S } = kit;
+  const { head, mood, skirts, tail = [], scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, light, wings, ears } = (wizard ? makeWizard : archer ? makeCat : makeSwordsman)(kit);
 
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(shine ?? S, edgeMat); glint.visible = false; blade?.add(glint);
 
@@ -182,19 +107,7 @@ export function makeHero(scene, type = 'sword') {
     fragmentShader: `varying vec2 p;uniform float u,dir,fade;void main(){float a=atan(p.x,p.y)*dir,r=length(p)/.86;float lead=mix(-1.9,1.7,u),t=(a-lead+1.9)/1.9;if(t<0.||t>1.)discard;
       float edge=smoothstep(.75,2.,r)*smoothstep(2.35,2.2,r);float k=t*t*smoothstep(1.,.94,t)*edge*fade;gl_FragColor=vec4(mix(vec3(1.,.42,.08),vec3(1.,.8,.4),k)*1.15,min(1.,k*1.5));}` });
   const arc = new THREE.Mesh(new THREE.RingGeometry(.7, 2.4, 48, 1).scale(.86, .86, 1), arcMat); arc.visible = false; root.add(arc);
-  // pieces that move together and share a material become one mesh, which phones draw far faster
-  const groups = []; root.traverse(o => { if (o.isGroup) groups.push(o); });
-  for (const o of groups) {
-    const by = new Map(); for (const m of o.children) if (m.isMesh && m.children[0]?.material === ink) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
-    const lined = [];
-    for (const [material, list] of by) {
-      const baked = list.map(m => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(m.matrix); });
-      lined.push(...baked.filter((_, i) => list[i].children[0].visible)); o.remove(...list);
-      const one = new THREE.Mesh(join(baked), material); one.castShadow = one.receiveShadow = true; o.add(one);
-    }
-    if (lined.length) o.add(new THREE.Mesh(join(lined), ink));
-  }
-  scene.add(root);
+  kit.fuse(); scene.add(root);
 
   let drawn = 0, blink = 2, charm = 0;
   // a weapon from a boss or the shop is a little larger and glows in its own colour

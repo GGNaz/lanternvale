@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
+import { makePerson } from './folk.js';
 import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
@@ -87,6 +88,14 @@ const inCastle = (x, z, m = 0) => Math.abs(x - CASTLE.x) < 37 + m && Math.abs(z 
 
 // ───────── renderer, light, sky ─────────
 const canvas = $('view');
+// graphics settings. sharp: most pixels per screen pixel; shadow: shadow map size, cast up to `reach` metres; grass: blades;
+// trees and monsters: how far away (metres) they keep their detailed model; small: how far flowers and pebbles are drawn
+const LEVELS = {
+  low: { sharp: 1, shadow: 512, reach: 26, grass: 5000, trees: 30, monsters: 16, small: 60 },
+  medium: { sharp: 1.5, shadow: 1024, reach: 42, grass: 12000, trees: 48, monsters: 26, small: 110 },
+  high: { sharp: 2, shadow: 2048, reach: 42, grass: 30000, trees: 75, monsters: 40, small: 250 },
+};
+let level = touch ? 'medium' : 'high', gfx = LEVELS[level], choice = 'auto'; try { const c = localStorage.getItem('lanternvale-graphics'); if (LEVELS[c]) { choice = level = c; gfx = LEVELS[c]; } } catch {}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -98,8 +107,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, .1, 1300);
 scene.add(new THREE.HemisphereLight('#cfe2ff', '#a9a36a', 1.05));
 const sun = new THREE.DirectionalLight('#ffe2b0', 3.5), SUN = new THREE.Vector3(-.55, .75, .42).normalize();
 sun.castShadow = true;
-sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
-Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 220 });
+Object.assign(sun.shadow.camera, { near: 1, far: 220 });
 sun.shadow.normalBias = .06; sun.shadow.radius = 3.5; sun.shadow.bias = -.0004;
 scene.add(sun, sun.target);
 const time = { value: 0 };
@@ -178,7 +186,7 @@ class Batch {
   box(c, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { return this.add(geo('b', () => new THREE.BoxGeometry(1, 1, 1)), c, x, y + h / 2, z, w, h, d, rx, ry, rz); }
   cyl(c, rt, rb, h, x, y, z, s = 10) { return this.add(geo(`c${(rt / rb).toFixed(2)},${s}`, () => new THREE.CylinderGeometry(rt / rb, 1, 1, s)), c, x, y + h / 2, z, rb, h, rb); }
   cone(c, r, h, x, y, z, s = 10) { return this.add(geo('k' + s, () => new THREE.ConeGeometry(1, 1, s)), c, x, y + h / 2, z, r, h, r); }
-  ball(c, r, x, y, z, sy = 1, sx = 1, sz = 1) { return this.add(geo('s', () => new THREE.IcosahedronGeometry(1, 2)), c, x, y, z, r * sx, r * sy, r * sz); }
+  ball(c, r, x, y, z, sy = 1, sx = 1, sz = 1) { const n = r * Math.max(sx, sy, sz) < .07 ? 1 : 2; return this.add(geo('s' + n, () => new THREE.IcosahedronGeometry(1, n)), c, x, y, z, r * sx, r * sy, r * sz); }
   roof(c, w, h, d, x, y, z, ry = 0) {
     return this.add(geo('r', () => { const s = new THREE.Shape([[-.5, 0], [.5, 0], [0, 1]].map(p => new THREE.Vector2(...p))); return new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5); }), c, x, y, z, w, h, d, 0, ry);
   }
@@ -188,6 +196,13 @@ class Batch {
     return g;
   }
   mesh(mat = solid, shadow = true) { const m = new THREE.Mesh(this.geometry(), mat); m.castShadow = m.receiveShadow = shadow; scene.add(m); return m; }
+}
+
+// the same shapes with far fewer triangles, for models seen from a distance; the tiniest ones are left out
+class LiteBatch extends Batch {
+  ball(c, r, x, y, z, sy = 1, sx = 1, sz = 1) { return r * Math.max(sx, sy, sz) < .04 ? this : this.add(geo('s1', () => new THREE.IcosahedronGeometry(1, 1)), c, x, y, z, r * sx, r * sy, r * sz); }
+  cyl(c, rt, rb, h, x, y, z) { return super.cyl(c, rt, rb, h, x, y, z, 5); }
+  cone(c, r, h, x, y, z, s = 10) { return super.cone(c, r, h, x, y, z, Math.min(s, 6)); }
 }
 
 // ───────── things you bump into (the rules of motion are in physics.js) ─────────
@@ -266,7 +281,7 @@ const waterAt = (x, z) => Math.hypot(x - POND.x, z - POND.z) < 12 ? POND.y : WAT
 
 // ───────── grass that follows the player ─────────
 const grass = (() => {
-  const SPAN = 84, COUNT = touch ? 11000 : 30000, pts = [], tip = [], off = new Float32Array(COUNT * 4);
+  const SPAN = 84, COUNT = LEVELS.high.grass, pts = [], tip = [], off = new Float32Array(COUNT * 4);
   for (let b = 0; b < 4; b++) { // each blade is a broad brush stroke that narrows and bends
     const a = b * 1.57 + .3, x = Math.cos(a) * .1, z = Math.sin(a) * .1, h = .34 + (b % 3) * .11, w = .042, c = Math.cos(a * 2) * w, s = Math.sin(a * 2) * w, m = 1.5, e = 3;
     const A = [x - c, 0, z - s], B = [x + c, 0, z + s], D = [x * m - c * .75, h * .58, z * m - s * .75], E = [x * m + c * .75, h * .58, z * m + s * .75], F = [x * e, h, z * e];
@@ -464,11 +479,23 @@ const balloons = [['#e4573d', 60, 48, 40, .02], ['#ffb52e', 110, 66, -20, .013],
 // ───────── trees and flowers ─────────
 const spin = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const tint = new THREE.Color();
-function scatter(b, spots, shadow = true) {
-  const m = new THREE.InstancedMesh(b.geometry(), leafy, spots.length);
-  spots.forEach(([x, z, s], i) => m.setMatrixAt(i, spin.compose(new THREE.Vector3(x, ground(x, z) - .1, z), Q.setFromAxisAngle(UP, i * 2.4), new THREE.Vector3(s, s, s))));
-  spots.forEach((_, i) => { const v = .88 + (i * .618 % 1) * .22, w = (i * .37 % 1) * .14; m.setColorAt(i, tint.setRGB(v + w, v + w * .3, v - w * .5)); }); // no two trees quite the same green
-  m.castShadow = shadow; m.receiveShadow = shadow; m.frustumCulled = false; scene.add(m);
+const groves = [];
+// far: a simpler model for distant ones, or null for small things that are simply not drawn far away
+function scatter(b, spots, far = null, shadow = true) {
+  const at = spots.map(([x, z, s], i) => spin.compose(new THREE.Vector3(x, ground(x, z) - .1, z), Q.setFromAxisAngle(UP, i * 2.4), new THREE.Vector3(s, s, s)).clone());
+  const tones = spots.map((_, i) => { const v = .88 + (i * .618 % 1) * .22, w = (i * .37 % 1) * .14; return tint.setRGB(v + w, v + w * .3, v - w * .5).clone(); }); // no two trees quite the same green
+  const sets = [b, far].map((q, i) => { if (!q) return null; const m = new THREE.InstancedMesh(q.geometry(), leafy, spots.length); m.setColorAt(0, tint); m.count = 0; m.castShadow = shadow && !i; m.receiveShadow = shadow && !i; m.frustumCulled = false; scene.add(m); return m; });
+  groves.push({ spots, at, tones, sets });
+}
+// hands every plant to its detailed or its simple model; only needed again once the player has moved a few metres
+const sorted = new THREE.Vector2(1e9, 0);
+function sortGroves() {
+  const { x, z } = me.p; if (Math.hypot(x - sorted.x, z - sorted.y) < 5) return; sorted.set(x, z);
+  for (const { spots, at, tones, sets } of groves) {
+    const n = [0, 0], edge = sets[1] ? gfx.trees : gfx.small;
+    spots.forEach((p, i) => { const k = Math.hypot(p[0] - x, p[1] - z) < edge ? 0 : 1, m = sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
+    sets.forEach((m, k) => { if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } });
+  }
 }
 const wild = (x, z, m) => ground(x, z) > .1 && pathDist(x, z) > m + 2.5 && arena(x, z) > 14 && Math.hypot(x - TERRACE.x, z - TERRACE.z) > 64 && !inCastle(x, z, 6) && Math.hypot(x - POND.x, z - POND.z) > 12 && Math.hypot(x - ELDER.x, z - ELDER.z) > 17 && !nearSolid(x, z, m);
 function spots(n, m, s1, s2, r, zone = () => true) {
@@ -501,49 +528,22 @@ const bush = new Batch().clump('#4b9a3e', .75, 0, .45, 0, .8, 40).clump('#5cab45
 for (let i = 0; i < 9; i++) bush.ball(i % 3 ? '#ff6f91' : '#ffd1dc', .11, Math.cos(i * 1.7) * .62, .62 + (i % 3) * .2, Math.sin(i * 1.7) * .62);
 const bloom = new Batch(); for (let i = 0; i < 7; i++) { const x = Math.cos(i * 2.4) * .35 * Math.sqrt(i), z = Math.sin(i * 2.4) * .35 * Math.sqrt(i); bloom.box('#4b9a3e', .03, .42, .03, x, 0, z).add(geo('petal', () => new THREE.OctahedronGeometry(1)), ['#ffd83d', '#ffffff', '#ff8fb1'][i % 3], x, .46, z, .1, .05, .1); }
 const stone = new Batch().ball('#a9aca3', .4, 0, .08, 0, .5).ball('#bfc1b6', .25, .45, .06, .2, .5);
+// the same plants from far away: same colours and outline, a tenth of the triangles
+const L = () => new LiteBatch(), oakFar = L().cyl('#7d5638', .26, .48, 3.4, 0, 0, 0).ball('#4f9c3c', 1.9, 0, 4.4, 0, .85).ball('#62ad42', 1.4, 1.25, 3.8, .5, .85).ball('#458f38', 1.5, -1.25, 3.9, -.3, .85).ball('#7cc24c', 1.3, .2, 5.5, .3, .85);
+const pineFar = L().cyl('#6d4a32', .22, .36, 2, 0, 0, 0); for (const [c, r, h, y] of [['#2f7d4f', 2, 2.8, 1.1], ['#3a8d57', 1.65, 2.5, 2.5], ['#4a9d62', 1.15, 2.4, 4]]) pineFar.cone(c, r * 1.04, h + .2, 0, y, 0, 6);
+const palmFar = L(); for (let i = 0; i < 3; i++) palmFar.cyl('#a5794e', .22, .27, 2.3, Math.sin(i * .6) * .7, i * 2.05, 0); for (let i = 0; i < 9; i++) { const a = i * .698; for (const [m, y, l, t] of [[.62, 6.52, 1.35, .1], [1.75, 6.02, 1.3, .8]]) palmFar.box(i % 2 ? '#4fa540' : '#6cbb48', l, .06, .5, .74 + Math.cos(a) * m, y, Math.sin(a) * m, -a, 0, -t); }
+const bambooFar = L(); for (let i = 0; i < 7; i++) { const x = Math.cos(i * 2.4) * .3 * Math.sqrt(i), z = Math.sin(i * 2.4) * .3 * Math.sqrt(i), h = 5 + i % 3; bambooFar.box(i % 2 ? '#8cc152' : '#74ad45', .16, h, .16, x, 0, z); for (let k = 0; k < 4; k++) { const a = k * 2 + i; bambooFar.add(geo('leaf', () => new THREE.OctahedronGeometry(1)), k % 2 ? '#9bd05a' : '#7fba48', x + Math.cos(a) * .3, h - k * .75 - .1, z + Math.sin(a) * .3, .75, .07, .2, 0, -a, -.45); } }
+const bushFar = L().ball('#4b9a3e', .78, 0, .45, 0, .8).ball('#5cab45', .58, .6, .35, .2, .8).ball('#418c39', .58, -.55, .35, -.1, .8);
 const TREES = [], plot = (color, list) => { for (const [x, z, s] of list) TREES.push([x, z, s, color]); return list; }; // also drawn on the map
-scatter(oak, plot('#4f9c3c', spots(touch ? 130 : 190, 4, .9, 1.7, .45)));
-scatter(pine, plot('#2f7d4f', spots(110, 4, 1.1, 2.2, .35, (x, z) => z < -20 || Math.hypot(x, z) > 170)));
-scatter(palm, plot('#6cbb48', [[-9, 128, 1.1], [11, 122, 1], [-12, 108, 1.2], [-31, 84, 1.1], [24, 88, 1], [-24, 30, 1], [27, 22, 1.1], ...spots(26, 4, .85, 1.25, .3, (x, z) => z > -30)].map(s => (s.length && post(s[0], s[1], .3), s))));
-scatter(bamboo, [[13, 134, 1.2], [15, 131, 1], [12, 138, 1.1], [-10, 140, 1.1], [-13, 137, 1], ...spots(34, 3, .9, 1.4, .8, (x, z) => x > 10 && z > 60 || x < -60 && z < 0)]);
-scatter(bush, spots(150, 1.6, .7, 1.3, 0));
-scatter(bloom, spots(260, .8, .8, 1.3, 0, (x, z) => Math.hypot(x, z) < 190), false);
+scatter(oak, plot('#4f9c3c', spots(touch ? 130 : 190, 4, .9, 1.7, .45)), oakFar);
+scatter(pine, plot('#2f7d4f', spots(110, 4, 1.1, 2.2, .35, (x, z) => z < -20 || Math.hypot(x, z) > 170)), pineFar);
+scatter(palm, plot('#6cbb48', [[-9, 128, 1.1], [11, 122, 1], [-12, 108, 1.2], [-31, 84, 1.1], [24, 88, 1], [-24, 30, 1], [27, 22, 1.1], ...spots(26, 4, .85, 1.25, .3, (x, z) => z > -30)].map(s => (s.length && post(s[0], s[1], .3), s))), palmFar);
+scatter(bamboo, [[13, 134, 1.2], [15, 131, 1], [12, 138, 1.1], [-10, 140, 1.1], [-13, 137, 1], ...spots(34, 3, .9, 1.4, .8, (x, z) => x > 10 && z > 60 || x < -60 && z < 0)], bambooFar);
+scatter(bush, spots(150, 1.6, .7, 1.3, 0), bushFar);
+scatter(bloom, spots(260, .8, .8, 1.3, 0, (x, z) => Math.hypot(x, z) < 190), null, false);
 { const s = []; for (let i = 0; i < 700 && s.length < 150; i++) { const x = range(-120, 120), z = range(-110, 170), d = pathDist(x, z); if (d > 1.9 && d < 4.2 && ground(x, z) > .2) s.push([x, z, range(.4, 1)]); } scatter(stone, s); }
 
 // ───────── people ─────────
-const mats = {}, mat = (c, kind = 0) => mats[c + kind] ??= painted({ color: c, roughness: kind === 1 ? .7 : .85 }, { mode: 'part', kind, strength: kind === 1 ? .9 : .7 });
-function person({ skin = '#f7cfa8', hair = '#b5532a', coat = '#f4ead2', trim = '#0e6f7c', legs = '#3b4a63', boots = '#6b4226' }) {
-  const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
-  const part = (p, g, c, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(g, mat(c, c === hair || c === '#7a4e2d' ? KIND.wood : c === '#ffc53d' ? KIND.metal : 0)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.castShadow = true; p.add(m); return m;
-  };
-  const S = new THREE.SphereGeometry(1, 18, 14), B = new THREE.BoxGeometry(1, 1, 1), K = new THREE.ConeGeometry(1, 1, 7), tube = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 12);
-  const hips = grp(root, 0, .88, 0), chest = grp(hips, 0, .04, 0);
-  part(chest, tube(.185, .15, .46), coat, 0, .25, 0, 1, 1, .78);
-  part(chest, tube(.15, .25, .26), coat, 0, -.06, 0, 1, 1, .85);           // coat skirt
-  part(chest, tube(.162, .162, .07), boots, 0, .07, 0, 1, 1, .84);
-  part(chest, B, '#ffc53d', 0, .07, .135, .07, .07, .03);
-  part(chest, B, trim, 0, .27, .143, .05, .34, .02);
-  const head = grp(chest, 0, .5, 0);
-  part(head, tube(.055, .06, .12), skin, 0, .02, 0);
-  part(head, S, skin, 0, .2, 0, .178, .19, .175);
-  part(head, S, hair, 0, .235, -.03, .2, .19, .19);
-  for (const s of [-1, 1]) {
-    part(head, S, '#ffffff', s * .068, .19, .155, .036, .046, .018); part(head, S, '#4a3426', s * .066, .187, .168, .024, .038, .012); part(head, S, '#1b1420', s * .066, .185, .176, .012, .022, .008);
-    part(head, B, hair, s * .068, .255, .168, .07, .013, .015, 0, 0, s * -.12); part(head, S, skin, s * .178, .18, 0, .03, .045, .03);
-  }
-  for (let i = -2; i <= 2; i++) part(head, K, hair, i * .062, .3 - Math.abs(i) * .012, .145 - Math.abs(i) * .02, .055, .15, .045, Math.PI - .35, 0, i * .22);
-  part(head, S, hair, 0, .13, -.09, .17, .2, .11);
-  const limb = (p, x, y, len, r, top, low, end, foot) => {
-    const a = grp(p, x, y, 0), b = grp(a, 0, -len, 0); part(a, S, top, 0, 0, 0, r * 1.08, r * 1.08, r * 1.08); part(a, tube(r * 1.05, r * .9, len), top, 0, -len / 2, 0);
-    part(b, S, low, 0, 0, 0, r * .92, r * .92, r * .92); part(b, tube(r * .92, r * .75, len), low, 0, -len / 2, 0);
-    if (foot) { part(b, tube(r * 1.06, r * .95, len * .55), end, 0, -len * .72, 0); part(b, S, end, 0, -len - .005, .05, r * 1.05, .055, .135); } else { part(b, tube(r * 1.1, r * 1.1, .05), trim, 0, -len + .03, 0); part(b, S, end, 0, -len - .035, 0, .045, .06, .045); }
-    return [a, b];
-  };
-  const L = [limb(hips, -.09, -.02, .41, .078, legs, legs, boots, true), limb(hips, .09, -.02, .41, .078, legs, legs, boots, true)];
-  const A = [limb(chest, -.215, .42, .25, .052, coat, coat, skin, false), limb(chest, .215, .42, .25, .052, coat, coat, skin, false)];
-  scene.add(root); return { root, hips, chest, head, L, A, tail: [], scarf: [] };
-}
 // pace: 0 idle … 1 sprint; air: off the ground; wade: swimming
 function pose(p, phase, pace, air, wade, t, dt) {
   p.rest?.();
@@ -568,12 +568,12 @@ const CLASSES = {
 };
 const heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword');
 const folk = [
-  [6.6, 94, 1.2, { hair: '#3c2a21', coat: '#e4573d', trim: '#fff6df' }], [-6.4, 63.6, -1.2, { hair: '#e8c15a', coat: '#6f8f4e', trim: '#ffd873', skin: '#e2ab7d' }],
-  [22, 54.5, .2, { hair: '#6b6f7a', coat: '#8d5a97', trim: '#f4ead2' }], [9, 49.5, 2.4, { hair: '#21314f', coat: '#f2b84b', trim: '#7a4e2d', skin: '#b97a50' }],
-  [-6, -110, .3, { hair: '#4c3322', coat: '#17808a', trim: '#ffc53d', legs: '#f4ead2' }], [6, -110, -.3, { hair: '#b98d4f', coat: '#17808a', trim: '#ffc53d', legs: '#f4ead2', skin: '#c98d62' }],
-  [-70, 55, 1.6, { hair: '#d8d3c8', coat: '#c9a05e', trim: '#7a4e2d', skin: '#d79c6d' }],
-].map(([x, z, a, look]) => { const p = person(look); p.root.position.set(x, ground(x, z), z); p.root.rotation.y = a; p.face = a; post(x, z, .3); return p; });
-{ const k = shop.keeper, p = person({ hair: '#2a1b18', coat: '#e2231a', trim: '#0b7a4b', skin: '#c98d62' }); p.root.position.set(k.x, k.y, k.z); p.root.rotation.y = p.face = 1.2; folk.push(p); } // Evelyn, behind the hatch
+  [6.6, 94, 1.2, { hair: '#3c2a21', top: '#d9512f', trim: '#fff0cf', hat: 'bandana', wear: ['apron'], skin: '#e8b083' }], [-6.4, 63.6, -1.2, { hair: '#4a3020', top: '#6f8f4e', trim: '#ffd873', hat: 'salakot', wear: ['vest'], skin: '#c98d62' }],
+  [22, 54.5, .2, { hair: '#8b8d98', top: '#8d5a97', trim: '#f0dcb4', cut: 'bun', wear: ['skirt', 'shawl'] }], [9, 49.5, 2.4, { hair: '#26201f', top: '#f2b84b', trim: '#7a4e2d', cut: 'curly', wear: ['vest'], skin: '#a96c45' }],
+  [-6, -110, .3, { hair: '#4c3322', top: '#17808a', trim: '#0e6f7c', legs: '#5a4636', hat: 'helm', wear: ['armor'] }], [6, -110, -.3, { hair: '#2f2320', top: '#17808a', trim: '#0e6f7c', legs: '#5a4636', hat: 'helm', wear: ['armor'], skin: '#c08458' }],
+  [-70, 55, 1.6, { hair: '#d8d3c8', top: '#c9a05e', trim: '#7a4e2d', hat: 'salakot', beard: true, skin: '#d79c6d' }],
+].map(([x, z, a, look]) => { const p = makePerson(scene, look); p.root.position.set(x, ground(x, z), z); p.root.rotation.y = a; p.face = a; post(x, z, .3); return p; });
+{ const k = shop.keeper, p = makePerson(scene, { hair: '#2a1b18', top: '#e2231a', trim: '#0b7a4b', cut: 'long', wear: ['apron'], skin: '#d49a6c' }); p.root.position.set(k.x, k.y, k.z); p.root.rotation.y = p.face = 1.2; folk.push(p); } // Evelyn, behind the hatch
 
 // ───────── animals ─────────
 const beasts = [];
@@ -624,7 +624,7 @@ let playing = false;
 const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
-const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
+const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 me.p.y = ground(me.p.x, me.p.z); world.actor(me);
 
 const stage = $('stage'), joy = $('joy'), knob = $('knob'), hud = $('hud');
@@ -740,10 +740,17 @@ function resize() {
   turned = touch && innerHeight > innerWidth; W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
   stage.classList.toggle('turned', turned); stage.style.width = W + 'px'; stage.style.height = H + 'px';
   stage.style.transform = turned ? `translateX(${innerWidth}px) rotate(90deg)` : '';
-  camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality * Math.min(devicePixelRatio, touch ? 1.5 : 2)); renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality * Math.min(devicePixelRatio, gfx.sharp)); renderer.setSize(W, H, false);
   home = [Math.max(110, W * .1), H - 104]; if (joyId === null) setJoy(...home);
 }
 let quality = 1;
+function setLevel(name) {
+  level = name; gfx = LEVELS[name]; const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
+  grass.geometry.instanceCount = gfx.grass; sorted.x = 1e9;
+}
+const NAMED = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, showGraphics = () => { $('graphics').lastElementChild.textContent = `Graphics: ${NAMED[choice]}`; };
+$('graphics').addEventListener('click', () => { const all = Object.keys(NAMED); choice = all[(all.indexOf(choice) + 1) % all.length]; try { localStorage.setItem('lanternvale-graphics', choice); } catch {} quality = 1; slow = frames = 0; setLevel(choice === 'auto' ? (touch ? 'medium' : 'high') : choice); showGraphics(); resize(); });
+setLevel(level); showGraphics();
 addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => { resize(); $('full').lastElementChild.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; });
 resize();
 
@@ -833,12 +840,12 @@ const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound,
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; nameBox.dataset.typed = ''; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; $('graphics').hidden = true; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
   if (!playing) return; loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
   me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
-  hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; choose(kind); $('play').focus();
+  hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; $('graphics').hidden = false; choose(kind); $('play').focus();
 }
 $('leave').addEventListener('click', leave);
 let keysTimer; function hintKeys() { $('keys').hidden = false; $('keys').style.opacity = ''; clearTimeout(keysTimer); keysTimer = setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
@@ -914,7 +921,7 @@ function life(dt, t, k) {
   for (const [m, y, a] of drift) { m.position.y = y + Math.sin(t * .4 + m.position.x) * a; m.rotation.y = t * .015; }
   drift.clouds.rotation.y = t * .002;
   for (const b of balloons) { const a = b.a + t * b.v; b.m.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * .5 + b.a) * 1.5, b.z + Math.sin(a) * b.r); }
-  folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, near = Math.hypot(dx, dz) < 5; let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); if (Math.hypot(dx, dz) < 70) pose(p, 0, 0, false, false, t + i * 2, dt); });
+  folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, far = Math.hypot(dx, dz), near = far < 5; p.root.visible = far < 130; if (far > 70) return; p.express(dt); let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); pose(p, 0, 0, false, false, t + i * 2, dt); });
   for (const b of beasts) {
     if (Math.hypot(b.x - me.p.x, b.z - me.p.z) > 90) continue; between(b, k, spot); const v = b.speed;
     b.m.position.set(spot.x, Math.max(ground(spot.x, spot.z), waterAt(spot.x, spot.z) - .5) + (v ? Math.abs(Math.sin(t * 14)) * .06 : 0), spot.z);
@@ -963,13 +970,13 @@ function frame(ms) {
   const k = clock(bag.mode ? 0 : real); show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  renderer.render(scene, camera);
+  sortGroves(); renderer.render(scene, camera);
   if (playing && frames % 3 === 0) {
     const near = atShop(); if ($('visit').hidden === near) $('visit').hidden = !near;
     drawMap(); const p = PLACES.find(([, x, z, r]) => Math.hypot(me.p.x - x, me.p.z - z) < r)?.[0] || ''; if (p && p !== here) say(p); here = p;
   }
-  // on slower devices, trade sharpness and grass for smoothness
-  slow = mix(slow, real, .04); if (++frames % 90 === 0 && frames > 150 && slow > 1 / 38 && quality > .55 && !document.hidden) { quality -= .15; grass.geometry.instanceCount = Math.floor(grass.geometry.instanceCount * .75); resize(); }
+  // on Auto, slower devices trade detail for smoothness, one level at a time and then sharpness
+  slow = mix(slow, real, .04); if (++frames % 90 === 0 && frames > 150 && slow > 1 / 38 && choice === 'auto' && !document.hidden && (level !== 'low' || quality > .55)) { if (level === 'low') quality -= .15; else setLevel(level === 'high' ? 'medium' : 'low'); resize(); }
 }
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
@@ -978,5 +985,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; } }; // handy in the console
+window.lantern = { loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);
