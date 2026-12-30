@@ -40,6 +40,7 @@ export function makeTutorial({ $, touch, me, cam, fight, monsters, move, sound, 
     get done() { return read(); }, get at() { return i; },
     forget() { try { localStorage.removeItem(DONE); } catch {} },
     start(n = 0) { stage.classList.add('learn'); open(STEPS[n] ? n : 0); },
+    stop() { glow(false); i = -1; card.hidden = true; stage.classList.remove('learn'); look(); }, // unfinished: it goes on next time
     update(dt) { if (i < 0) return; if (rest) { if ((rest -= dt) <= 0) next(); return; } const s = STEPS[i]; if (s.hunt) guide(); if (s.done?.(dt)) tick(); },
   };
 }

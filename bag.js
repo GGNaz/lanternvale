@@ -8,11 +8,11 @@ const SHAPES = { // weapon pictures, tinted with the colour of the weapon
   wizard: c => `<path d="M8 43L29 19" stroke="#23150f" stroke-width="8" stroke-linecap="round"/><path d="M8 43L29 19" stroke="#a8703f" stroke-width="4" stroke-linecap="round"/><path d="M33 3l9 8-3 12-11 2-6-10z" fill="${c}" stroke="#23150f" stroke-width="2.200" stroke-linejoin="round"/><path d="M33 3l-2 13 8 7M31 16l-9-1" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.600"/>`,
 };
 const picture = (kind, id) => `<svg viewBox="0 0 48 48" aria-hidden="true">${SHAPES[kind](ITEMS[id].color)}</svg>`, percent = id => `+${Math.round(ITEMS[id].bonus * 100)}%`, money = n => n.toLocaleString('en-US');
-const short = n => n < 10000 ? money(n) : n < 1e6 ? Math.floor(n / 1000) + 'k' : (n / 1e6).toFixed(1) + 'M';
+const short = n => n < 100000 ? money(n) : n < 1e6 ? Math.floor(n / 1000) + 'k' : (n / 1e6).toFixed(1) + 'M';
 
-// fight.bag: ids of the weapons carried; fight.held: which of them is in hand, or -1; fight.gold fills one slot of its own
+// fight.bag: ids of the weapons carried; fight.held: which of them is in hand, or -1; gold is counted outside the bag
 export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
-  const panel = $('panel'), used = () => fight.bag.length + (fight.gold > 0 ? 1 : 0); let mode = '', pick = -1, sure = false, back = null;
+  const panel = $('panel'), used = () => fight.bag.length; let mode = '', pick = -1, sure = false, back = null;
   $('shopLogo').append(logo);
   const best = () => ITEMS[fight.bag[fight.held]]?.bonus ?? 0;
   function take(id) { // the caller has checked that there is room; a stronger weapon goes straight into the hand
@@ -21,9 +21,9 @@ export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
   function lose(i) { fight.bag.splice(i, 1); if (fight.held === i) fight.held = -1; else if (fight.held > i) fight.held--; pick = -1; }
   const tell = t => { $('panelSay').textContent = t; };
   function draw() {
-    const n = used(), full = n >= SLOTS; $('bagCount').textContent = `${n}/${SLOTS}`; $('bag').classList.toggle('full', full); $('bag').setAttribute('aria-label', `Bag, ${n} of ${SLOTS} slots used`);
-    if (!mode) return; const shop = mode === 'shop', k = kind(); panel.classList.toggle('shop', shop); $('panelTitle').textContent = shop ? '7 Evelyn' : 'Bag'; $('goods').hidden = !shop; $('panelCount').textContent = `${n} of ${SLOTS} slots`; $('purse').innerHTML = COIN + `<b>${money(fight.gold)}</b> gold`;
-    const cells = []; if (fight.gold > 0) cells.push(`<div class="slot coin" role="img" aria-label="${money(fight.gold)} gold">${COIN}<small>${short(fight.gold)}</small></div>`);
+    const n = used(), full = n >= SLOTS; $('coins').textContent = short(fight.gold); $('bagCount').textContent = `${n}/${SLOTS}`; $('bag').classList.toggle('full', full); $('bag').setAttribute('aria-label', `Bag, ${n} of ${SLOTS} slots used`);
+    if (!mode) return; const shop = mode === 'shop', k = kind(); panel.classList.toggle('shop', shop); $('panelTitle').textContent = shop ? '7 Evelyn' : 'Bag'; $('goods').hidden = !shop; $('panelCount').textContent = `${n} of ${SLOTS} slots`; $('purse').hidden = !shop; $('purse').innerHTML = COIN + `<b>${money(fight.gold)}</b> gold`;
+    const cells = [];
     fight.bag.forEach((id, i) => cells.push(`<button type="button" class="slot${i === fight.held ? ' held' : ''}" data-i="${i}" aria-pressed="${i === pick}" aria-label="${itemName(k, id)}, damage ${percent(id)}${i === fight.held ? ', in use' : ''}" style="--glow:${ITEMS[id].color}">${picture(k, id)}<small>${percent(id)}</small></button>`));
     while (cells.length < SLOTS) cells.push('<div class="slot"></div>'); $('slots').innerHTML = cells.join('');
     const id = fight.bag[pick], on = pick === fight.held; $('itemName').textContent = id ? itemName(k, id) : fight.bag.length ? 'Choose a weapon' : 'No weapons yet'; $('itemText').textContent = id ? `Damage ${percent(id)}${on ? ' · in use' : ''}` : fight.bag.length ? 'Select one to use it' + (shop ? ' or sell it.' : ' or throw it away.') : shop ? 'Buy one here, or win one from a boss.' : 'Win them from bosses or buy them at 7 Evelyn.';
@@ -33,7 +33,7 @@ export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
   function redraw(focus) { draw(); if (focus) panel.querySelector(focus)?.focus(); }
   function buy(id) {
     const price = ITEMS[id].price; if (fight.gold < price) { sound.fizzle(); tell(`You need ${money(price - fight.gold)} more gold.`); return; }
-    if (fight.bag.length + 1 + (fight.gold > price ? 1 : 0) > SLOTS) { sound.fizzle(); tell('Your bag is full. Sell something first.'); return; }
+    if (used() >= SLOTS) { sound.fizzle(); tell('Your bag is full. Sell something first.'); return; }
     fight.gold -= price; const better = take(id); sound.prize(); tell(`You bought the ${itemName(kind(), id)}.${better ? ' It is now in use.' : ''}`); redraw(`[data-buy=${id}]`);
   }
   $('goods').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) buy(b.dataset.buy); });
@@ -50,5 +50,5 @@ export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
   panel.addEventListener('keydown', e => { // keep the keyboard inside while it is open
     if (e.key !== 'Tab') return; const all = [...panel.querySelectorAll('button')].filter(b => b.offsetParent), a = all[0], z = all.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
   });
-  return { open, close, draw, take, used, hasRoom: () => used() < SLOTS, goldRoom: () => fight.gold > 0 || fight.bag.length < SLOTS, get mode() { return mode; } };
+  return { open, close, draw, take, used, hasRoom: () => used() < SLOTS, get mode() { return mode; } };
 }

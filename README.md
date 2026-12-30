@@ -29,7 +29,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 
 ## Characters
 
-Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and bag.
+Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** takes you back to this screen; everything is saved first, except loot still on the ground.
 
 | | Swordsman | Diwata Archer | Wizard |
 |---|---|---|---|
@@ -63,7 +63,7 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 Every monster drops gold coins, and higher levels drop more: about 6 gold at level 1, 26 at level 10 and 48 at level 20. Walk near the coins to collect them. Half the time a boss drops its weapon, made for the character you are playing. Otherwise it drops a pile of gold worth ten times as much as a normal monster's.
 
-All loot goes into the **Bag** (B), which has 10 slots. Gold takes one slot, however much you have. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
+Weapons go into the **Bag** (B), which has 10 slots. Gold is counted beside it and takes no slot. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
 
 **7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 

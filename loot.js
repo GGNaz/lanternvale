@@ -22,7 +22,7 @@ export const goldFor = (level, boss) => Math.round((4 + 2.2 * level) * rand(.9, 
 // what a boss drops: half the time its weapon, otherwise nothing here and a pile of gold instead
 export const prizeFor = (type, luck = Math.random()) => luck < .5 ? PRIZES.find(id => ITEMS[id].from === type) : null;
 
-export function makeLoot({ scene, surface, blocked, sound, fx, goldRoom, onGold, onWeapon, onFull }) {
+export function makeLoot({ scene, surface, blocked, sound, fx, onGold, onWeapon, onFull }) {
   const N = 140, REACH = 3.6, LIFE = 90, coins = Array.from({ length: N }, () => ({ value: 0 })), O = new THREE.Object3D(), at = new THREE.Vector3(); let next = 0, purse = 0, quiet = 0, time = 0;
   const disc = new THREE.LatheGeometry([[.001, .03], [.1, .03], [.115, .045], [.15, .045], [.16, .03], [.16, -.03], [.15, -.045], [.115, -.045], [.1, -.03], [.001, -.03]].map(p => new THREE.Vector2(...p)), 14).rotateX(Math.PI / 2);
   const heap = new THREE.InstancedMesh(disc, new THREE.MeshStandardMaterial({ color: '#ffc531', emissive: '#c97a10', emissiveIntensity: .55, metalness: .35, roughness: .35 }), N); heap.frustumCulled = false; heap.castShadow = true; heap.count = 0; scene.add(heap);
@@ -57,11 +57,10 @@ export function makeLoot({ scene, surface, blocked, sound, fx, goldRoom, onGold,
     }
   }
   function step(dt, me) {
-    const room = goldRoom(); let stuck = false;
+    let stuck = false;
     for (const c of coins) {
       if (!c.value) continue; c.age += dt; c.px = c.x; c.py = c.y; c.pz = c.z; const dx = me.p.x - c.x, dy = me.p.y + .9 - c.y, dz = me.p.z - c.z, d = Math.hypot(dx, dz);
-      if (!room && c.age > .55 && d < 1.6) stuck = true;
-      if (room && c.age > .55 && (c.pull || (d < REACH && Math.abs(dy) < 3))) { // nearby coins fly to the hero
+      if (c.age > .55 && (c.pull || (d < REACH && Math.abs(dy) < 3))) { // nearby coins fly to the hero
         c.pull = Math.min(30, c.pull + 34 * dt); const far = Math.hypot(d, dy), go = Math.min(far, c.pull * dt); if (far < .5 || go === far) { collect(c); sound.coin(); fx.spray(c.x, c.y, c.z, 2, '#ffd75a', 1.4, .16, .35, .5); continue; } c.x += dx / far * go; c.y += dy / far * go; c.z += dz / far * go; if (far > 14) c.pull = 0; continue;
       }
       if (c.age > LIFE) { c.value = 0; continue; }
@@ -81,5 +80,7 @@ export function makeLoot({ scene, surface, blocked, sound, fx, goldRoom, onGold,
     heap.count = n; if (n) heap.instanceMatrix.needsUpdate = true;
     for (const id of PRIZES) { const { on, age, float, halo, light } = stands[id]; if (!on) continue; const g = Math.min(1, age * 2.5); float.position.y = 1.3 + Math.sin(time * 2) * .1; float.rotation.y = time * 1.4; float.scale.setScalar(g * 1.45); halo.scale.setScalar(g * (1 + Math.sin(time * 3) * .06)); light.opacity = g * (.2 + Math.sin(time * 3) * .05); }
   }
-  return { drop, step, show, stands, get coins() { return coins; } };
+  // tidy up when the player leaves; coins already flying to the hero still count
+  function clear() { for (const c of coins) { if (c.pull) purse += c.value; c.value = 0; } if (purse) onGold(purse); purse = 0; for (const id of PRIZES) stands[id].on = stands[id].root.visible = false; }
+  return { drop, step, show, clear, stands, get coins() { return coins; } };
 }

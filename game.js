@@ -683,6 +683,7 @@ try {
 } catch {}
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
+  if (!playing) return; // something still in flight when the player left
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
   if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); loot.drop(h, kind); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
@@ -690,7 +691,7 @@ const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const spells = makeSpells({ surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
 const arts = makeArts({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
 const loot = makeLoot({ scene, surface, blocked: world.inside, sound, fx: spells.fx,
-  goldRoom: () => bag.goldRoom(), onFull() { sound.fizzle(); say('Your bag is full', 2500); },
+  onFull() { sound.fizzle(); say('Your bag is full', 2500); },
   onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+${n} gold`, 'gold'); },
   onWeapon(id) { if (!bag.hasRoom()) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${itemName(kind, id)}! Damage +${Math.round(ITEMS[id].bonus * 100)}%` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
 const shots = makeShots({ surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
@@ -803,13 +804,26 @@ function choose(k) {
   Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...s?.bag ?? []], held: s?.held ?? -1, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
-  picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
-  $('play').textContent = s ? `Continue at level ${s.level}` : 'Create'; if (k === 'sword' && !playing) fight.ready = 1.3; // shows the sword for a moment
+  picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
+  if (k === 'sword' && !playing) fight.ready = 1.3; // shows the sword for a moment
 }
+// a character that exists needs no name box: it can be continued or deleted
+function showSaved(asking = false) {
+  const s = saves[kind], known = !!s?.name; nameBox.hidden = known; $('saved').hidden = $('erase').hidden = !known; $('make').classList.toggle('asking', asking); if (known) nameBox.removeAttribute('aria-invalid');
+  if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, gold and weapons will be lost.` : `${s.name} · Level ${s.level} · ${s.gold.toLocaleString('en-US')} gold`;
+  $('erase').textContent = asking ? 'Yes, delete' : 'Delete'; $('play').textContent = asking ? 'Keep' : known ? 'Continue' : 'Create';
+  picks.forEach(p => { const o = saves[p.value], el = p.parentNode.querySelector('span'); el.dataset.about ??= el.textContent; el.textContent = o?.name ? `${o.name}, level ${o.level}` : el.dataset.about; });
+}
+$('erase').addEventListener('click', () => {
+  if (!$('make').classList.contains('asking')) { showSaved(true); $('play').focus(); return; }
+  const name = saves[kind].name; delete saves[kind]; if (saves.last === kind) delete saves.last; keep(); try { localStorage.removeItem('lanternvale-hero'); } catch {} // the oldest kind of save would bring the swordsman back
+  nameBox.dataset.typed = ''; choose(kind); $('hint').textContent = `${name} was deleted.`; if (!touch) nameBox.focus();
+});
 picks.forEach(p => p.addEventListener('change', () => choose(p.value)));
 nameBox.addEventListener('input', () => { nameBox.dataset.typed = nameBox.value; nameBox.removeAttribute('aria-invalid'); });
 nameBox.addEventListener('blur', () => setTimeout(resize, 250));
 function create() {
+  if ($('make').classList.contains('asking')) return showSaved();
   const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; nameBox.focus(); return; }
   nameBox.blur(); sound.begin(); if (touch && !document.fullscreenElement) fullscreen(true); enter(name);
 }
@@ -817,10 +831,17 @@ const move = { x: 0, y: 0, sprint: false }; // what the player is asking for
 let lesson = 0; // where to pick the tutorial up after the page was updated
 const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound, kind: () => kind, onEnd(skipped) { if (skipped) hintKeys(); else { say('You are ready. Spend your loot at 7 Evelyn!', 5000); sound.levelUp(); } } });
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
-function enter(name) { heroName = name; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
+function enter(name) { heroName = name; nameBox.dataset.typed = ''; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
-function hintKeys() { $('keys').hidden = false; setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
+function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+// back to the start screen to pick, create or delete a character
+function leave() {
+  if (!playing) return; loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
+  me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
+  hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; choose(kind); $('play').focus();
+}
+$('leave').addEventListener('click', leave);
+let keysTimer; function hintKeys() { $('keys').hidden = false; $('keys').style.opacity = ''; clearTimeout(keysTimer); keysTimer = setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
 const showSound = () => { $('sound').lastElementChild.textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
 const flipSound = () => { sound.toggle(); showSound(); }; showSound();
 $('sound').addEventListener('click', e => { e.currentTarget.blur(); flipSound(); });
