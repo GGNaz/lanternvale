@@ -28,7 +28,7 @@ Bright red names and crowns belong to monsters. Yellow is for buttons and reward
 - Same proportions for everyone: about 1.8 m tall, hips at 0.88 m, head slightly large (about 0.35 m wide), big readable eyes, sturdy hands and boots.
 - Joints: hips, chest, head, and two for each arm and leg. `pose()` in `game.js` moves them all, so a new figure walks without extra work.
 - Villagers come from the wardrobe in `folk.js`: hair, hat and clothes are mixed by name. Add new clothes there so everyone can wear them.
-- Each playable class needs its own outline from behind: broad shoulder plates, wings and tail, or a tall hat.
+- Each playable class needs its own outline from behind: broad shoulder plates, long hair with a quiver and bow, or a tall hat.
 
 ## Monsters
 

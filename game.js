@@ -557,7 +557,6 @@ function pose(p, phase, pace, air, wade, t, dt) {
   p.hips.position.y = .88 + (air || wade ? 0 : Math.abs(Math.cos(phase)) * .075 * amp - amp * .045);
   p.chest.rotation.x += (pace * .26 + (wade ? .2 : 0) - p.chest.rotation.x) * k; p.chest.rotation.y += (Math.sin(phase) * .13 * amp - p.chest.rotation.y) * k;
   p.head.rotation.x = -p.chest.rotation.x * .7; p.chest.scale.y = 1 + Math.sin(t * 1.7) * .008;
-  p.tail.forEach((o, i) => { o.rotation.x = (i ? .05 : .62) + pace * (i ? .06 : .5) + Math.sin(t * (3 + pace * 6) - i) * .06; o.rotation.z = Math.sin(t * 2.2 - i * .8) * (.05 + pace * .06); });
   p.scarf.forEach(([o, i, s]) => { o.rotation.x = (i ? .03 : .12) + pace * (i ? .06 : 1.25) + Math.sin(t * (2.5 + pace * 9) - i * .9 + s) * (.04 + pace * .13); o.rotation.z = s * (i ? 0 : .12) + Math.sin(t * 2 - i + s) * .04; });
 }
 // the three characters a player can create; nimble: how much of her speed she keeps while attacking

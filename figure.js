@@ -46,18 +46,14 @@ function face(mood, look, size) {
       const top = mood === 'fierce' ? -28 : -39;
       g.beginPath(); g.moveTo(-46, 4); g.quadraticCurveTo(-26, top, 8, top + 2); g.quadraticCurveTo(44, top + 8, 50, 2); g.quadraticCurveTo(38, 44, 2, 44); g.quadraticCurveTo(-34, 42, -46, 4); g.closePath(); g.fillStyle = '#fffdf6'; g.fill(); g.save(); g.clip();
       const ir = g.createLinearGradient(0, -44, 0, 44); ir.addColorStop(0, look.eyes[0]); ir.addColorStop(.55, look.eyes[1]); ir.addColorStop(1, look.eyes[2]); g.fillStyle = ir; g.beginPath(); g.ellipse(0, 0, 30, 42, 0, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#0d2b42'; g.stroke();
-      g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, look.cat ? 7 : 13, look.cat ? 27 : 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
+      g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, 13, 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
       g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11, -16, 9, 12, 0, 0, 7); g.fill(); g.beginPath(); g.arc(s * 12, 20, 5.5, 0, 7); g.fill(); g.restore();
-      line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32); if (look.cat) { line(8, '#3a1d1c', 44, 0, 58, -6, 66, -22); line(6, '#3a1d1c', 34, -14, 48, -22, 54, -36); }
+      line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32); if (look.lashes) { line(8, '#3a1d1c', 44, 0, 58, -6, 66, -22); line(6, '#3a1d1c', 34, -14, 48, -22, 54, -36); }
     }
     if (look.man) mood === 'fierce' ? line(32, look.brow, -56, -44, -10, -76, 62, -80) : line(28, look.brow, -52, -80, 4, -108, 62, -74); else if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
     g.restore();
   }
-  if (look.cat) { // a small cat's mouth with one fang, and markings on the cheeks
-    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) line(8, '#8a5232aa', 256 + s * 196, 296 + i * 24, 256 + s * 172, 300 + i * 22, 256 + s * 152, 310 + i * 18);
-    if (mood === 'fierce') { g.fillStyle = '#6d2320'; g.beginPath(); g.moveTo(224, 366); g.quadraticCurveTo(256, 380, 288, 366); g.quadraticCurveTo(280, 408, 256, 408); g.quadraticCurveTo(232, 408, 224, 366); g.fill(); }
-    line(6, '#8d3f31', 218, 362, 236, 384, 256, 366, 276, 384, 294, 362); g.fillStyle = '#fffdf6'; for (const x of mood === 'fierce' ? [234, 278] : [278]) { g.beginPath(); g.moveTo(x - 7, 374); g.lineTo(x + 7, 373); g.lineTo(x, 391); g.fill(); }
-  } else if (look.man) { // a wide, warm grin; the nose is modelled
+  if (look.man) { // a wide, warm grin; the nose is modelled
     const w = mood === 'fierce' ? 52 : 68, top = 366, low = mood === 'fierce' ? 404 : 398, lips = () => { g.beginPath(); g.moveTo(256 - w, top); g.quadraticCurveTo(256, top + 14, 256 + w, top); g.quadraticCurveTo(256 + w * .6, low + 8, 256, low + 8); g.quadraticCurveTo(256 - w * .6, low + 8, 256 - w, top); g.closePath(); };
     lips(); g.fillStyle = '#6d2320'; g.fill(); g.save(); g.clip(); g.fillStyle = '#fffaf0'; g.fillRect(180, 350, 152, 42); g.restore(); lips(); g.lineWidth = 6; g.strokeStyle = '#6b3226'; g.stroke();
     g.save(); lips(); g.clip(); for (const x of [-48, -29, -10, 10, 29, 48]) line(2.5, '#cdb99a', 256 + x, 360, 256 + x, 376, 256 + x, 392); g.restore();

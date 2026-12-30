@@ -1,12 +1,12 @@
-// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in swordsman.js, the archer in cat.js.
+// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in swordsman.js, the archer in archer.js.
 import * as THREE from 'three';
 import { makeFigure, v3 } from './figure.js';
 import { SWORDSMAN, makeSwordsman } from './swordsman.js';
-import { CAT, makeCat } from './cat.js';
+import { ARCHER, makeArcher } from './archer.js';
 
 const SKIN = '#f3bf96', GOLD = '#ffc53d', STEEL = '#dce6ee';
 const LOOKS = {
-  sword: SWORDSMAN, archer: CAT,
+  sword: SWORDSMAN, archer: ARCHER,
   wizard: { fur: ['#d3c9ee'], cloth: ['#6a3a94', '#4650a3'], skin: SKIN, HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'] },
 };
 
@@ -91,13 +91,13 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
     flame = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ffd77a' })); flame.scale.set(.04, .06, .04); lamp.add(flame);
     const halo = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ff9f38', transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(2.4); flame.add(halo);
   }
-  return { head, mood, skirts, tail: [], scarf, A, L, staff, flame };
+  return { head, mood, skirts, scarf, A, L, staff, flame };
 }
 
 export function makeHero(scene, type = 'sword') {
   const look = LOOKS[type], wizard = type === 'wizard', archer = type === 'archer';
   const kit = makeFigure(look), { root, hips, chest, S } = kit;
-  const { head, mood, skirts, tail = [], scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, light, wings, ears } = (wizard ? makeWizard : archer ? makeCat : makeSwordsman)(kit);
+  const { head, mood, skirts, scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, light } = (wizard ? makeWizard : archer ? makeArcher : makeSwordsman)(kit);
 
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(shine ?? S, edgeMat); glint.visible = false; blade?.add(glint);
 
@@ -177,12 +177,10 @@ export function makeHero(scene, type = 'sword') {
     q1.copy(hips.quaternion).multiply(chest.quaternion).multiply(A[1][0].quaternion).multiply(A[1][1].quaternion).multiply(A[1][2].quaternion).invert(); q2.setFromEuler(eul.set(1.12, 0, -.32)); qAim.setFromEuler(eul.set(-high, 0, -.12)); bow.quaternion.copy(q1).multiply(q2.slerp(qAim, up));
     string(.15 + .37 * pull, pull > .05);
     const l = L.map(q => q[0].rotation.x); skirts[0].rotation.x = Math.min(0, ...l) * .8; skirts[1].rotation.x = Math.max(0, ...l) * .7;
-    tail.forEach((o, i) => { o.rotation.x = i ? (i < 4 ? .1 : .34) + Math.sin(t * 1.9 - i * .5) * .07 : .75 + Math.sin(t * 1.3) * .06; o.rotation.z = Math.sin(t * 1.6 - i * .55) * (.06 + i * .018); });
-    wings.forEach(([w, s, roll], i) => { const f = Math.sin(t * (cast ? 22 : 3.2) - (i & 1) * .6) * (cast ? .4 : .14); w.rotation.set(-.35, s * (.5 + f), -s * roll); }); ears.forEach((e, i) => { const n = Math.sin(t * .9 + i * 2.1); e.rotation.z = (i ? -1 : 1) * (.3 + (n > .96 ? (n - .96) * 7 : 0) + (cast || swing ? .18 : 0)); });
     express(swing || cast, t, dt);
   }
   function express(busy, t, dt) {
     blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const feel = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; mood(feel);
   }
-  return { root, hips, chest, head, L, A, tail, scarf, act, rest, wear };
+  return { root, hips, chest, head, L, A, scarf, act, rest, wear };
 }

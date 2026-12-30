@@ -49,5 +49,5 @@ export function makePerson(scene, { skin = '#f0bd92', hair = '#3c2a21', top, tri
     const f = new THREE.SphereGeometry(1, 12, 8), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (.066 + .008 * z), Math.max(-.036, p.getY(i) * (.062 - .014 * z)), z * .122); } f.computeVertexNormals(); part(b, f, HIDE, 0, -.4, .035); part(b, turned([[.07, 0], [.072, .012], [.068, .02]], 1, 1.66), DARK, 0, -.442, .035); return [a, b];
   });
   kit.fuse(); scene.add(root); let blink = 1 + Math.random() * 3;
-  return { root, hips, chest, head, L, A, tail: [], scarf: [], express(dt) { blink -= dt; if (blink < -.12) blink = 2 + Math.random() * 3; mood(blink < 0 ? 'blink' : 'calm'); } };
+  return { root, hips, chest, head, L, A, scarf: [], express(dt) { blink -= dt; if (blink < -.12) blink = 2 + Math.random() * 3; mood(blink < 0 ? 'blink' : 'calm'); } };
 }

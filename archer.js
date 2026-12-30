@@ -1,13 +1,12 @@
-// The archer: a diwata, half woman and half cat. Long dark hair, a crown of leaves and sampaguita, leaf wings and a bow of living wood.
+// The archer: a young woman of the forest. Long dark hair, a crown of leaves and sampaguita, leather boots and a bow of living wood.
 import * as THREE from 'three';
-import { tuft, fringe, plate, strap } from './swordsman.js';
+import { strap } from './swordsman.js';
 
-const SKIN = '#d8a077', HAIR = '#4b332f', STREAK = '#a8683a', FUR = '#b9763f', STRIPE = '#5b382b', CREAM = '#f1dfbd', GREEN = '#2f7a4b', DEEP = '#1f5238', LEAF = '#6fae3f', LEAF2 = '#a5cf55', GOLD = '#ffc53d', HIDE = '#7a4a2c', DARK = '#4a2d1f', WHITE = '#fffaf0', PINK = '#e58f8a', WOOD = '#7d5230', CLAW = '#3a2a2c';
-export const CAT = { fur: [HAIR, STREAK, FUR, STRIPE, CREAM], cloth: [GREEN, DEEP, LEAF, LEAF2], metal: [], skin: SKIN, brow: '#4b332f', eyes: ['#1d6b3c', '#58b83f', '#f0ea6a'], cat: true };
+const SKIN = '#d8a077', HAIR = '#4b332f', STREAK = '#a8683a', CREAM = '#f1dfbd', GREEN = '#2f7a4b', DEEP = '#1f5238', LEAF = '#6fae3f', LEAF2 = '#a5cf55', GOLD = '#ffc53d', HIDE = '#7a4a2c', DARK = '#4a2d1f', WHITE = '#fffaf0', WOOD = '#7d5230';
+export const ARCHER = { fur: [HAIR, STREAK], cloth: [GREEN, DEEP, LEAF, LEAF2], metal: [], skin: SKIN, brow: '#4b332f', eyes: ['#1d6b3c', '#58b83f', '#f0ea6a'], lashes: true };
 
-export function makeCat({ grp, part, turned: smooth, lock, join, soft, S: ball, wearFace, hips, chest }) {
-  const PI = Math.PI, S = new THREE.SphereGeometry(1, 12, 9), ring = (r, t) => new THREE.TorusGeometry(r, t, 5, 20), turned = (p, sx, sz, from, sweep) => smooth(p, sx, sz, from, sweep, 2, 22), cone = (w, h) => new THREE.ConeGeometry(w, h, 8);
-  const fluff = (p, list, c) => { part(p, join(list), c).children[0].visible = false; };
+export function makeArcher({ grp, part, turned: smooth, lock, join, soft, S: ball, wearFace, hips, chest }) {
+  const PI = Math.PI, S = new THREE.SphereGeometry(1, 12, 9), ring = (r, t) => new THREE.TorusGeometry(r, t, 5, 20), turned = (p, sx, sz, from, sweep) => smooth(p, sx, sz, from, sweep, 2, 22);
   // a pointed leaf, stalk at the origin, growing along +y
   const leafShape = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(.5, .32, 0, 1); s.quadraticCurveTo(-.5, .32, 0, 0); return s; })(), LEAFG = new THREE.ExtrudeGeometry(leafShape, { depth: .05, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -.025);
   const leaf = (len, lean, turn, x, y, z, roll = 0) => LEAFG.clone().scale(len, len, len).rotateZ(roll).rotateX(lean).rotateY(turn).translate(x, y, z);
@@ -40,12 +39,7 @@ export function makeCat({ grp, part, turned: smooth, lock, join, soft, S: ball, 
   const skull = new THREE.SphereGeometry(1, 40, 28), P = skull.attributes.position;
   for (let i = 0; i < P.count; i++) { let x = P.getX(i) * .174, y = P.getY(i) * .194, z = P.getZ(i) * .174; const t = Math.max(0, -y / .194); x *= 1 - .36 * t ** 1.9; z *= z < 0 ? 1 - .4 * t : 1 - .18 * t ** 2.4; P.setXYZ(i, x, y, z); }
   skull.computeVertexNormals(); part(head, skull, SKIN, 0, .2, 0); const mood = wearFace(head, skull);
-  part(head, S, PINK, 0, .15, .176, .3, 0, 0, .016, .0105, .012).children[0].visible = false; // a cat's nose
-  for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) part(head, new THREE.CylinderGeometry(.0009, .0024, .13, 5).translate(0, .065, 0), CREAM, s * .075, .128 - i * .014, .148, .25, 0, -s * (1.42 + i * .15)).children[0].visible = false; } // whiskers
-  const ears = [-1, 1].map(s => {
-    const e = grp(head, s * .112, .375, .0); e.rotation.set(-.04, s * .28, -s * .3); e.scale.setScalar(1.35); part(e, cone(.078, .19), HAIR, 0, .07, 0, 0, 0, 0, 1, 1, .5); part(e, cone(.053, .145), PINK, 0, .06, .024, 0, 0, 0, 1, 1, .36).children[0].visible = false;
-    fluff(e, [tuft(.016, .075, .1, 0, -.018, .012, .036), tuft(.016, .09, .05, 0, .008, .006, .038), tuft(.014, .06, 0, s * .4, s * .034, .01, .03)], CREAM); part(e, ring(.017, .0045), GOLD, s * .058, .055, .006, 0, 1.2, 0); return e;
-  });
+  part(head, S, SKIN, 0, .168, .174, -.3, 0, 0, .016, .018, .017).children[0].visible = false;
 
   // hair: long, dark and smooth to the waist, with amber streaks and two thin braids
   const dark = [new THREE.SphereGeometry(1, 30, 20, 0, 6.2832, 0, 1.85).rotateX(-.66).scale(.189, .2, .192).translate(0, .216, -.016)], pale = [];
@@ -61,34 +55,25 @@ export function makeCat({ grp, part, turned: smooth, lock, join, soft, S: ball, 
   part(head, join(wreath[0]), LEAF); part(head, join(wreath[1]), LEAF2); part(head, new THREE.TorusGeometry(.2, .009, 6, 30), WOOD, 0, .336, -.006, PI / 2 + .1);
   for (const [a, r] of [[0, .03], [.42, .024], [-.42, .024], [1.25, .034], [1.55, .024], [-1.35, .028], [2.5, .026], [-2.5, .026]]) bloom(head, Math.sin(a) * .213, .345 + Math.cos(a) * .02, Math.cos(a) * .213 - .006, r, a);
 
-  // ── a long, ringed tail
-  const tail = []; { let p = grp(hips, 0, -.03, -.14); for (let i = 0; i < 9; i++) { p = grp(p, 0, i ? -.088 : 0, 0); const c = i > 6 ? CREAM : i % 2 ? STRIPE : FUR, r = .036 + Math.sin(i / 8 * 2.6) * .012; part(p, new THREE.CapsuleGeometry(r, .07, 3, 10), c, 0, -.045, 0); fluff(p, fringe(7, r * .8, r * .8, -.05, .018, .06, 2.95), c); tail.push(p); } fluff(p, [tuft(.03, .1, PI, 0, 0, -.08, 0)], CREAM); }
-
-  // ── wings: four glowing leaves
-  const glow = new THREE.MeshBasicMaterial({ color: '#b8ff8a', transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), flat = new THREE.ShapeGeometry(leafShape, 8), vein = new THREE.MeshBasicMaterial({ color: '#f3ffd0', transparent: true, opacity: .75, depthWrite: false, blending: THREE.AdditiveBlending });
-  const wings = []; for (const s of [-1, 1]) for (const [len, roll] of [[.58, 1], [.42, 1.9]]) { const w = new THREE.Group(); w.position.set(s * .045, .36, -.135); const m = new THREE.Mesh(flat, glow), v = new THREE.Mesh(new THREE.ConeGeometry(.012, .92, 4).translate(0, .46, 0), vein); m.scale.set(len * 1.1, len, 1); v.scale.set(1, len, 1); w.add(m, v); chest.add(w); wings.push([w, s, roll]); }
-
-  // ── arms: bare shoulders under the leaves, a bracer each, furred hands with small claws
+  // ── arms: bare shoulders under the leaves, a bracer each, bare hands
   const arm = s => {
     const a = grp(chest, s * .2, .405, 0), b = grp(a, 0, -.25, 0); a.rotation.order = 'YXZ';
     part(a, turned([[.032, -.262], [.037, -.2], [.043, -.13], [.047, -.04], [.026, .035]]), SKIN); const cap = [0, 1, 2, 3, 4].map(i => leaf(.15, 2.55 - Math.abs(i - 2) * .06, s * PI / 2 + (i - 2) * .5, Math.sin(s * PI / 2 + (i - 2) * .5) * .02, .05, Math.cos(s * PI / 2 + (i - 2) * .5) * .03)); part(a, join(cap.filter((_, i) => i % 2)), LEAF2); part(a, join(cap.filter((_, i) => !(i % 2))), LEAF); part(a, ring(.043, .007), GOLD, 0, -.16, 0, PI / 2);
     part(b, turned([[.026, -.26], [.031, -.2], [.041, -.08], [.038, -.01], [.018, .03]]), SKIN); part(b, turned([[.034, -.225], [.037, -.2], [.048, -.09], [.046, -.06]]), HIDE); for (const y of [-.066, -.22]) part(b, ring(y < -.1 ? .036 : .047, .006), GOLD, 0, y, 0, PI / 2); part(b, join([0, 1, 2].map(i => leaf(.09, 2.9, s * (.9 + i * .7), Math.sin(s * (.9 + i * .7)) * .047, -.07, Math.cos(s * (.9 + i * .7)) * .047))), LEAF);
-    fluff(b, fringe(9, .029, .031, -.235, .014, .045, 2.85), FUR);
-    const h = grp(b, 0, -.28, 0); part(h, S, FUR, 0, .0, 0, 0, 0, 0, .024, .038, .034); for (let i = 0; i < 4; i++) { const z = -.024 + i * .016, y = -.027 - (i === 1 || i === 2 ? .004 : 0); part(h, S, SKIN, -s * .014, y, z, 0, 0, -s * .4, .015, .025, .0092); part(h, cone(.0045, .018), CLAW, -s * .025, y - .024, z, 0, 0, PI - s * .5).children[0].visible = false; } part(h, S, SKIN, -s * .011, .003, .038, .5, 0, 0, .0105, .025, .0105); return [a, b, h];
+    const h = grp(b, 0, -.28, 0); part(h, S, SKIN, 0, .0, 0, 0, 0, 0, .024, .038, .034); for (let i = 0; i < 4; i++) { const z = -.024 + i * .016, y = -.027 - (i === 1 || i === 2 ? .004 : 0); part(h, S, SKIN, -s * .014, y, z, 0, 0, -s * .4, .015, .025, .0092); } part(h, S, SKIN, -s * .011, .003, .038, .5, 0, 0, .0105, .025, .0105); return [a, b, h];
   };
-  // ── legs: green leggings, leather wraps, and bare cat's paws
+  // ── legs: green leggings, and laced leather boots
   const leg = s => {
     const a = grp(hips, s * .086, -.03, 0), b = grp(a, 0, -.41, 0);
     part(a, turned([[.054, -.45], [.068, -.36], [.084, -.2], [.092, -.06], [.05, .04]]), DEEP); part(b, turned([[.05, -.2], [.066, -.07], [.058, .03]]), DEEP); part(b, turned([[.044, -.36], [.05, -.3], [.066, -.16], [.071, -.07], [.066, -.045]]), HIDE);
     for (const [y, r] of [[-.06, .071], [-.34, .049]]) part(b, ring(r, .007), GOLD, 0, y, 0, PI / 2); for (const [y, r] of [[-.13, .07], [-.2, .063], [-.27, .056]]) part(b, ring(r, .007), DARK, 0, y, 0, PI / 2 + (y * 10 % 2) * .15); part(b, join([-1, 0, 1].map(i => leaf(.12, .32, i * .6, Math.sin(i * .6) * .066, -.075, Math.cos(i * .6) * .066))), LEAF);
-    part(b, turned([[.044, -.41], [.04, -.37], [.047, -.33]]), FUR); fluff(b, fringe(10, .043, .043, -.35, .018, .055, 2.8), FUR);
-    const f = new THREE.SphereGeometry(1, 16, 11), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (.052 + .012 * z), Math.max(-.032, p.getY(i) * (.05 - .008 * z)), z * .105); } f.computeVertexNormals(); part(b, f, FUR, 0, -.408, .035);
-    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * .027, z = .132 - Math.abs(i - 1.5) * .009; part(b, S, CREAM, x, -.42, z, 0, 0, 0, .0165, .019, .026); part(b, cone(.0055, .022), CLAW, x, -.426, z + .028, 1.85).children[0].visible = false; } return [a, b];
+    part(b, turned([[.05, -.41], [.046, -.36], [.05, -.32]]), HIDE);
+    const f = new THREE.SphereGeometry(1, 16, 11), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (.052 + .012 * z), Math.max(-.032, p.getY(i) * (.05 - .008 * z)), z * .105); } f.computeVertexNormals(); part(b, f, HIDE, 0, -.408, .035); part(b, turned([[.056, 0], [.059, .01], [.055, .018]], 1, 1.75), DARK, 0, -.444, .035); return [a, b];
   };
   const A = [arm(-1), arm(1)], L = [leg(-1), leg(1)];
 
   // ── quiver of light arrows across the back
-  const quiver = grp(chest, -.075, .25, -.165); quiver.rotation.set(-.18, 0, .5); part(quiver, turned([[.034, -.2], [.046, -.18], [.052, .16], [.046, .165]]), HIDE); for (const y of [-.17, .02, .15]) part(quiver, ring(.051, .007), GOLD, 0, y, 0, PI / 2); part(quiver, join([0, 1, 2, 3].map(i => leaf(.1, .25, i * 1.57, Math.sin(i * 1.57) * .047, .1, Math.cos(i * 1.57) * .047))), LEAF);
+  const quiver = grp(chest, -.07, .24, -.262); quiver.rotation.set(-.18, 0, .5); part(quiver, turned([[.034, -.2], [.046, -.18], [.052, .16], [.046, .165]]), HIDE); for (const y of [-.17, .02, .15]) part(quiver, ring(.051, .007), GOLD, 0, y, 0, PI / 2); part(quiver, join([0, 1, 2, 3].map(i => leaf(.1, .25, i * 1.57, Math.sin(i * 1.57) * .047, .1, Math.cos(i * 1.57) * .047))), LEAF);
   const shaft = new THREE.MeshBasicMaterial({ color: '#e9ffb8' }); for (const [x, z, r] of [[-.02, .01, .1], [.02, .012, -.1], [0, -.02, 0]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .2, 5), shaft); m.position.set(x, .22, z); m.rotation.z = r; quiver.add(m); for (const q of [0, 1.57]) part(quiver, LEAFG, LEAF2, x - r * .06, .24, z, 0, q, r, .09, .085, .05); }
   part(chest, strap([[.13, .43, .06], [.075, .36, .142], [-.02, .24, .148], [-.11, .12, .105], [-.15, .06, .02]], .013, .006), HIDE);
 
@@ -107,5 +92,5 @@ export function makeCat({ grp, part, turned: smooth, lock, join, soft, S: ball, 
     cord.forEach((m, i) => { from.set(0, TIP[1] * (i ? 1 : -1), TIP[2]); mark.set(0, 0, -nock); m.position.copy(from).add(mark).multiplyScalar(.5); mark.sub(from); m.scale.y = mark.length(); m.quaternion.setFromUnitVectors(UP, mark.normalize()); });
     dart.visible = loaded; dart.position.z = -nock;
   }
-  return { head, mood, skirts, tail, A, L, bow, string, light, wings, ears };
+  return { head, mood, skirts, A, L, bow, string, light };
 }

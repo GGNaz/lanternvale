@@ -31,7 +31,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 
 Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, gold and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** takes you back to this screen; everything is saved first, except loot still on the ground.
 
-| | Swordsman | Diwata Archer | Wizard |
+| | Swordsman | Archer | Wizard |
 |---|---|---|---|
 | Health at level 1 | 110 | 90 | 85 |
 | Attack | Longsword, up close | Arrows of light, from a distance and on the move | Staff sparks, from a distance |
@@ -96,7 +96,7 @@ Each comes as a blade, bow or staff. Gold and the bag are saved for each charact
 - `hero.js`: the wizard, and how all three characters move
 - `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
-- `cat.js`: the archer, a cat diwata
+- `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
 - `loot.js`: gold, weapons and picking them up
 - `bag.js`: the bag, and buying and selling
