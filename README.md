@@ -99,9 +99,9 @@ The jeepney also travels between two maps. Choose one at the top of the fare boa
 | Map | Needs | Fare | Monsters |
 |---|---|---|---|
 | Lanternvale | nothing | free ride back | level 1 to 25 |
-| Araw Desert | level 20 | ₱60 | tiyanaks and tikbalangs, level 22 to 30 |
+| Sunfall Wastes | level 20 | ₱60 | tiyanaks and tikbalangs, level 22 to 30 |
 
-Araw Desert has dunes, red mesas, cactus and lizards, with the Stone Arch to the west, the Cactus Garden to the east and Red Canyon to the north. If you are beaten there, you wake at its jeepney stop. Every new visit to the game starts in Lanternvale.
+Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to the west, the Cactus Garden to the east and Red Canyon to the north. If you are beaten there, you wake at its jeepney stop. Every new visit to the game starts in Lanternvale.
 
 ## Files
 
@@ -115,7 +115,7 @@ Araw Desert has dunes, red mesas, cactus and lizards, with the Stone Arch to the
 - `folk.js`: the villagers and their wardrobe
 - `jeepney.js`: the jeepney, its painted sides, and the terminal
 - `route.js`: stops, roads and fares, with no drawing in it
-- `desert.js`: Araw Desert: its layout, dunes, mesas and plants
+- `desert.js`: Sunfall Wastes: its layout, dunes, mesas and plants
 - `tests/desert.test.mjs`: desert checks, run with `node --test tests/desert.test.mjs`
 - `ride.js`: paying, driving, getting on and off
 - `tests/route.test.mjs`: route and fare checks, run with `node --test tests/route.test.mjs`

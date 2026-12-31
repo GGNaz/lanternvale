@@ -1,7 +1,7 @@
-// Araw Desert, the second map: dunes, red mesas, cactus and a road from the jeepney stop to Red Canyon.
+// Sunfall Wastes, the second map: dunes, red mesas, cactus and a road from the jeepney stop to Red Canyon.
 // It lies in the same world as Lanternvale, too far away to be seen, so fighting, loot and physics need nothing special here.
 // The first half is only numbers, so it also runs under Node (see tests/).
-export const DESERT = { x: 3000, name: 'Araw Desert', level: 20, fare: 60 }, inDesert = x => x > DESERT.x / 2;
+export const DESERT = { x: 3000, name: 'Sunfall Wastes', level: 20, fare: 60 }, inDesert = x => x > DESERT.x / 2;
 export const STOP = { x: DESERT.x + 4.5, z: 146, face: Math.PI }, SPAWN = { x: DESERT.x + 6.6, z: 144 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // from here on u and v are metres from the middle of the desert; -v is north
@@ -11,7 +11,7 @@ const PATHS = [
   [[-8, 70], [-52, 52], [-104, 22]], [[6, 25], [58, 6], [112, -16]],
 ];
 export const ARRIVE = [[0, 212], [0, 176], [4.5, 160], [4.5, 146]], DEPART = [[4.5, 146], [4.5, 134], [12, 125], [21, 133], [20, 150], [8, 166], [0, 176], [0, 212]];
-export const SIGHTS = [['Araw Desert Stop', 12, 146, 16, 'jeep'], ['Stone Arch', -104, 22, 22], ['Cactus Garden', 112, -18, 30], ['Red Canyon', 0, -140, 36]].map(([n, u, v, ...o]) => [n, DESERT.x + u, v, ...o]);
+export const SIGHTS = [['Sunfall Wastes Stop', 12, 146, 16, 'jeep'], ['Stone Arch', -104, 22, 22], ['Cactus Garden', 112, -18, 30], ['Red Canyon', 0, -140, 36]].map(([n, u, v, ...o]) => [n, DESERT.x + u, v, ...o]);
 export function road(u, v) {
   let best = 1e9; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], dx = p[i][0] - a, dz = p[i][1] - b, t = clamp(((u - a) * dx + (v - b) * dz) / (dx * dx + dz * dz), 0, 1); best = Math.min(best, Math.hypot(u - a - dx * t, v - b - dz * t)); }
   return best;

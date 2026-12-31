@@ -644,7 +644,7 @@ const props = (() => {
 
 await part(.75, 'Warming the desert sand…');
 
-// ───────── Araw Desert, the second map ─────────
+// ───────── Sunfall Wastes, the second map ─────────
 const desert = buildDesert({ THREE, KIND, painted, leafy, landscape, Batch, LiteBatch, scene, ground, world, scatter, beast, makePerson, buildStop, size: SIZE, half: HALF, cell: CELL, n: N, heights: sands, tex: 512 }); folk.push(desert.guide);
 // the light and the air of the map the player is in
 let there = null;

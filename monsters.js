@@ -13,7 +13,7 @@ const CAMPS = [[20, 116, 3, 1], [46, 104, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3
   [112, 96, 4, 10, 'tiyanak'], [146, 66, 3, 11, 'tiyanak'], [-132, 118, 3, 20, 'tikbalang'], [-165, 70, 3, 21, 'tikbalang'],
   [62, -38, 3, 13, 'shokoy'], [92, -50, 3, 14, 'shokoy'], [-70, -57, 3, 15, 'shokoy'], [152, -58, 3, 16, 'shokoy'],
   ...[[-42, 26, 3, 22, 'tiyanak'], [44, 32, 3, 22, 'tiyanak'], [-104, 98, 3, 23, 'tiyanak'], [-92, -8, 4, 24, 'tiyanak'], [92, 14, 3, 24, 'tikbalang'], [-34, -66, 3, 25, 'tikbalang'], [34, -84, 3, 26, 'tiyanak'],
-    [112, -66, 4, 27, 'tikbalang'], [-100, -92, 3, 28, 'tikbalang'], [8, -172, 3, 30, 'tikbalang']].map(([u, v, ...o]) => [DESERT.x + u, v, ...o])]; // Araw Desert, for heroes from level 20
+    [112, -66, 4, 27, 'tikbalang'], [-100, -92, 3, 28, 'tikbalang'], [8, -172, 3, 30, 'tikbalang']].map(([u, v, ...o]) => [DESERT.x + u, v, ...o])]; // Sunfall Wastes, for heroes from level 20
 const TIYANAK = { body: '#b9b3c0', core: '#ff5a3c', size: 1.15, hp: 36, top: 1.45, speed: 4.3, sight: 10, reach: 1.9 }, TIKBALANG = { body: '#4d4c58', core: '#8db545', size: 1.25, hp: 42, top: 2.2, speed: 6.6, sight: 13, reach: 3.6 };
 // sink: how deep the feet hang below the surface while swimming
 const SHOKOY = { body: '#2fa866', core: '#bdf5e6', size: 1.4, hp: 40, top: 2.05, sink: .8, speed: 3, sight: 11, reach: 2.2 };
