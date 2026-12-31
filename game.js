@@ -21,6 +21,8 @@ import { makeJeep, buildTerminal, buildStop } from './jeepney.js';
 import { makeRide, farePlan } from './ride.js';
 import { DESERT, SPAWN, SIGHTS, MESAS, inDesert, road, dunes, buildDesert } from './desert.js';
 import { ICONS } from './icons.js';
+import { makeTuner } from './tuner.js';
+import { cutLarge } from './cull.js';
 
 // ───────── helpers ─────────
 const $ = id => document.getElementById(id);
@@ -108,16 +110,16 @@ await part(.4, 'Mixing the paint…');
 // ───────── renderer, light, sky ─────────
 const canvas = $('view');
 // graphics settings. sharp: most pixels per screen pixel; shadow: shadow map size, cast up to `reach` metres; grass: blades;
-// trees and monsters: how far away (metres) they keep their detailed model; small: how far flowers and pebbles are drawn
+// blades: how far (metres) grass keeps all its strokes; trees and monsters: how far away (metres) they keep their detailed model; small: how far flowers and pebbles are drawn
 const LEVELS = {
-  low: { sharp: 1, shadow: 512, reach: 26, grass: 5000, trees: 30, monsters: 16, small: 60 },
-  medium: { sharp: 1.5, shadow: 1024, reach: 42, grass: 12000, trees: 48, monsters: 26, small: 110 },
-  high: { sharp: 2, shadow: 2048, reach: 42, grass: 30000, trees: 75, monsters: 40, small: 250 },
+  low: { sharp: 1, shadow: 512, reach: 26, grass: 5000, blades: 12, trees: 30, monsters: 16, small: 60 },
+  medium: { sharp: 1.5, shadow: 1024, reach: 42, grass: 12000, blades: 16, trees: 48, monsters: 26, small: 110 },
+  high: { sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250 },
 };
 let level = touch ? 'medium' : 'high', gfx = LEVELS[level], choice = 'auto'; try { const c = localStorage.getItem('lanternvale-graphics'); if (LEVELS[c]) { choice = level = c; gfx = LEVELS[c]; } } catch {}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; // the main loop asks for new shadows
 const scene = new THREE.Scene();
 renderer.toneMapping = THREE.NeutralToneMapping;
 const HAZE = new THREE.Color('#cfe5e6');
@@ -302,33 +304,45 @@ const waterAt = (x, z) => inDesert(x) ? -60 : Math.hypot(x - POND.x, z - POND.z)
 
 // ───────── grass that follows the player ─────────
 const grass = (() => {
-  const SPAN = 84, COUNT = LEVELS.high.grass, pts = [], tip = [], off = new Float32Array(COUNT * 4);
+  const SPAN = 84, PATCH = 14, ACROSS = 7, MOST = Math.round(LEVELS.high.grass * (PATCH / SPAN) ** 2), pts = [], tip = []; // square patches around the player; only those in view are drawn
   for (let b = 0; b < 4; b++) { // each blade is a broad brush stroke that narrows and bends
     const a = b * 1.57 + .3, x = Math.cos(a) * .1, z = Math.sin(a) * .1, h = .34 + (b % 3) * .11, w = .042, c = Math.cos(a * 2) * w, s = Math.sin(a * 2) * w, m = 1.5, e = 3;
     const A = [x - c, 0, z - s], B = [x + c, 0, z + s], D = [x * m - c * .75, h * .58, z * m - s * .75], E = [x * m + c * .75, h * .58, z * m + s * .75], F = [x * e, h, z * e];
     pts.push(...A, ...B, ...E, ...A, ...E, ...D, ...D, ...E, ...F); tip.push(0, 0, .55, 0, .55, .55, .55, .55, 1);
   }
-  for (let i = 0; i < COUNT; i++) off.set([rnd() * SPAN, rnd() * SPAN, rnd() * 6.28, .55 + rnd() * .8], i * 4);
-  const g = new THREE.InstancedBufferGeometry(); g.instanceCount = COUNT;
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pts.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-  g.setAttribute('tip', new THREE.Float32BufferAttribute(tip, 1)); g.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4));
+  const shape = { position: new THREE.Float32BufferAttribute(pts, 3), normal: new THREE.Float32BufferAttribute(pts.map((_, i) => i % 3 === 1 ? 1 : 0), 3), tip: new THREE.Float32BufferAttribute(tip, 1) };
   const uniforms = { field: { value: fieldTex }, ground: { value: landMap }, time, me: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector2() } };
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = `attribute float tip;attribute vec4 off;uniform float time;uniform vec3 me;uniform vec2 mid;uniform sampler2D ground;varying vec3 vCol;${FIELD}
-` + s.vertexShader.replace('#include <begin_vertex>', `vec2 o=mid+mod(off.xy-mid+${SPAN / 2}.,${SPAN}.)-${SPAN / 2}.;vec2 l=land(o);float far=length(o-mid);
+` + s.vertexShader.replace('#include <begin_vertex>', `vec2 o=off.xy+modelMatrix[3].xz;vec2 l=land(o);float far=length(o-mid);
       float s=off.w*l.y*(1.-smoothstep(${SPAN * .36},${SPAN * .49},far));float c=cos(off.z),n=sin(off.z);
-      vec3 p=vec3(position.x*c-position.z*n,position.y,position.x*n+position.z*c)*s;
+      float w=1.+.7*smoothstep(12.,26.,distance(cameraPosition.xz,o));vec3 p=vec3((position.x*c-position.z*n)*w,position.y,(position.x*n+position.z*c)*w)*s; // broader far away, where fewer strokes are drawn
       p.xz+=tip*tip*s*(.1*vec2(sin(time*1.8+o.x*.25+o.y*.2),cos(time*1.3+o.x*.2))+.03);
       vec2 away=o-me.xz;float d=length(away);p.xz+=tip*normalize(away+.001)*.3*(1.-smoothstep(.2,1.1,d))*step(abs(me.y-l.x),1.);
       if(s<.08)p=vec3(0.,-9.,0.);
       vec3 under=texture2D(ground,(o+${HALF}.)/${SIZE}.).rgb;under=mix(under,vec3(.19,.42,.07),smoothstep(-.05,.1,under.r-under.g));float hue=fract(off.z*7.);
       vCol=under*mix(vec3(.50,.56,.62),mix(vec3(1.12,1.2,.95),vec3(1.65,1.42,.95),hue),tip);
-      vec3 transformed=p+vec3(o.x,l.x,o.y);`);
+      vec3 transformed=p+vec3(off.x,l.x,off.y);`);
     s.fragmentShader = 'varying vec3 vCol;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=vCol;').replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   };
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; m.userData.u = uniforms; scene.add(m); return m;
+  let own = 11; const dice = () => { own = (own * 1664525 + 1013904223) >>> 0; return own / 4294967296; }; for (let i = 0; i < 120000; i++) rnd(); // grass has its own dice; the world after it is laid out as it always was
+  const root = new THREE.Group(), view = new THREE.Frustum(), VP = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 12); scene.add(root);
+  for (let k = 0; k < ACROSS * ACROSS; k++) {
+    const off = new Float32Array(MOST * 4); for (let i = 0; i < MOST; i++) off.set([dice() * PATCH, dice() * PATCH, dice() * 6.28, .55 + dice() * .8], i * 4);
+    const g = new THREE.InstancedBufferGeometry(); for (const a in shape) g.setAttribute(a, shape[a]); g.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; m.userData = { x: k % ACROSS * PATCH, z: Math.floor(k / ACROSS) * PATCH }; root.add(m);
+  }
+  // each patch jumps ahead as the player leaves it behind, past the point where the grass has faded out
+  root.update = camera => {
+    const { x, y } = uniforms.mid.value, W = PATCH * ACROSS, wrap = (v, c) => { const d = v + PATCH / 2 - c + W / 2; return c - W / 2 + (d - Math.floor(d / W) * W) - PATCH / 2; }; camera.updateMatrixWorld(); view.setFromProjectionMatrix(VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const m of root.children) {
+      const u = m.userData, px = wrap(u.x, x), pz = wrap(u.z, y); if (m.position.x !== px || m.position.z !== pz || u.lush === undefined) { m.position.set(px, 0, pz); let lush = 0, lo = 1e9, hi = -1e9; for (let a = 0; a <= PATCH; a += 2) for (let b = 0; b <= PATCH; b += 2) { const o = (clamp(Math.floor((pz + b + HALF) / CELL), 0, N - 1) * N + clamp(Math.floor((px + a + HALF) / CELL), 0, N - 1)) * 4; if (field[o + 1] > .05) { lush = 1; lo = Math.min(lo, field[o]); hi = Math.max(hi, field[o]); } } u.lush = lush; u.y = (lo + hi) / 2; u.r = 11 + (hi - lo) / 2; }
+      ball.center.set(px + PATCH / 2, u.y, pz + PATCH / 2); ball.radius = u.r; const gone = Math.hypot(Math.max(0, Math.abs(ball.center.x - x) - PATCH / 2), Math.max(0, Math.abs(ball.center.z - y) - PATCH / 2)) > SPAN * .49;
+      m.visible = !!u.lush && !gone && view.intersectsSphere(ball); if (m.visible) m.geometry.setDrawRange(0, Math.hypot(ball.center.x - camera.position.x, ball.center.z - camera.position.z) < gfx.blades + 8 ? 36 : 18);
+    }
+  };
+  root.userData.u = uniforms; root.thick = n => { for (const m of root.children) m.geometry.instanceCount = Math.round(n * (PATCH / SPAN) ** 2); }; return root;
 })();
 
 await part(.62, 'Raising the village…');
@@ -514,13 +528,14 @@ function scatter(b, spots, far = null, shadow = true, mat = leafy) {
   const sets = [b, far].map((q, i) => { if (!q) return null; const m = new THREE.InstancedMesh(q.geometry(), mat, spots.length); m.setColorAt(0, tint); m.count = 0; m.castShadow = shadow && !i; m.receiveShadow = shadow && !i; m.frustumCulled = false; scene.add(m); return m; });
   groves.push({ spots, at, tones, sets });
 }
-// hands every plant to its detailed or its simple model; only needed again once the player has moved a few metres
-const sorted = new THREE.Vector2(1e9, 0);
+// hands every plant to its detailed or its simple model; only needed again once the player has moved a few metres or turned; far ones behind the camera are left out
+const sorted = new THREE.Vector2(1e9, 0), ahead = new THREE.Vector3(), facing = new THREE.Vector2();
 function sortGroves() {
-  const { x, z } = me.p; if (Math.hypot(x - sorted.x, z - sorted.y) < 5) return; sorted.set(x, z);
+  const { x, z } = me.p; camera.getWorldDirection(ahead).setY(0).normalize(); if (Math.hypot(x - sorted.x, z - sorted.y) < 5 && ahead.x * facing.x + ahead.z * facing.y > .95) return; sorted.set(x, z); facing.set(ahead.x, ahead.z);
+  const wide = Math.min(Math.PI, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .5), least = Math.cos(wide);
   for (const { spots, at, tones, sets } of groves) {
     const n = [0, 0], edge = sets[1] ? gfx.trees : gfx.small;
-    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : 1, m = d < 900 && sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
+    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : 1, m = d < 900 && (d < 60 || ((p[0] - x) * ahead.x + (p[1] - z) * ahead.z) / d > least) && sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
     sets.forEach((m, k) => { if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } });
   }
 }
@@ -811,13 +826,15 @@ function resize() {
   const css = getComputedStyle(stage), px = n => parseFloat(css.getPropertyValue(n)) || 0; ring = px('--joy') / 2; foot = px('--b');
   home = [px('--l') + Math.max(ring + 26, W * .1), H - foot - ring - 26]; if (joyId === null) setJoy(...home);
 }
-let quality = 1;
+// how sharp the picture is within the chosen level; what this device settled on is remembered
+const FLOOR = { low: .55, medium: .68, high: .55 }; let learned = {}; try { learned = JSON.parse(localStorage.getItem('lanternvale-sharp')) || {}; } catch {}
+let tuner, quality = 1; const tune = () => { quality = clamp(+learned[level] || 1, FLOOR[level], 1); tuner = makeTuner({ quality, floor: FLOOR[level] }); };
 function setLevel(name) {
-  level = name; gfx = LEVELS[name]; const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
-  grass.geometry.instanceCount = gfx.grass; sorted.x = 1e9;
+  level = name; gfx = LEVELS[name]; tune(); const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
+  grass.thick(gfx.grass); sorted.x = 1e9;
 }
 const NAMED = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, showGraphics = () => { $('graphics').lastElementChild.textContent = `Graphics: ${NAMED[choice]}`; };
-$('graphics').addEventListener('click', () => { const all = Object.keys(NAMED); choice = all[(all.indexOf(choice) + 1) % all.length]; try { localStorage.setItem('lanternvale-graphics', choice); } catch {} quality = 1; slow = frames = 0; setLevel(choice === 'auto' ? (touch ? 'medium' : 'high') : choice); showGraphics(); resize(); });
+$('graphics').addEventListener('click', () => { const all = Object.keys(NAMED); choice = all[(all.indexOf(choice) + 1) % all.length]; try { localStorage.setItem('lanternvale-graphics', choice); } catch {} learned = {}; frames = 0; setLevel(choice === 'auto' ? (touch ? 'medium' : 'high') : choice); showGraphics(); resize(); });
 setLevel(level); showGraphics();
 addEventListener('resize', resize); 
 const filled = () => document.fullscreenElement ?? document.webkitFullscreenElement; // older iPads only know the webkit names
@@ -1006,12 +1023,14 @@ function placeCamera(dt, t) {
   const fov = 55 + (playing ? clamp((Math.hypot(me.vx, me.vz) - 6) * 1.6, 0, 7) : 0); if (Math.abs(fov - camera.fov) > .05) { camera.fov += (fov - camera.fov) * damp(5, dt); camera.updateProjectionMatrix(); }
 }
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// people in the distance do without their dark outline, which is half of what they cost
+function plain(p, on) { if (p.plain === on) return; p.plain = on; p.lines ??= (() => { const l = []; p.root.traverse(o => { if (o.isMesh && o.material.side === THREE.BackSide) l.push(o); }); return l; })(); for (const o of p.lines) o.visible = !on; }
 function life(dt, t, k) {
   sails.rotation.z = t * .5; rings.forEach((r, i) => { r.rotation.y = t * (i ? -.25 : .2); });
   for (const [m, y, a] of drift) { m.position.y = y + Math.sin(t * .4 + m.position.x) * a; m.rotation.y = t * .015; }
   drift.clouds.rotation.y = t * .002;
   for (const b of balloons) { const a = b.a + t * b.v; b.m.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * .5 + b.a) * 1.5, b.z + Math.sin(a) * b.r); }
-  folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, far = Math.hypot(dx, dz), near = far < 5; p.root.visible = far < 130; if (far > 70) return; p.express(dt); let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); pose(p, 0, 0, false, false, t + i * 2, dt); });
+  folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, far = Math.hypot(dx, dz), near = far < 5; p.root.visible = far < (touch ? 90 : 130); if (p.root.visible) plain(p, far > 26); if (far > 70) return; p.express(dt); let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); pose(p, 0, 0, false, false, t + i * 2, dt); });
   for (const b of beasts) {
     if (Math.hypot(b.x - me.p.x, b.z - me.p.z) > 90) continue; between(b, k, spot); const v = b.speed;
     b.m.position.set(spot.x, Math.max(ground(spot.x, spot.z), waterAt(spot.x, spot.z) - .5) + (v ? Math.abs(Math.sin(t * 14)) * .06 : 0), spot.z);
@@ -1057,7 +1076,7 @@ function drawMap() {
 }
 
 // ───────── main loop ─────────
-let last = 0, frames = 0, slow = 0, here = '';
+let last = 0, frames = 0, here = '';
 const clock = makeClock(step);
 function frame(ms) {
   requestAnimationFrame(frame);
@@ -1066,15 +1085,19 @@ function frame(ms) {
   const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  sortGroves(); renderer.render(scene, camera); if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
+  sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
     drawMap(); const p = PLACES.find(([, x, z, r]) => Math.hypot(me.p.x - x, me.p.z - z) < r)?.[0] || ''; if (p && p !== here) say(p); here = p;
   }
-  // on Auto, slower devices trade detail for smoothness, one level at a time and then sharpness
-  slow = mix(slow, real, .04); if (++frames % 90 === 0 && frames > 150 && slow > 1 / 38 && choice === 'auto' && !document.hidden && (level !== 'low' || quality > .55)) { if (level === 'low') quality -= .15; else setLevel(level === 'high' ? 'medium' : 'low'); resize(); }
+  // slower devices trade sharpness for smoothness; on Auto also detail, one level at a time, once sharpness no longer helps
+  if (++frames > 90 && !document.hidden && !paused()) {
+    const r = tuner.tick(real); if (r === 'stuck' && choice === 'auto' && level !== 'low') { setLevel(level === 'high' ? 'medium' : 'low'); frames = 0; resize(); }
+    else if (r) { quality = tuner.quality; learned[level] = +quality.toFixed(2); try { localStorage.setItem('lanternvale-sharp', JSON.stringify(learned)); } catch {} resize(); }
+  }
 }
-ride.park();
+ride.park(); cutLarge(scene);
 globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
@@ -1083,5 +1106,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

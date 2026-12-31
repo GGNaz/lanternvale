@@ -47,7 +47,7 @@ Choose a character, type a name and create it. Your browser keeps one character 
 
 ## Graphics
 
-The **Graphics** button on the title screen switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
+The **Graphics** button on the title screen switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. On every level, slow frames make the 3D picture a little softer to keep the game smooth, and the setting that suits the device is remembered. Press the button again to start fresh at full sharpness. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
 
 ## Tutorial
 
@@ -137,6 +137,9 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `tests/desert.test.mjs`: desert checks, run with `node --test tests/desert.test.mjs`
 - `ride.js`: paying, driving, getting on and off
 - `tests/route.test.mjs`: route and fare checks, run with `node --test tests/route.test.mjs`
+- `tuner.js`: watches the frame rate and softens or sharpens the 3D picture to keep it smooth
+- `tests/tuner.test.mjs`: its checks, run with `node --test tests/tuner.test.mjs`
+- `cull.js`: cuts the land and the buildings into pieces, so only those in view are drawn
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
 - `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
