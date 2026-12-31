@@ -22,7 +22,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Sprint | Shift | Sprint button |
 | Jump | Space | Jump button |
 | Attack | Click or J | Attack button |
-| Skills | 1 to 4 | Round skill buttons |
+| Skills | 1 to 4 | Four buttons around Attack |
 | Bag | B | Bag button |
 | Shop | E near 7 Evelyn | Shop button |
 | Jeepney | E next to it, and E again to get off early | Ride and Para po! buttons |
