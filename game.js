@@ -98,6 +98,10 @@ function ground(x, z) {
 }
 const inCastle = (x, z, m = 0) => Math.abs(x - CASTLE.x) < 37 + m && Math.abs(z - CASTLE.z) < 37 + m;
 
+// the world is built in parts, and the loading screen (index.html) is drawn between them
+const part = (to, text) => new Promise(go => { globalThis.loading?.(to, text); const late = setTimeout(go, 80); requestAnimationFrame(() => { clearTimeout(late); setTimeout(go); }); });
+await part(.4, 'Mixing the paint…');
+
 // ───────── renderer, light, sky ─────────
 const canvas = $('view');
 // graphics settings. sharp: most pixels per screen pixel; shadow: shadow map size, cast up to `reach` metres; grass: blades;
@@ -222,6 +226,8 @@ const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Ma
 const world = makeWorld({ floor, water: (x, z) => waterAt(x, z), edge: EDGE, far: DESERT.x }), { solids, post, block } = world;
 const nearSolid = (x, z, m) => solids.some(o => Math.hypot(x - o.x, z - o.z) < (o.r || Math.hypot(o.w, o.d)) + m);
 
+await part(.42, 'Rolling out the hills…');
+
 // ───────── ground, painted per pixel ─────────
 const TEX = 1024, paint = new Uint8Array(TEX * TEX * 4), base = new Uint8Array(TEX * TEX * 4), splat = new Uint8Array(TEX * TEX * 4);
 let landMap;
@@ -321,6 +327,8 @@ const grass = (() => {
   };
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; m.userData.u = uniforms; scene.add(m); return m;
 })();
+
+await part(.62, 'Raising the village…');
 
 // ───────── buildings ─────────
 const town = new Batch(), glow = new Batch();
@@ -489,6 +497,8 @@ const balloons = [['#e4573d', 60, 48, 40, .02], ['#ffb52e', 110, 66, -20, .013],
   const m = b.mesh(painted({ vertexColors: true, fog: false, emissive: '#b9cbdc', emissiveIntensity: .42 }, { strength: .5 }), false); drift.clouds = m;
 }
 
+await part(.66, 'Planting the trees…');
+
 // ───────── trees and flowers ─────────
 const spin = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const tint = new THREE.Color();
@@ -555,6 +565,8 @@ scatter(bamboo, [[13, 134, 1.2], [15, 131, 1], [12, 138, 1.1], [-10, 140, 1.1], 
 scatter(bush, spots(150, 1.6, .7, 1.3, 0), bushFar);
 scatter(bloom, spots(260, .8, .8, 1.3, 0, (x, z) => Math.hypot(x, z) < 190), null, false);
 { const s = []; for (let i = 0; i < 700 && s.length < 150; i++) { const x = range(-120, 120), z = range(-110, 170), d = pathDist(x, z); if (d > 1.9 && d < 4.2 && ground(x, z) > .2) s.push([x, z, range(.4, 1)]); } scatter(stone, s); }
+
+await part(.69, 'Calling the villagers…');
 
 // ───────── people ─────────
 // pace: 0 idle … 1 sprint; air: off the ground; wade: swimming
@@ -630,6 +642,8 @@ const props = (() => {
     m.setMatrixAt(i, M.compose(at, p.spin, one)); }); if (moved) m.instanceMatrix.needsUpdate = true; } } };
 })();
 
+await part(.75, 'Warming the desert sand…');
+
 // ───────── Araw Desert, the second map ─────────
 const desert = buildDesert({ THREE, KIND, painted, leafy, landscape, Batch, LiteBatch, scene, ground, world, scatter, beast, makePerson, buildStop, size: SIZE, half: HALF, cell: CELL, n: N, heights: sands, tex: 512 }); folk.push(desert.guide);
 // the light and the air of the map the player is in
@@ -637,6 +651,8 @@ let there = null;
 function setMap(far) {
   there = far; HAZE.set(far ? '#dde6e2' : '#cfe5e6'); scene.fog.color.copy(HAZE); skylight.groundColor.set(far ? '#d9a866' : '#a9a36a'); grass.visible = !far; drift.clouds.position.x = far ? DESERT.x : 0; sorted.x = 1e9;
 }
+
+await part(.82, 'Waking the monsters…');
 
 // ───────── player state and input ─────────
 const me = { // the hero's body; `p` is where physics has him, `shown.p` is where he is drawn
@@ -1031,7 +1047,7 @@ function frame(ms) {
   const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  sortGroves(); renderer.render(scene, camera);
+  sortGroves(); renderer.render(scene, camera); if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
     drawMap(); const p = PLACES.find(([, x, z, r]) => Math.hypot(me.p.x - x, me.p.z - z) < r)?.[0] || ''; if (p && p !== here) say(p); here = p;
@@ -1040,6 +1056,7 @@ function frame(ms) {
   slow = mix(slow, real, .04); if (++frames % 90 === 0 && frames > 150 && slow > 1 / 38 && choice === 'auto' && !document.hidden && (level !== 'low' || quality > .55)) { if (level === 'low') quality -= .15; else setLevel(level === 'high' ? 'medium' : 'low'); resize(); }
 }
 ride.park();
+globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (inDesert(me.p.x)) ride.waitInDesert(); if (saved.playing) enter(saved.name || CLASSES[kind].title); }

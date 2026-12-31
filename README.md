@@ -105,7 +105,7 @@ Araw Desert has dunes, red mesas, cactus and lizards, with the Stone Arch to the
 
 ## Files
 
-- `index.html`, `style.css`: page and on-screen controls
+- `index.html`, `style.css`: page, loading screen and on-screen controls
 - `manifest.json`, `icon-*.png`: name and icon for the Home Screen
 - `game.js`: world, input, camera, combat and main loop
 - `physics.js`: fixed-step physics (collisions, gravity, friction, bounce, mass, stacking), with no drawing or game rules in it

@@ -5,8 +5,24 @@
 <title>Lanternvale</title>
 <meta name="claude:search" content="Lanternvale is an original 3D anime-style fantasy exploration game in the browser. The player walks, runs, jumps, swims and creates a named character, a swordsman, an archer or a wizard with a lantern staff, each with four skills, then fights duwendes, tiyanaks, tikbalangs, shokoys and four bosses, with original music and sound, in a sunny magic kingdom with a village, rice terraces, a lake, a windmill and a hilltop castle, seen from a third-person camera. A skippable tutorial teaches new players. Plays with WASD, mouse, or an on-screen joystick, in landscape on phones.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600&display=swap">
-<link rel="stylesheet" href="style.css">
+<style>
+/* the loading screen: styled here so it shows at once, before anything else has arrived */
+body{margin:0;background:#17456b}
+#load{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;box-sizing:border-box;text-align:center;font:500 17px/1.3 "Alegreya Sans",system-ui,sans-serif;color:#fff6df;background:radial-gradient(ellipse 120% 34% at 22% 106%,#3a7030 98%,#0000),radial-gradient(ellipse 110% 40% at 84% 108%,#4f9c3c 98%,#0000),linear-gradient(#17456b,#2f8f93);transition:opacity .45s;touch-action:none}
+#load.gone{opacity:0;pointer-events:none}
+#load svg{width:min(150px,34vmin);overflow:visible;transform-origin:50% 8%;animation:swing 2.6s ease-in-out infinite alternate}
+#load .halo{transform-origin:50% 55%;animation:halo 1.3s ease-in-out infinite alternate}
+#loadName{margin:0;font:600 clamp(38px,12vmin,68px)/1 "Grenze Gotisch",Georgia,serif;text-shadow:0 3px 0 #1d2b3a}
+#loadBar{width:min(320px,70vw);height:16px;padding:3px;box-sizing:border-box;border:2px solid #2a1a12;border-radius:9px;background:#2a1a12;box-shadow:0 0 0 2px #b98a48;overflow:hidden}
+#loadBar i{display:block;height:100%;border-radius:4px;background:linear-gradient(#ffe27a,#ffb02e);transform:scaleX(.02);transform-origin:0 50%;transition:transform .3s}
+#loadSay{margin:0;min-height:1.3em;max-width:34em;text-shadow:0 1px 3px #13202c}
+#loadTurn{display:none;margin:0;color:#ffe27a;font-weight:700;text-shadow:0 1px 3px #13202c}
+#load.bad #loadBar,#load.bad #loadTurn{display:none}#load button{margin-top:4px}#load button[hidden]{display:none}
+@media(orientation:portrait) and (pointer:coarse){#loadTurn{display:block}}
+@keyframes swing{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes halo{from{opacity:.55;transform:scale(.94)}to{opacity:1;transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){#load svg,#load .halo{animation:none}}
+</style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
@@ -18,6 +34,27 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
 <body>
+<div id="load">
+  <svg viewBox="34 14 112 126" aria-hidden="true"><defs><radialGradient id="lampGlow"><stop offset="0" stop-color="#ffd76a" stop-opacity=".9"/><stop offset="1" stop-color="#ffc53d" stop-opacity="0"/></radialGradient><linearGradient id="lampWood" x2="1"><stop offset="0" stop-color="#e2ae58"/><stop offset="1" stop-color="#9a642a"/></linearGradient><linearGradient id="lampFire" x2="0" y2="1"><stop offset="0" stop-color="#fff3c0"/><stop offset="1" stop-color="#ffb02e"/></linearGradient></defs><circle class="halo" cx="90" cy="92" r="84" fill="url(#lampGlow)"/><g stroke="#2a1a12" stroke-width="5" stroke-linejoin="round"><path d="M72 44a18 18 0 0 1 36 0" fill="none" stroke-linecap="round" stroke-width="7"/><path d="M58 62L74 44h32l16 18z" fill="url(#lampWood)"/><path d="M62 62h56l6 58H56z" fill="url(#lampFire)"/><path d="M80 62l-3 58M100 62l3 58" stroke-width="4"/><path d="M50 120h80l-6 16H56z" fill="url(#lampWood)"/></g><path d="M90 76q14 16 8 28a9 9 0 0 1-16 0q-5-10 8-28z" fill="#ff7a2a"/><path d="M90 90q7 8 4 14a5 5 0 0 1-8 0q-2-5 4-14z" fill="#fff3c0"/></svg>
+  <p id="loadName">Lanternvale</p>
+  <div id="loadBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="2"><i></i></div>
+  <p id="loadSay" role="status">Lighting the lantern…</p>
+  <p id="loadTurn">Turn your phone sideways to play</p>
+  <button id="loadAgain" type="button" hidden>Try again</button>
+</div>
+<script>
+// loading(part, text) moves the bar, loading(1) takes the screen away. Files arriving fill the first 40%, building the world the rest (game.js).
+(()=>{
+  const box=document.getElementById('load'),say=document.getElementById('loadSay'),bar=document.getElementById('loadBar'),FILES=26;let at=.02,files=0;
+  window.loading=(to,text)=>{if(box.hidden||box.classList.contains('bad'))return;at=Math.max(at,to);bar.firstChild.style.transform='scaleX('+at+')';bar.setAttribute('aria-valuenow',Math.round(at*100));if(text)say.textContent=text;if(to>=1){watch?.disconnect();box.classList.add('gone');setTimeout(()=>{box.hidden=true},500)}};
+  let watch;try{watch=new PerformanceObserver(l=>{files+=l.getEntries().filter(e=>/\.js(\?|$)/.test(e.name)).length;loading(.02+.38*Math.min(1,files/FILES))});watch.observe({type:'resource',buffered:true})}catch{}
+  const bad=()=>{if(box.hidden||box.classList.contains('gone'))return;box.classList.add('bad');say.textContent='The game could not start. Check your connection and that this browser supports WebGL 2, then try again.';document.getElementById('loadAgain').hidden=false};
+  addEventListener('error',e=>{if(e.target?.tagName!=='LINK')bad()},true);addEventListener('unhandledrejection',e=>{if(!window.lanternReady)bad()}); // a missing font or icon does not stop the game
+  document.getElementById('loadAgain').addEventListener('click',()=>location.reload());
+})();
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600&display=swap">
+<link rel="stylesheet" href="style.css">
 <div id="stage">
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
 <linearGradient id="bronze" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#f0cd86"/><stop offset=".35" stop-color="#b98a48"/><stop offset=".7" stop-color="#7d5629"/><stop offset="1" stop-color="#a87a3d"/></linearGradient>
@@ -100,13 +137,9 @@
       <label><input type="radio" name="kind" value="wizard"><b>Wizard</b><span>Fragile. Casts magic from far away.</span></label>
     </fieldset>
     <p id="hint" role="status"></p>
-    <div id="make"><label for="name">Name</label><input id="name" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Your character’s name"><p id="saved" role="status" hidden></p><button id="erase" type="button" hidden>Delete</button><button id="play" type="button" disabled>Building the kingdom…</button></div>
+    <div id="make"><label for="name">Name</label><input id="name" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Your character’s name"><p id="saved" role="status" hidden></p><button id="erase" type="button" hidden>Delete</button><button id="play" type="button" disabled>Create</button></div>
   </div>
 </div>
-<script>
-// If the 3D library cannot load, say so instead of leaving a dead button.
-addEventListener('error',e=>{if(!window.lanternReady){document.getElementById('hint').textContent='The game could not start. Check your connection and that this browser supports WebGL 2, then reload.';document.getElementById('play').hidden=true}},true);
-</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
