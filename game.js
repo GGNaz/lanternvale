@@ -837,7 +837,12 @@ async function fullscreen(quiet) {
     try { await screen.orientation.lock('landscape'); } catch { /* the stage turns itself instead */ }
   } catch { if (!quiet) { if (playing) say('Full screen is not allowed here'); else $('hint').textContent = 'This browser does not allow full screen here. You can still play.'; } }
 }
-$('full').addEventListener('click', e => { e.currentTarget.blur(); fullscreen(false); });
+$('full').addEventListener('click', e => { e.currentTarget.blur(); settings(false); fullscreen(false); });
+// the gear beside the map opens full screen, sound and characters
+function settings(on) { $('tools').classList.toggle('open', on); $('gear').setAttribute('aria-expanded', on); }
+$('gear').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(!$('tools').classList.contains('open')); });
+addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear')) settings(false); }, true);
+addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
@@ -877,7 +882,7 @@ nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').d
 function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; $('graphics').hidden = true; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
-  if (!playing) return; ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
+  if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
   me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
   hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; $('graphics').hidden = false; choose(kind); $('play').focus();
 }

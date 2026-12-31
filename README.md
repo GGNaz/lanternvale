@@ -26,11 +26,12 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Bag | B | Bag button |
 | Shop | E near 7 Evelyn | Shop button |
 | Jeepney | E next to it, and E again to get off early | Ride and Para po! buttons |
-| Sound | M | Sound button |
+| Sound | M | Gear, then Sound |
+| Full screen, change character | Gear beside the map | Gear beside the map |
 
 ## Characters
 
-Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** takes you back to this screen; everything is saved first, except loot still on the ground.
+Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** (under the gear) takes you back to this screen; everything is saved first, except loot still on the ground.
 
 | | Swordsman | Archer | Wizard |
 |---|---|---|---|
