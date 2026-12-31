@@ -292,9 +292,9 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   const splash = (s, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 3.5; Object.assign(bits[next], { on: true, x: s.x, y: s.y + .5, z: s.z, vx: Math.cos(a) * v, vy: 2 + Math.random() * 4, vz: Math.sin(a) * v, life: .7, r: (.05 + Math.random() * .1) * (s.boss ? 2 : 1) }); drops.setColorAt(next, col.set(i % 3 ? s.kind.body : s.kind.core)); next = (next + 1) % N; } drops.instanceColor.needsUpdate = true; };
 
   // every kind of harm goes through here
-  let power = 1; // rises with the hero's level
+  let power = 1, luck = 0; // rises with the hero's level; luck: extra chance of a critical hit
   function hurt(s, dmg, crit, dx, dz, push, freeze = 0, tint = '#a5e6ff') {
-    dmg = Math.round(dmg * power);
+    if (!crit && Math.random() < luck) { crit = true; dmg *= 1.7; } dmg = Math.round(dmg * power);
     const d = Math.hypot(dx, dz) || 1, r = { x: s.x, y: s.y + s.top * .88, z: s.z, dmg, crit, burst: false, exp: s.exp, boss: s.boss, level: s.level, type: s.type }; s.hp -= dmg; s.flash = 1; if (s.boss) { push = 0; freeze = Math.min(freeze, 1.2); if (s.state === 'skill') freeze = 0; } else s.squash = 1;
     if (!s.boss) { s.vx = dx / d * push; s.vz = dz / d * push; if (!s.boss) s.wait = .7; }
     if (freeze) { s.frozen = freeze; s.mat.color.set(tint); } splash(s, 7);
@@ -410,5 +410,5 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     }
     for (let i = 0; i < N; i++) { const b = bits[i]; if (!b.on) continue; b.on = b.life > 0; const r = b.on ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; }
   }
-  return { all, setPower(v) { power = v; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; } }, get danger() { return danger; }, get boss() { return foe; } };
+  return { all, setPower(v, extra = 0) { power = v; luck = extra; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; } }, get danger() { return danger; }, get boss() { return foe; } };
 }

@@ -49,6 +49,7 @@ Triangles, counted on the detailed model:
 | Boss | 35,000 |
 | Monster | 21,000 |
 | Villager | 30,000 |
+| Companion pet | 12,000 |
 | Tree or large plant | 2,500, and 700 for its distant model |
 | Prop | 2,500 |
 | Vehicle, without its driver | 14,000 |

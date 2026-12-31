@@ -25,6 +25,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Skills | 1 to 4 | Four buttons around Attack |
 | Bag | B | Bag button |
 | Shop | E near 7 Evelyn | Shop button |
+| Pets | P, or E at the pet shop | Pets in the bag |
 | Jeepney | E next to it, and E again to get off early | Ride and Para po! buttons |
 | Sound | M | Gear, then Sound |
 | Full screen, change character | Gear beside the map | Gear beside the map |
@@ -88,6 +89,23 @@ Weapons go into the **Bag** (B), which has 10 slots. Pesos are counted beside it
 
 Each comes as a blade, bow or staff. Pesos and the bag are saved for each character.
 
+## Companion pets
+
+The **Companion Pets** hall stands beside the fountain inside Highspire Castle (the purple house on the map). Buy pets there with pesos. One pet at a time walks beside you, and only that one gives its help. Press P, or **Pets** in the bag, to change pets anywhere. Pets are saved for each character and never get hurt.
+
+| Pet | Role | Help | Price |
+|---|---|---|---|
+| Duwende Sprite | Spirit Helper | Mana returns 50% faster | ₱300 |
+| Butanding Pup | Water Friend | Swim twice as fast, and heal while in the water | ₱350 |
+| Bawang Pup | Ward & Companion | Monsters hurt you 20% less | ₱450 |
+| Civet Kit | Forager | Monsters drop 30% more pesos | ₱600 |
+| Kalaw Chick | Messenger | Earn 20% more EXP | ₱800 |
+| Tikbalang Colt | Swift Runner | Walk and run 15% faster | ₱1,000 |
+| Tamaraw Calf | Tanky Guardian | 25% more health | ₱1,200 |
+| Firefly Spirit | Light Bearer | Heals 1% of your health every second, even in a fight | ₱1,500 |
+| Tarsier Familiar | Scout & Seer | Critical hits happen about twice as often | ₱1,800 |
+| Agila Chick | Aerial Scout | All your attacks deal 15% more damage | ₱2,200 |
+
 ## Jeepney
 
 The **Jeepney Public Terminal** stands beside the first road (the blue house on the map). Walk up to the blue jeepney, choose a stop and pay the fare: ₱15 to Terrace Fields, ₱20 to Windmill Hill, ₱21 to Mirror Lake, ₱24 to Highspire Castle and ₱31 to the Elder Tree. You ride in front beside the driver and cannot be hurt on board. **Para po!** lets you off anywhere on the way. The jeepney waits where you got off, for a ride back or further on, and returns to the terminal once you have gone far away.
@@ -129,6 +147,10 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `loot.js`: pesos, weapons and picking them up
 - `bag.js`: the bag, and buying and selling
 - `shop.js`: the 7 Evelyn store and its sign
+- `pets.js`: the pets' prices and help, and how they follow, with no drawing in it
+- `petmodels.js`: the ten pet models and their movement
+- `petshop.js`: the pet hall in the castle and the board to buy and call pets
+- `tests/pets.test.mjs`: pet checks, run with `node --test tests/pets.test.mjs`
 - `tutorial.js`: the first-time tutorial
 - `spells.js`: the wizard's magic and shared effects
 - `blades.js`: the swordsman's skills

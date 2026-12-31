@@ -47,10 +47,10 @@ export function makeLoot({ scene, surface, blocked, sound, fx, onGold, onWeapon,
   const collect = c => { purse += c.value; c.value = 0; quiet = .25; };
 
   // h: the defeated monster, as told by monsters.hurt
-  function drop(h, kind) {
+  function drop(h, kind, plenty = 1) { // plenty: more pesos, thanks to a pet
     const y = surface(h.x, h.z), prize = h.boss ? prizeFor(h.type) : null;
     if (prize) { const s = stands[prize]; Object.assign(s, { on: true, age: 0, x: h.x, y, z: h.z }); s.root.position.set(h.x, y, h.z); for (const k in s.shapes) s.shapes[k].visible = k === kind; s.root.visible = true; sound.prize(); }
-    let left = goldFor(h.level, h.boss && !prize), n = Math.min(left, h.boss && !prize ? 30 : 3 + Math.floor(h.level / 3));
+    let left = Math.round(goldFor(h.level, h.boss && !prize) * plenty), n = Math.min(left, h.boss && !prize ? 30 : 3 + Math.floor(h.level / 3));
     for (; n > 0; n--) {
       const c = coins[next], a = Math.random() * 6.283, v = rand(1, 2.6) * (h.boss ? 1.5 : 1), share = Math.round(left / n); next = (next + 1) % N; if (c.value) collect(c); left -= share; // a full pool never loses money
       Object.assign(c, { value: share, x: h.x, y: y + .7, z: h.z, px: h.x, py: y + .7, pz: h.z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rand(3.5, 6), age: 0, spin: Math.random() * 6, pull: 0 });

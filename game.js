@@ -9,6 +9,9 @@ import { makeTutorial } from './tutorial.js';
 import { makeLoot, ITEMS, SLOTS, PRIZES, itemName } from './loot.js';
 import { makeBag } from './bag.js';
 import { buildShop } from './shop.js';
+import { PETS, petsFrom, makeFollower } from './pets.js';
+import { makePetModels } from './petmodels.js';
+import { buildPetShop, makePetBoard } from './petshop.js';
 import { makeShots, SHOTS } from './bow.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
@@ -46,7 +49,7 @@ const PATHS = [
 const SHOP = { x: -9.5, z: 80 };
 const PLACES = [
   ['Jeepney Terminal', TERMINAL.x, TERMINAL.z, 13, 'jeep'],
-  ['7 Evelyn', SHOP.x, SHOP.z, 8, 'shop'],
+  ['7 Evelyn', SHOP.x, SHOP.z, 8, 'shop'], ['Companion Pets', CASTLE.x + 22, CASTLE.z + 16, 9, 'pets'],
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Shokoy Deep', 99, -65, 14, true], ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
   ['Kabute Hollow', 90, -130, 20, true], ['Hikbi Thicket', 152, 112, 24, true], ['Balete Grove', -96, 162, 24, true], ['Tiyanak Fields', 122, 86, 30], ['Tikbalang Woods', -146, 98, 38],
@@ -376,6 +379,7 @@ house(-15, 16, Math.PI / 2, 7.5, 7, '#c8553d'); house(17, 14, -Math.PI / 2, 7.5,
 stall(9, 96, -Math.PI / 2, '#e4573d'); stall(-9, 66, Math.PI / 2, '#2f8a8f'); stall(24, 51, 0, '#ffb52e');
 const terminal = buildTerminal({ town, glow, scene, block, post, fares: farePlan() });
 const shop = buildShop({ town, glow, scene, block, ground, ...SHOP, ry: 1.2 });
+const petShop = buildPetShop({ town, glow, scene, block, ground, x: CASTLE.x + 22, z: CASTLE.z + 16, ry: -Math.PI / 2 }); // beside the fountain, inside the castle walls
 for (const [x, z] of [[-5, 125], [6, 108], [-1, 74], [9, 66], [-5, 46], [5, 24], [-5, 4], [5, -14], [-5, -30], [5, -68], [-5, -86], [5, -102], [28, 64], [50, 52], [82, 34], [-28, 49], [-52, 44], [-60, -80], [40, 1]]) lantern(x, z);
 fence(-5.5, 150, -5.5, 104); fence(-5.5, 104, -9, 100); fence(6, 150, 6, 119); fence(-5, 34, -5, 22); fence(8, 104, 30, 104); fence(30, 104, 30, 88); fence(5, -8, 5, -26); fence(-26, 60, -8, 63);
 { // well and plaza
@@ -598,6 +602,7 @@ const folk = [
   [-70, 55, 1.6, { hair: '#d8d3c8', top: '#c9a05e', trim: '#7a4e2d', hat: 'salakot', beard: true, skin: '#d79c6d' }],
 ].map(([x, z, a, look]) => { const p = makePerson(scene, look); p.root.position.set(x, ground(x, z), z); p.root.rotation.y = a; p.face = a; post(x, z, .3); return p; });
 { const k = shop.keeper, p = makePerson(scene, { hair: '#2a1b18', top: '#e2231a', trim: '#0b7a4b', cut: 'long', wear: ['apron'], skin: '#d49a6c' }); p.root.position.set(k.x, k.y, k.z); p.root.rotation.y = p.face = 1.2; folk.push(p); } // Evelyn, behind the hatch
+{ const k = petShop.keeper, p = makePerson(scene, { hair: '#4a3020', top: '#4f9c3c', trim: '#ffd873', cut: 'bun', hat: 'salakot', wear: ['apron'], skin: '#c98d62' }); p.root.position.set(k.x, k.y, k.z); p.root.rotation.y = p.face = -Math.PI / 2; post(k.x, k.z, .3); folk.push(p); } // the pet keeper
 for (const { x, y, z, a, look } of terminal.people) { const p = makePerson(scene, look); p.root.position.set(x, y, z); p.root.rotation.y = p.face = a; post(x, z, .3); folk.push(p); } // the barker who calls out the trips, and the ticket seller
 
 // the jeepney people ride, with its driver, and a second one resting in the other bay
@@ -663,7 +668,7 @@ const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9, free: 9, drag: 0 }; // free: seconds since the player last turned the view on purpose
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, pets: [], pet: '', shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
 const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
@@ -674,7 +679,8 @@ let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0], ri
 const looks = new Map(); let tap = null;
 const local = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top = y + 'px'; };
-const maxHp = () => CLASSES[kind].hp + CLASSES[kind].grow * (fight.level - 1);
+const buff = name => PETS[fight.pet]?.buff[name] ?? 0; // what the pet beside the hero gives
+const maxHp = () => Math.round((CLASSES[kind].hp + CLASSES[kind].grow * (fight.level - 1)) * (1 + buff('health')));
 const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n}/${max}`; };
 showHealth();
 function attack() { if (fight.cast || ride.riding) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
@@ -693,21 +699,33 @@ function combat(dt) {
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
   }
-  if (fight.hp < maxHp() && (fight.rest += dt) > 7) { const before = Math.ceil(fight.hp); fight.hp = Math.min(maxHp(), fight.hp + maxHp() * .06 * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
+  const cure = ((fight.rest += dt) > 7 ? .06 : 0) + buff('heal') + (me.swim ? buff('wet') : 0);
+  if (fight.hp < maxHp() && cure) { const before = Math.ceil(fight.hp); fight.hp = Math.min(maxHp(), fight.hp + maxHp() * cure * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
 }
 // the bag and the shop; the game waits while either is open
 const bag = makeBag({ $, fight, kind: () => kind, sound, logo: shop.sign, onChange() { save(); showLoot(); }, onToggle(open) { letGo(); hud.inert = open; } });
 const ride = makeRide({ $, jeep, me, cam, fight, world, solid: jeepBody, road: floor, sound, say: (...a) => say(...a), onPay(n) { fight.gold -= n; save(); showLoot(); sound.coin(); pop(me.p.x, me.p.y + 2.1, me.p.z, `−₱${n}`, 'gold'); }, onToggle(open) { letGo(); hud.inert = open; }, onFade(on, text) { $('fade').classList.toggle('on', on); if (text) $('fade').firstChild.textContent = text; } });
 ride.pose(driver, true);
-const paused = () => bag.mode || ride.open;
+// companion pets: the models, the one that follows, and the board where they are bought and called
+const petModels = makePetModels({ Batch, painted }), follower = makeFollower({ surface, ground, inside: world.inside }), petBodies = {}; let petNew = false;
+const petBoard = makePetBoard({ $, fight, sound, near: () => atPets(), pictures: ids => petModels.pictures(renderer, ids), onToggle(open) { letGo(); hud.inert = open; },
+  onChange(id) { fight.hp = Math.min(fight.hp, maxHp()); showHealth(); save(); showLoot(); follower.out = false; petNew = !!id; } });
+$('callPets').addEventListener('click', () => { bag.close(); petBoard.show(); });
+function showPet(dt, k, t) {
+  for (const id in petBodies) petBodies[id].root.visible = playing && id === fight.pet && follower.out; petShop.show(dt, me.p, petModels); if (!playing || !fight.pet || !follower.out) return;
+  const p = petBodies[fight.pet] ??= petModels.live(fight.pet); if (!p.root.parent) scene.add(p.root); between(follower, k, p.root.position); p.root.rotation.y = follower.face; p.move(dt, t, follower.speed, PETS[fight.pet].fly ?? 0);
+  if (petNew && !paused()) { petNew = false; const q = p.root.position; spells.fx.burst(q.x, q.y + .6, q.z, PETS[fight.pet].color, 3); spells.fx.ring(q.x, q.y, q.z, PETS[fight.pet].color, 4); say(PETS[fight.pet].text, 4000); }
+}
+const paused = () => bag.mode || ride.open || petBoard.open;
+const atPets = () => !ride.riding && Math.hypot(me.p.x - petShop.front.x, me.p.z - petShop.front.z) < 4.2;
 const atShop = () => !ride.riding && Math.hypot(me.p.x - shop.front.x, me.p.z - shop.front.z) < 3.2;
 // the button that offers whatever is close by; E does the same
-const OFFERS = { shop: 'Shop at 7 Evelyn', jeep: 'Ride the jeepney', para: 'Para po!' }, offer = () => ride.riding ? (ride.canStop ? 'para' : '') : atShop() ? 'shop' : ride.near() ? 'jeep' : '';
-const accept = () => { const o = offer(); if (o === 'shop') bag.open('shop'); if (o === 'jeep') ride.show(); if (o === 'para') ride.para(); };
+const OFFERS = { shop: 'Shop at 7 Evelyn', pets: 'Meet the pets', jeep: 'Ride the jeepney', para: 'Para po!' }, offer = () => ride.riding ? (ride.canStop ? 'para' : '') : atShop() ? 'shop' : atPets() ? 'pets' : ride.near() ? 'jeep' : '';
+const accept = () => { const o = offer(); if (o === 'shop') bag.open('shop'); if (o === 'pets') petBoard.show(); if (o === 'jeep') ride.show(); if (o === 'para') ride.para(); };
 // experience: the bar runs from 0% to 100%, then the hero gains a level and the rest carries over
 const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
 function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; setPower(); }
-const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.bag[fight.held]]?.bonus ?? 0)));
+const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.bag[fight.held]]?.bonus ?? 0)) * (1 + buff('power')), buff('crit'));
 // the weapon in hand and the bag button
 function showLoot() {
   const w = ITEMS[fight.bag[fight.held]]; hero.wear(w?.color, w?.bonus); setPower(); bag.draw();
@@ -719,21 +737,21 @@ function gainExp(n) {
 }
 // one saved character of each kind, kept in this browser
 let heroName = '', saves = {};
-const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], held: fight.held }; keep(); };
+const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], held: fight.held, pets: [...fight.pets], pet: fight.pet }; keep(); };
 const packed = s => { // before the bag, a save only held the number of its one weapon
   const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : PRIZES[s.weapon - 1] ? [PRIZES[s.weapon - 1]] : [], held = Array.isArray(s.bag) ? s.held : list.length - 1; return { bag: list, held: Number.isInteger(held) && list[held] ? held : -1 };
 };
 const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
 try {
   const all = JSON.parse(localStorage.getItem('lanternvale-heroes')) || {}, old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old && !all.sword) all.sword = { ...old, name: '' }; // progress from before characters had names
-  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s) }; }
+  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s), ...petsFrom(s) }; }
   if (saves[all.last]) saves.last = all.last;
 } catch {}
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   if (!playing) return; // something still in flight when the player left
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
-  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); pop(h.x, h.y - .5, h.z, `+${h.exp} EXP`, 'exp'); gainExp(h.exp); loot.drop(h, kind); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
+  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); const exp = Math.round(h.exp * (1 + buff('exp'))); pop(h.x, h.y - .5, h.z, `+${exp} EXP`, 'exp'); gainExp(exp); loot.drop(h, kind, 1 + buff('pesos')); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const flair = makeFlourish({ scene, surface, rich: () => level === 'high', hero: () => hero.root }); // the richer skill effects of High graphics
@@ -756,7 +774,7 @@ const spellButtons = [...document.querySelectorAll('#spells button')];
 spellButtons.forEach((b, i) => { b.addEventListener('pointerdown', e => { e.preventDefault(); castSpell(i); }); b.addEventListener('click', e => { if (!e.detail) castSpell(i); }); b.addEventListener('animationend', () => b.classList.remove('no')); });
 const drawn = []; // only touch the page when a value really changes
 function magic(dt) {
-  fight.mana = Math.min(100, fight.mana + CLASSES[kind].mana * dt);
+  fight.mana = Math.min(100, fight.mana + CLASSES[kind].mana * (1 + buff('mana')) * dt);
   if (fight.cast) { const c = fight.cast; c.u += dt / c.time; if (moves[kind]) { fight.ready = 1.1; if (moves[kind].tick(c, me)) c.u = Math.min(c.u, .7); } else if (!c.done && c.u > .36) { c.done = true; spells.release(c.i, me); } if (c.u >= 1) fight.cast = null; }
   CLASSES[kind].skills.forEach((s, i) => { fight.waits[i] = Math.max(0, fight.waits[i] - dt); const left = Math.ceil(fight.waits[i] / s.wait * 40) / 40, poor = fight.mana < s.cost, key = left + '|' + poor; if (drawn[i] !== key) { drawn[i] = key; spellButtons[i].style.setProperty('--left', left); spellButtons[i].classList.toggle('poor', poor); } });
   const m = Math.round(fight.mana); if (drawn.mana !== m) { drawn.mana = m; $('mana').style.setProperty('--full', m / 100); $('mana').setAttribute('aria-valuenow', m); }
@@ -778,7 +796,7 @@ function showBoss() {
   if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); } }
 }
 function bumped(x, z, level, mult = 1) {
-  if (fight.safe > 0 || fight.cast?.guard || !playing || ride.riding) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.safe > 0 || fight.cast?.guard || !playing || ride.riding) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult * (1 - buff('guard'))); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
   if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; { const far = inDesert(me.p.x), x = far ? SPAWN.x : 0, z = far ? SPAWN.z : 146; me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   showHealth();
 }
@@ -835,7 +853,8 @@ addEventListener('keydown', e => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (bag.mode) { if (['Escape', 'KeyB', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); bag.close(); } return; }
   if (ride.open) { if (['Escape', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); ride.hide(); } return; }
-  if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && offer()) { e.preventDefault(); return accept(); }
+  if (petBoard.open) { if (['Escape', 'KeyP', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); petBoard.close(); } return; }
+  if (e.code === 'KeyP' && !e.repeat) return petBoard.show(); if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && offer()) { e.preventDefault(); return accept(); }
   if (!GAME.has(e.code)) return;
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
   e.preventDefault(); if (e.code === 'KeyJ' && !e.repeat) attack(); if (e.code.startsWith('Digit') && !e.repeat) castSpell(e.code.at(-1) - 1); if (e.code === 'Space' && !e.repeat) input.jump = true; input.keys.add(e.code);
@@ -850,7 +869,7 @@ press('run', () => { input.sprint = !input.sprint; $('run').setAttribute('aria-p
 
 let sayTimer; const say = (t, ms = 2600) => { $('place').textContent = t; $('place').classList.add('on'); clearTimeout(sayTimer); sayTimer = setTimeout(() => $('place').classList.remove('on'), ms); };
 // iPhones have no full screen for web pages, so the button explains the Home Screen instead; the game started from there already fills the screen
-const goFull = document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen, showHome = on => { $('home').hidden = !on; hud.inert = on || !!bag.mode || ride.open; if (on) { letGo(); $('homeClose').focus(); } };
+const goFull = document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen, showHome = on => { $('home').hidden = !on; hud.inert = on || !!paused(); if (on) { letGo(); $('homeClose').focus(); } };
 $('homeOpen').hidden = window.top === window; $('full').hidden = navigator.standalone === true;
 $('homeClose').addEventListener('click', () => showHome(false)); $('home').addEventListener('click', e => { if (e.target === $('home')) showHome(false); }); addEventListener('keydown', e => { if (e.code === 'Escape') showHome(false); });
 async function fullscreen(quiet) {
@@ -871,7 +890,7 @@ addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
   kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
-  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...s?.bag ?? []], held: s?.held ?? -1, t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...s?.bag ?? []], held: s?.held ?? -1, pets: [...s?.pets ?? []], pet: s?.pet ?? '', t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
@@ -880,7 +899,7 @@ function choose(k) {
 // a character that exists needs no name box: it can be continued or deleted
 function showSaved(asking = false) {
   const s = saves[kind], known = !!s?.name; nameBox.hidden = known; $('saved').hidden = $('erase').hidden = !known; $('make').classList.toggle('asking', asking); if (known) nameBox.removeAttribute('aria-invalid');
-  if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, pesos and weapons will be lost.` : `${s.name} · Level ${s.level} · ₱${s.gold.toLocaleString('en-US')}`;
+  if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, pesos, weapons and pets will be lost.` : `${s.name} · Level ${s.level} · ₱${s.gold.toLocaleString('en-US')}`;
   $('erase').textContent = asking ? 'Yes, delete' : 'Delete'; $('play').textContent = asking ? 'Keep' : known ? 'Continue' : 'Create';
   picks.forEach(p => { const o = saves[p.value], el = p.parentNode.querySelector('span'); el.dataset.about ??= el.textContent; el.textContent = o?.name ? `${o.name}, level ${o.level}` : el.dataset.about; });
 }
@@ -937,12 +956,12 @@ function readMove(dt) { // once a frame; the steps that follow use what it finds
 // ───────── one step of the game, always 1/60 s ─────────
 function step(dt) {
   world.begin(); me.was = me.face; if (ride.riding) input.jump = false; else walk(dt); ride.step(dt); combat(dt); if (playing) magic(dt);
-  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); shots.step(dt); loot.step(dt, me); roam(dt); world.solve();
+  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); shots.step(dt); loot.step(dt, me); roam(dt); world.solve(); follower.step(dt, me, !playing || !fight.pet || ride.riding);
   me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60 || ride.riding) me.speed = 0; // woke up somewhere else
 }
 function walk(dt) {
   const ix = playing ? move.x : 0, iy = playing ? move.y : 0, mag = Math.min(1, Math.hypot(ix, iy));
-  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 : move.sprint ? 10.5 : 6) * (fight.t >= 0 ? CLASSES[kind].nimble ?? .3 : fight.cast ? .45 : 1);
+  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 * (1 + buff('swim')) : (move.sprint ? 10.5 : 6) * (1 + buff('speed'))) * (fight.t >= 0 ? CLASSES[kind].nimble ?? .3 : fight.cast ? .45 : 1);
   const tx = (ix * cs + iy * sn) * top, tz = (-ix * sn + iy * cs) * top, k = damp(me.ground ? 11 : 3, dt);
   me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; me.ghost = fight.cast?.pose === 'dash';
   if (mag > .05 && fight.t < 0 && !fight.cast) { let d = Math.atan2(tx, tz) - me.face; d = Math.atan2(Math.sin(d), Math.cos(d)); me.face += d * damp(12, dt); }
@@ -1030,9 +1049,9 @@ function drawMap() {
   const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
   const span = s / z; c.drawImage(there ? sandImg : mapImg, (me.p.x - (there ? DESERT.x : 0) + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
   c.strokeStyle = '#33241a'; c.lineWidth = 5; c.lineJoin = 'round';
-  for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, the jeepney terminal a blue one, bosses are red crowns; far ones wait at the rim
+  for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, the jeepney terminal a blue one, the pet shop a purple one, bosses are red crowns; far ones wait at the rim
     if (inDesert(x) !== there) continue; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
-    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = { shop: '#2fae6a', jeep: '#3f8fe8' }[boss] ?? (boss ? '#f0503f' : '#ffc53d'); c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
+    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = { shop: '#2fae6a', jeep: '#3f8fe8', pets: '#b06fd0' }[boss] ?? (boss ? '#f0503f' : '#ffc53d'); c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
   }
   c.save(); c.translate(mid, mid); c.rotate(Math.PI - me.face); c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath(); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore();
 }
@@ -1044,7 +1063,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
-  const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   sortGroves(); renderer.render(scene, camera); if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
@@ -1064,5 +1083,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { ground, ride, jeep, loot, bag, shop, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

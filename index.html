@@ -71,8 +71,8 @@ body{margin:0;background:#2c3a22}
 <script>
 // loading(part, text) moves the bar, loading(1) takes the screen away. Files arriving fill the first 40%, building the world the rest (game.js).
 (()=>{
-  const box=document.getElementById('load'),say=document.getElementById('loadSay'),bar=document.getElementById('loadBar'),FILES=26;let at=.02,files=0;
-  const TIPS=['Explore the paths around the village to find Duwendes hiding near the trees.','Shokoys never leave the water. Fight them from the shore.','Reach level 20 to ride the jeepney to Sunfall Wastes.','Monsters drop pesos. Spend them on better weapons at 7 Evelyn.','Your bag holds 10 items. Throw away what you do not need.','Red crowns on the map are bosses. Grow stronger before you fight them.','King Duwende waits in Kabute Hollow.'];
+  const box=document.getElementById('load'),say=document.getElementById('loadSay'),bar=document.getElementById('loadBar'),FILES=29;let at=.02,files=0;
+  const TIPS=['Explore the paths around the village to find Duwendes hiding near the trees.','Meet the companion pets beside the fountain inside Highspire Castle. Each one helps you in its own way.','Shokoys never leave the water. Fight them from the shore.','Reach level 20 to ride the jeepney to Sunfall Wastes.','Monsters drop pesos. Spend them on better weapons at 7 Evelyn.','Your bag holds 10 items. Throw away what you do not need.','Red crowns on the map are bosses. Grow stronger before you fight them.','King Duwende waits in Kabute Hollow.'];
   document.querySelector('#loadTip span').textContent=TIPS[Math.random()*TIPS.length|0];
   window.loading=(to,text)=>{if(box.hidden||box.classList.contains('bad'))return;at=Math.max(at,to);box.style.setProperty('--at',at);bar.setAttribute('aria-valuenow',Math.round(at*100));if(text)say.textContent=text;if(to>=1){watch?.disconnect();box.classList.add('gone');setTimeout(()=>{box.hidden=true},500)}};
   let watch;try{watch=new PerformanceObserver(l=>{files+=l.getEntries().filter(e=>/\.js(\?|$)/.test(e.name)).length;loading(.02+.38*Math.min(1,files/FILES))});watch.observe({type:'resource',buffered:true})}catch{}
@@ -131,7 +131,7 @@ body{margin:0;background:#2c3a22}
   <div id="tools"><button id="full" type="button"><svg class="plank" viewBox="0 0 141 50" aria-hidden="true"><use href="#plank"/></svg><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6"/></svg><span>Full screen</span></button><button id="sound" type="button" aria-pressed="true"><svg class="plank" viewBox="0 0 141 50" aria-hidden="true"><use href="#plank"/></svg><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path class="horn" d="M2 9v6h4l6 5V4L6 9z"/><path class="on" d="M15.500 9a4.500 4.500 0 0 1 0 6M18.500 6a9 9 0 0 1 0 12"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg><span>Sound on</span></button><button id="leave" type="button" hidden><svg class="plank" viewBox="0 0 141 50" aria-hidden="true"><use href="#plank"/></svg><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-5 3-7.500 7-7.500s7 2.500 7 7.500M16 4.500a4 4 0 0 1 0 7M18.500 14.500c2.300 1 3.500 3 3.500 6.500"/></svg><span>Characters</span></button><button id="graphics" type="button"><svg class="plank" viewBox="0 0 141 50" preserveAspectRatio="none" aria-hidden="true"><use href="#plank"/></svg><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8M12 17v4M7 13l3-4 3 3 2-2 2 3"/></svg><span>Graphics: Auto</span></button><button id="again" type="button" hidden><svg class="plank" viewBox="0 0 141 50" aria-hidden="true"><use href="#plank"/></svg><svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"/></svg><span>Tutorial</span></button></div>
   <div id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" hidden>
     <div class="sheet">
-      <header><span id="shopLogo" aria-hidden="true"></span><h2 id="panelTitle">Bag</h2><p id="purse"></p><button id="close" type="button" aria-label="Close">✕</button></header>
+      <header><span id="shopLogo" aria-hidden="true"></span><h2 id="panelTitle">Bag</h2><p id="purse"></p><button id="callPets" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 11c3 0 6 4 6 7 0 3-3 3-6 2-3 1-6 1-6-2 0-3 3-7 6-7zM5 8a2 2.500 0 1 0 .1 0zM19 8a2 2.500 0 1 0 .1 0zM9.500 3.500a2 2.700 0 1 0 .1 0zM14.500 3.500a2 2.700 0 1 0 .1 0z"/></svg>Pets</button><button id="close" type="button" aria-label="Close">✕</button></header>
       <div class="cols">
         <div id="goods" role="group" aria-label="For sale"></div>
         <div class="mine"><p id="panelCount"></p><div id="slots" role="group" aria-label="Your bag"></div>
@@ -147,6 +147,16 @@ body{margin:0;background:#2c3a22}
       <p>iPhone browsers only show videos full screen. Add the game to your Home Screen instead:</p>
       <ol><li id="homeOpen" hidden>Open <b>lanternvale-kappa.vercel.app</b> in Safari.</li><li>Tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.500L12 2.500l4 4M8 10H5v11h14V10h-3"/></svg> in the browser.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lanternvale from the new icon.</li></ol>
       <p>The Home Screen game keeps its own characters, so you start with a new one there.</p>
+    </div>
+  </div>
+  <div id="pets" role="dialog" aria-modal="true" aria-labelledby="petsTitle" hidden>
+    <div class="sheet">
+      <header><h2 id="petsTitle">Companion Pets</h2><p id="petPurse"></p><button id="petClose" type="button" aria-label="Close">✕</button></header>
+      <div class="cols">
+        <div id="petList" role="group" aria-label="Pets"></div>
+        <div id="petCard"><img id="petPic" alt=""><div><b id="petName"></b><span id="petRole"></span><p id="petBuff"></p></div><button id="petGo" type="button"></button></div>
+      </div>
+      <p id="petSay" role="status"></p>
     </div>
   </div>
   <div id="ride" role="dialog" aria-modal="true" aria-labelledby="rideTitle" hidden>
