@@ -9,7 +9,7 @@ const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
   { ...FOLK, look: 'gold', body: '#dc9a35', cloth: '#6a4a6e', size: .85, hp: 30 },
 ];
 // x, z, how many, level, type: the farther from the start, the stronger
-const CAMPS = [[20, 116, 3, 1], [46, 104, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3], [-36, -16, 3, 4], [52, -104, 4, 6], [-48, -108, 3, 8],
+const CAMPS = [[-26, 160, 3, 1], [-34, 128, 4, 1], [-44, 98, 3, 2], [30, -20, 3, 3], [-36, -16, 3, 4], [52, -104, 4, 6], [-48, -108, 3, 8],
   [112, 96, 4, 10, 'tiyanak'], [146, 66, 3, 11, 'tiyanak'], [-132, 118, 3, 20, 'tikbalang'], [-165, 70, 3, 21, 'tikbalang'],
   [62, -38, 3, 13, 'shokoy'], [92, -50, 3, 14, 'shokoy'], [-70, -57, 3, 15, 'shokoy'], [152, -58, 3, 16, 'shokoy'],
   ...[[-42, 26, 3, 22, 'tiyanak'], [44, 32, 3, 22, 'tiyanak'], [-104, 98, 3, 23, 'tiyanak'], [-92, -8, 4, 24, 'tiyanak'], [92, 14, 3, 24, 'tikbalang'], [-34, -66, 3, 25, 'tikbalang'], [34, -84, 3, 26, 'tiyanak'],
