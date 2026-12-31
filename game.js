@@ -654,7 +654,7 @@ const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, Lit
 me.p.y = ground(me.p.x, me.p.z); world.actor(me);
 
 const stage = $('stage'), joy = $('joy'), knob = $('knob'), hud = $('hud');
-let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0];
+let W = 1, H = 1, turned = false, joyId = null, home = [110, 0], jc = [0, 0], ring = 84, foot = 0; // ring: half the size of the joystick; foot: the part of the screen below it that phones keep for themselves
 const looks = new Map(); let tap = null;
 const local = e => turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY];
 const setJoy = (x, y) => { jc = [x, y]; joy.style.left = x + 'px'; joy.style.top = y + 'px'; };
@@ -767,14 +767,15 @@ function bumped(x, z, level, mult = 1) {
   showHealth();
 }
 const ways = [...document.querySelectorAll('.way')];
-const setKnob = (x, y) => { knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; [-y, x, y, -x].forEach((v, i) => ways[i].classList.toggle('on', v > .38)); }; // the arrows light up the way you steer
+const setKnob = (x, y) => { knob.style.transform = `translate(${x * ring * .42}px,${y * ring * .42}px)`; [-y, x, y, -x].forEach((v, i) => ways[i].classList.toggle('on', v > .38)); }; // the arrows light up the way you steer
 function resize() {
   if (touch && document.activeElement === $('name')) return; // the on-screen keyboard must not turn the game
   turned = touch && innerHeight > innerWidth; W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
   stage.classList.toggle('turned', turned); stage.style.width = W + 'px'; stage.style.height = H + 'px';
   stage.style.transform = turned ? `translateX(${innerWidth}px) rotate(90deg)` : '';
   camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality * Math.min(devicePixelRatio, gfx.sharp)); renderer.setSize(W, H, false);
-  home = [Math.max(110, W * .1), H - 104]; if (joyId === null) setJoy(...home);
+  const css = getComputedStyle(stage), px = n => parseFloat(css.getPropertyValue(n)) || 0; ring = px('--joy') / 2; foot = px('--b');
+  home = [px('--l') + Math.max(ring + 26, W * .1), H - foot - ring - 26]; if (joyId === null) setJoy(...home);
 }
 let quality = 1;
 function setLevel(name) {
@@ -790,14 +791,14 @@ for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEven
 resize();
 
 const moveJoy = (x, y) => {
-  let dx = (x - jc[0]) / 56, dy = (y - jc[1]) / 56; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+  let dx = (x - jc[0]) / (ring * .667), dy = (y - jc[1]) / (ring * .667); const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
   input.jx = l < .12 ? 0 : dx; input.jy = l < .12 ? 0 : dy;
 };
 canvas.addEventListener('pointerdown', e => {
   if (!playing) return; e.preventDefault(); const [x, y] = local(e);
   try { canvas.setPointerCapture(e.pointerId); } catch {}
-  const onStick = Math.hypot(x - jc[0], y - jc[1]) < 84;
-  if (joyId === null && (onStick || e.pointerType !== 'mouse' && x < W * .42 && y > H * .3)) { joyId = e.pointerId; if (!onStick) setJoy(clamp(x, 70, W), clamp(y, 70, H - 70)); moveJoy(x, y); }
+  const onStick = Math.hypot(x - jc[0], y - jc[1]) < ring + 6;
+  if (joyId === null && (onStick || e.pointerType !== 'mouse' && x < W * .42 && y > H * .3)) { joyId = e.pointerId; if (!onStick) setJoy(clamp(x, ring + 6, W), clamp(y, ring, H - foot - ring - 6)); moveJoy(x, y); }
   else { cam.drag = 0; if (e.pointerType === 'mouse') tap = [x, y, performance.now()]; looks.set(e.pointerId, [x, y]); canvas.classList.add('look'); }
 });
 canvas.addEventListener('pointermove', e => {
