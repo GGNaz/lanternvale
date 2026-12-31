@@ -784,7 +784,9 @@ function setLevel(name) {
 const NAMED = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, showGraphics = () => { $('graphics').lastElementChild.textContent = `Graphics: ${NAMED[choice]}`; };
 $('graphics').addEventListener('click', () => { const all = Object.keys(NAMED); choice = all[(all.indexOf(choice) + 1) % all.length]; try { localStorage.setItem('lanternvale-graphics', choice); } catch {} quality = 1; slow = frames = 0; setLevel(choice === 'auto' ? (touch ? 'medium' : 'high') : choice); showGraphics(); resize(); });
 setLevel(level); showGraphics();
-addEventListener('resize', resize); document.addEventListener('fullscreenchange', () => { resize(); $('full').lastElementChild.textContent = document.fullscreenElement ? 'Exit' : 'Full screen'; });
+addEventListener('resize', resize); 
+const filled = () => document.fullscreenElement ?? document.webkitFullscreenElement; // older iPads only know the webkit names
+for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { resize(); $('full').lastElementChild.textContent = filled() ? 'Exit' : 'Full screen'; });
 resize();
 
 const moveJoy = (x, y) => {
@@ -830,10 +832,15 @@ press('jump', () => { input.jump = true; });
 press('run', () => { input.sprint = !input.sprint; $('run').setAttribute('aria-pressed', input.sprint); });
 
 let sayTimer; const say = (t, ms = 2600) => { $('place').textContent = t; $('place').classList.add('on'); clearTimeout(sayTimer); sayTimer = setTimeout(() => $('place').classList.remove('on'), ms); };
+// iPhones have no full screen for web pages, so the button explains the Home Screen instead; the game started from there already fills the screen
+const goFull = document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen, showHome = on => { $('home').hidden = !on; hud.inert = on || !!bag.mode || ride.open; if (on) { letGo(); $('homeClose').focus(); } };
+$('homeOpen').hidden = window.top === window; $('full').hidden = navigator.standalone === true;
+$('homeClose').addEventListener('click', () => showHome(false)); $('home').addEventListener('click', e => { if (e.target === $('home')) showHome(false); }); addEventListener('keydown', e => { if (e.code === 'Escape') showHome(false); });
 async function fullscreen(quiet) {
+  if (!goFull) { if (!quiet) showHome(true); return; }
   try {
-    if (document.fullscreenElement) return await document.exitFullscreen();
-    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (filled()) return await (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+    await goFull.call(document.documentElement, { navigationUI: 'hide' });
     try { await screen.orientation.lock('landscape'); } catch { /* the stage turns itself instead */ }
   } catch { if (!quiet) { if (playing) say('Full screen is not allowed here'); else $('hint').textContent = 'This browser does not allow full screen here. You can still play.'; } }
 }
@@ -871,7 +878,7 @@ nameBox.addEventListener('blur', () => setTimeout(resize, 250));
 function create() {
   if ($('make').classList.contains('asking')) return showSaved();
   const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; nameBox.focus(); return; }
-  nameBox.blur(); sound.begin(); if (touch && !document.fullscreenElement) fullscreen(true); enter(name);
+  nameBox.blur(); sound.begin(); if (touch && !filled()) fullscreen(true); enter(name);
 }
 const move = { x: 0, y: 0, sprint: false }; // what the player is asking for
 let lesson = 0; // where to pick the tutorial up after the page was updated

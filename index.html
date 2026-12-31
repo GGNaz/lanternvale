@@ -7,6 +7,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@600&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lanternvale">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1d120b">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script>
 </head>
 <body>
@@ -68,6 +76,14 @@
     </div>
   </div>
   <div id="fade" aria-hidden="true"><b></b></div>
+  <div id="home" role="dialog" aria-modal="true" aria-labelledby="homeTitle" hidden>
+    <div class="sheet">
+      <header><h2 id="homeTitle">Play full screen</h2><button id="homeClose" type="button" aria-label="Close">✕</button></header>
+      <p>iPhone browsers only show videos full screen. Add the game to your Home Screen instead:</p>
+      <ol><li id="homeOpen" hidden>Open <b>lanternvale-kappa.vercel.app</b> in Safari.</li><li>Tap <b>Share</b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.500L12 2.500l4 4M8 10H5v11h14V10h-3"/></svg> in the browser.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Lanternvale from the new icon.</li></ol>
+      <p>The Home Screen game keeps its own characters, so you start with a new one there.</p>
+    </div>
+  </div>
   <div id="ride" role="dialog" aria-modal="true" aria-labelledby="rideTitle" hidden>
     <div class="sheet">
       <header><h2 id="rideTitle">Jeepney</h2><p>You have <b id="ridePurse"></b></p><button id="rideClose" type="button" aria-label="Close">✕</button></header>

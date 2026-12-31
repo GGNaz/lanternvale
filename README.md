@@ -29,6 +29,8 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Sound | M | Gear, then Sound |
 | Full screen, change character | Gear beside the map | Gear beside the map |
 
+iPhone browsers do not allow full screen for games. Open the game in Safari, tap **Share**, then **Add to Home Screen**, and start it from the new icon. It keeps its own characters there.
+
 ## Characters
 
 Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** (under the gear) takes you back to this screen; everything is saved first, except loot still on the ground.
@@ -104,6 +106,7 @@ Araw Desert has dunes, red mesas, cactus and lizards, with the Stone Arch to the
 ## Files
 
 - `index.html`, `style.css`: page and on-screen controls
+- `manifest.json`, `icon-*.png`: name and icon for the Home Screen
 - `game.js`: world, input, camera, combat and main loop
 - `physics.js`: fixed-step physics (collisions, gravity, friction, bounce, mass, stacking), with no drawing or game rules in it
 - `tests/physics.test.mjs`: physics checks, run with `node --test tests/physics.test.mjs`
