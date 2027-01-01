@@ -3,7 +3,7 @@
 import { ACCOUNTS } from './account-config.js';
 import { canon, decide, welcome, NAME, addressOf, nameOf } from './sync.js';
 
-const LIB = 'vendor/supabase.js';
+const LIB = 'vendor/supabase.js', GOOGLE = 'https://accounts.google.com/o/oauth2/v2/auth', TRIP = 'lanternvale-trip';
 const GUEST = 'lanternvale-heroes', WHO = 'lanternvale-account', boxOf = id => `${WHO}-${id}`, WAIT = 8000;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)) ?? null; } catch { return null; } }, write = (key, v) => { try { if (v == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; } };
 
@@ -89,7 +89,15 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
       if (!session) throw new Error('"Confirm email" is still on in Supabase'); $('userPass').value = ''; await enter(user);
     });
   }
-  const byGoogle = () => work('Opening Google…', async () => { if (busy()) leave(); await load(); check(await online.auth.signInWithOAuth({ provider: ACCOUNTS.google, options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } })); });
+  const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join(''), random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+  const byGoogle = () => work('Opening Google…', async () => {
+    if (busy()) leave();
+    if (ACCOUNTS.client && ACCOUNTS.home.startsWith(location.origin + '/')) { // straight back to the game with a signed ticket. Its state and nonce prove that this browser asked for it, just now
+      const trip = { state: random(), nonce: random(), at: Date.now() }, nonce = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(trip.nonce))); if (!write(TRIP, trip)) throw new Error('no storage');
+      location.assign(`${GOOGLE}?${new URLSearchParams({ client_id: ACCOUNTS.client, redirect_uri: ACCOUNTS.home, response_type: 'id_token', scope: 'openid email profile', state: trip.state, nonce, prompt: 'select_account' })}`); return;
+    }
+    await load(); check(await online.auth.signInWithOAuth({ provider: ACCOUNTS.google, options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }));
+  });
   const logout = () => work('Logging out…', async () => {
     if (busy()) leave(); const all = await sync() && !dirty(), old = who.id; try { await load(); await online.auth.signOut({ scope: 'local' }); } catch {}
     who = null; base = {}; write(WHO, null); if (all) write(boxOf(old), null); swap(clean(stored())); tell(''); show(all ? 'You are logged out.' : 'You are logged out. The newest progress could not be sent: it waits on this device until you log in here again.');
@@ -128,7 +136,12 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
     keep() { store(); if (who && !timer && !running && dirty()) timer = setTimeout(sync, WAIT); },
     // once the game stands: back from Google, or a player who was logged in before
     async begin() {
-      if (!on) return; const q = new URLSearchParams(location.search), code = q.has('code'), failed = q.get('error_description') || q.get('error'); if (failed) { history.replaceState(null, '', location.pathname); show('Google did not log you in. Try again.'); return; }
+      if (!on) return; const ticket = new URLSearchParams(location.hash.slice(1)), trip = read(TRIP);
+      if (ticket.has('state') && (ticket.has('id_token') || ticket.has('error'))) { // back from Google; the ticket leaves the address bar at once and works only once
+        history.replaceState(null, '', location.pathname); write(TRIP, null); if (!ticket.has('id_token') || trip?.state !== ticket.get('state') || Date.now() - trip.at > 9e5) { show('Google did not log you in. Try again.'); return; }
+        show('Logging in…'); await work('Logging in…', async () => { await load(); await enter(check(await online.auth.signInWithIdToken({ provider: ACCOUNTS.google, token: ticket.get('id_token'), nonce: trip.nonce })).user); }); return;
+      }
+      const q = new URLSearchParams(location.search), code = q.has('code'), failed = q.get('error_description') || q.get('error'); if (failed) { history.replaceState(null, '', location.pathname); show('Google did not log you in. Try again.'); return; }
       if (!code) { draw(); if (who) sync(); return; } show('Logging in…');
       try { await load(); const { session } = check(await online.auth.getSession()); if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', location.pathname); if (!session) throw new Error('no session'); await enter(session.user); } catch (e) { console.warn('account:', e); show(words(e)); }
     },

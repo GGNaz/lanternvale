@@ -34,7 +34,7 @@ Under **Authentication → URL Configuration**:
 3. Fill in the app name and your email, and choose **External** as the audience.
 4. Under **Clients**, create one of the type **Web application**:
    - Authorized JavaScript origins: `https://lanternvale-kappa.vercel.app`
-   - Authorized redirect URIs: the Callback URL from Supabase
+   - Authorized redirect URIs: the Callback URL from Supabase, and `https://lanternvale-kappa.vercel.app/` with the slash at the end
 5. Copy the **Client ID** and **Client Secret** straight into the Google page in Supabase, turn Google on and save. Do not put the secret in the game or send it to anyone.
 6. Under **Branding**, add the home page `https://lanternvale-kappa.vercel.app`, the privacy policy `https://lanternvale-kappa.vercel.app/privacy.html` and the authorised domain `lanternvale-kappa.vercel.app`.
 7. Under **Audience**, press **Publish app**. Before that, only the test users you list there can log in.
@@ -45,8 +45,11 @@ Under **Authentication → URL Configuration**:
 2. Put both into `account-config.js`:
 
 ```js
-export const ACCOUNTS = { url: 'https://abcdefgh.supabase.co', key: 'sb_publishable_…', google: 'google' };
+export const ACCOUNTS = { url: 'https://abcdefgh.supabase.co', key: 'sb_publishable_…', google: 'google',
+  client: '….apps.googleusercontent.com', home: 'https://lanternvale-kappa.vercel.app/' };
 ```
+
+`client` is the Google **Client ID**, which is public too. With `client` and `home`, Google sends players straight back to the game and shows its address. Leave them empty to go through Supabase, whose address Google then shows.
 
 These two are meant to be public. The **secret** key (also called `service_role`) and the database password are not: never put them in the game.
 
