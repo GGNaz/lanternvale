@@ -978,12 +978,12 @@ const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound,
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; nameBox.dataset.typed = ''; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; $('graphics').hidden = true; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
   if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
   me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
-  hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; $('graphics').hidden = false; choose(kind); $('play').focus();
+  hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; choose(kind); $('play').focus();
 }
 $('leave').addEventListener('click', leave);
 let keysTimer; function hintKeys() { $('keys').hidden = false; $('keys').style.opacity = ''; clearTimeout(keysTimer); keysTimer = setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }

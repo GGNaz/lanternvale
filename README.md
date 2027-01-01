@@ -30,7 +30,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Quests | E at a board, Q anywhere | Read the board button, or the quest note under the bars |
 | Large map | Click the map, or N | Tap the map |
 | Sound | M | Gear, then Sound |
-| Full screen, change character | Gear beside the map | Gear beside the map |
+| Full screen, graphics, change character | Gear beside the map | Gear beside the map |
 
 iPhone browsers do not allow full screen for games. Open the game in Safari, tap **Share**, then **Add to Home Screen**, and start it from the new icon. It keeps its own characters there.
 
@@ -49,7 +49,7 @@ Choose a character, type a name and create it. Your browser keeps one character 
 
 ## Graphics
 
-The **Graphics** button on the title screen switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. On every level, slow frames make the 3D picture a little softer to keep the game smooth, and the setting that suits the device is remembered. Press the button again to start fresh at full sharpness. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
+The **Graphics** button, on the title screen and under the gear while playing, switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. On every level, slow frames make the 3D picture a little softer to keep the game smooth, and the setting that suits the device is remembered. Press the button again to start fresh at full sharpness. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
 
 ## Tutorial
 
