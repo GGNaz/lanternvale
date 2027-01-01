@@ -4,7 +4,8 @@ import { makeHero } from './hero.js';
 import { makePerson } from './folk.js';
 import { LAIR, GROVE, HOLLOW, DEEP, buildLair, level as levelled, lift as dais } from './lair.js';
 import { buildGrove, STANDS } from './grove.js';
-import { buildHollow, buildDeep, STANDS as ROUND } from './hollow.js';
+import { buildHollow, STANDS as ROUND } from './hollow.js';
+import { buildDeep, shoal } from './deep.js';
 import { AIR, gloom } from './gloom.js';
 import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
@@ -103,7 +104,7 @@ function shape(x, z) {
 const heights = new Float32Array(N * N), sands = new Float32Array(N * N); // the ground of Lanternvale and of the desert
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { heights[j * N + i] = shape(i * CELL - HALF, j * CELL - HALF); sands[j * N + i] = dunes(i * CELL - HALF, j * CELL - HALF); }
 // Height of the drawn ground, using the same triangles as the mesh, and the dais in the lair of King Tiyanak.
-function ground(x, z) { return land(x, z) + dais(x, z); }
+function ground(x, z) { return shoal(x, z, land(x, z) + dais(x, z)); }
 function land(x, z) {
   const far = inDesert(x), H = far ? sands : heights; if (far) x -= DESERT.x;
   const u = clamp((x + HALF) / CELL, 0, N - 1.001), v = clamp((z + HALF) / CELL, 0, N - 1.001);
@@ -505,9 +506,8 @@ island(-70, 62, -110, 13); island(78, 80, -160, 17); island(-150, 74, -30, 15); 
       #include <tonemapping_fragment>
     #include <colorspace_fragment>
       }` }));
-  f.position.set(isl.position.x, 22, isl.position.z + 15); scene.add(f);
-  const mist = new Batch(); for (let i = 0; i < 9; i++) mist.ball('#ffffff', range(.8, 1.7), isl.position.x + range(-4, 4), WATER + .1, isl.position.z + 15 + range(-1.5, 2), .6);
-  mist.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .75 }), false);
+  f.position.set(isl.position.x + 8, 28, isl.position.z + 13); f.scale.y = .7; f.rotation.y = -1.1; scene.add(f); drift.fall = [f, isl]; // it lands on the cliff of deep.js
+  for (let i = 0; i < 27; i++) rnd(); // the spray is in deep.js now; these throws keep the rest of the world where it was
 }
 const balloons = [['#e4573d', 60, 48, 40, .02], ['#ffb52e', 110, 66, -20, .013], ['#8d5a97', 85, 57, -90, .017]].map(([c, r, y, z, v], i) => {
   const b = new Batch(); b.as = 0; b.ball(c, 5, 0, 8, 0, 1.12).ball('#fff6df', 5.05, 0, 8, 0, 1.1, .45).cyl(c, 2.4, .9, 2.4, 0, 1.6, 0); b.as = null; b.box(WOOD2, 1.9, 1.3, 1.9, 0, -1.6, 0);
@@ -686,7 +686,7 @@ function settle(place, old, stands, clear, radius) {
 }
 settle(GROVE, Array.from({ length: 11 }, (_, i) => [i * .57, 14]), STANDS, 22.5, { tree: .72, rock: 1.15, menhir: 1 }); post(...grove.throne, 2.2);
 // Kabute Hollow, and the deep water
-const hollow = buildHollow({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch }), deep = buildDeep({ scene, small: touch });
+const hollow = buildHollow({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch }), deep = buildDeep({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch, above: drift.fall });
 settle(HOLLOW, Array.from({ length: 12 }, (_, i) => [i * .52, 14 + (i % 3)]), ROUND, 26.5, { tree: .72, kabute: .42, stump: 1.05 });
 // inside the home of a boss the light fades and the mist comes in
 const HOMES = [[LAIR, AIR.lair, lair], [GROVE, AIR.grove, grove], [HOLLOW, AIR.hollow, hollow], [DEEP, AIR.deep, deep]], DAY = { ...AIR.day, haze: AIR.day.haze.clone() }; let dim = [null, 0];
@@ -695,7 +695,7 @@ function shade(air, k) {
   HAZE.copy(DAY.haze).lerp(a.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(DAY.near, a.near, k); scene.fog.far = mix(DAY.far, a.far, Math.sqrt(k));
   sun.intensity = mix(DAY.sun, a.sun, k); skylight.intensity = mix(DAY.light, a.light, k); skylight.color.copy(DAY.sky).lerp(a.sky, k); scene.environmentIntensity = mix(DAY.glow, a.glow, k);
 }
-function breathe(t) { let air = null, most = 0; for (const [place, a, home] of HOMES) { const k = there ? 0 : gloom(shown.p.x, shown.p.z, place); if (k > most) { most = k; air = a; } home.update(t, k, level !== 'low', renderer.domElement.height); } shade(air, most); }
+function breathe(t) { renderer.toneMappingExposure = 1 - .5 * monsters.night; let air = null, most = 0; for (const [place, a, home] of HOMES) { const k = there ? 0 : gloom(shown.p.x, shown.p.z, place); if (k > most) { most = k; air = a; } home.update(t, k, level !== 'low', renderer.domElement.height); } shade(air, most); }
 // the light and the air of the map the player is in
 let there = null;
 function setMap(far) {
@@ -713,10 +713,10 @@ const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9, free: 9, drag: 0 }; // free: seconds since the player last turned the view on purpose
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0) };
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0), woes: {} }; // woes: what a boss has done to the hero, each { t: seconds left, k: strength }
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
-const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, painted, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
+const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, painted, tell: (...a) => pop(...a), blind: () => fight.woes.miss ? .4 : 0, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 me.p.y = ground(me.p.x, me.p.z); world.actor(me);
 
 const stage = $('stage'), joy = $('joy'), knob = $('knob'), hud = $('hud');
@@ -728,13 +728,14 @@ const buff = name => PETS[fight.pet]?.buff[name] ?? 0; // what the pet beside th
 const maxHp = () => Math.round((CLASSES[kind].hp + CLASSES[kind].grow * (fight.level - 1)) * (1 + buff('health')));
 const showHealth = () => { const n = Math.ceil(fight.hp), max = maxHp(), bar = $('health'); bar.style.setProperty('--full', n / max); bar.classList.toggle('low', n <= max * .3); bar.setAttribute('aria-valuemax', max); bar.setAttribute('aria-valuenow', n); $('hp').textContent = `${n}/${max}`; };
 showHealth();
-function attack() { if (fight.cast || ride.riding) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
+function attack() { if (fight.cast || ride.riding || fight.woes.stun || fight.woes.fear) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
   const far = { wizard: 14, archer: 17 }[kind], s = monsters.nearest(me.p, far ?? 4.2); if (!far) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
   if (!far && me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
 }
 function combat(dt) {
+  for (const k in fight.woes) if ((fight.woes[k].t -= dt) <= 0) delete fight.woes[k]; me.weak = fight.hp < maxHp() * .35;
   fight.safe = Math.max(0, fight.safe - dt); if (playing && kind === 'sword' && fight.t < 0 && fight.ready > 0 && fight.ready <= dt) sound.sheathe(); fight.ready = Math.max(0, fight.ready - dt); fight.shake = Math.max(0, fight.shake - dt * 5);
   if (fight.t >= 0) {
     fight.t += dt / SWING[fight.combo];
@@ -824,6 +825,7 @@ try {
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   if (!playing) return; // something still in flight when the player left
+  if (h.miss) { sound.fizzle(); return pop(h.x, h.y, h.z, h.miss, 'miss'); }
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
   if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); const exp = Math.round(h.exp * (1 + buff('exp'))); pop(h.x, h.y - .5, h.z, `+${exp} EXP`, 'exp'); gainExp(exp); quests.kill(h.type); loot.drop(h, kind, 1 + buff('pesos')); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
@@ -837,7 +839,7 @@ const loot = makeLoot({ armory, scene, surface, blocked: world.inside, sound, fx
   onWeapon(id) { if (!bag.hasRoom(id)) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${ITEMS[id].rarity}! ${itemName(kind, id)}, ${effect(id).toLowerCase()}` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
 const shots = makeShots({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
 function castSpell(i) {
-  const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast || ride.riding) return;
+  const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast || ride.riding || fight.woes.stun || fight.woes.fear) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
   if (fight.waits[i] > 0 || fight.mana < spell.cost) { sound.fizzle(); const b = spellButtons[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; }
   fight.t = -1; fight.next = false; fight.mana -= spell.cost; fight.waits[i] = spell.wait; fight.cast = { i, u: 0, done: false, pose: spell.pose, time: spell.time || .5, guard: spell.guard };
@@ -864,15 +866,20 @@ function floatPops(dt) {
     o.el.style.transform = `translate(${(spot.x * .5 + .5) * W}px,${(.5 - spot.y * .5) * H}px) translate(-50%,-50%) scale(${grow})`; o.el.style.opacity = spot.z > 1 ? 0 : Math.min(1, (1 - o.life) * 3);
   }
 }
-let foeShown = null, foeHp = -1;
+let foeShown = null, foeHp = -1, told = '';
 function showBoss() {
   const b = playing ? monsters.boss : null; if (b !== foeShown) { foeShown = b; $('boss').hidden = !b; if (b) { $('bossName').textContent = `${b.boss.name} · Lv ${b.level}`; foeHp = -1; } }
-  if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); } }
+  if (b) { const n = Math.ceil(b.hp); if (n !== foeHp) { foeHp = n; $('bossBar').style.setProperty('--full', n / b.max); $('bossBar').setAttribute('aria-valuenow', Math.round(n / b.max * 100)); }
+    const c = monsters.casting, text = [c ? c.name + (c.tip ? ` – ${c.tip}!` : '') : '', ...Object.keys(fight.woes).map(k => WOES[k])].filter(Boolean).join('  ·  '); if (text !== told) $('bossSkill').textContent = told = text; }
 }
-function bumped(x, z, level, mult = 1) {
-  if (fight.safe > 0 || fight.cast?.guard || !playing || ride.riding) return; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult * (1 - buff('guard')) * (1 - defense())); fight.hp = Math.max(0, fight.hp - dmg); fight.safe = 1.5; fight.rest = 0; fight.shake = 1; me.vx = x * 7; me.vz = z * 7; me.vy = 3.6; me.ground = false; me.late = 0; sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
-  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.safe = 3; fight.t = -1; fight.cast = null; { const far = inDesert(me.p.x), x = far ? SPAWN.x : 0, z = far ? SPAWN.z : 146; me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
-  showHealth();
+const WOES = { slow: 'Slowed', miss: 'Cursed: blows may miss', stun: 'Stunned', fear: 'Afraid', turned: 'Lost: your steps are turned round' };
+// woe: list of [what, seconds, strength]; push: how hard it throws; drip: a small loss that neither throws nor gives a moment of safety. Returns whether it landed
+function bumped(x, z, level, mult = 1, { push = 7, woe, drip } = {}) {
+  if (fight.safe > 0 && !drip || fight.cast?.guard || !playing || ride.riding) return false;
+  for (const [what, t, k = 1] of woe ?? []) { const w = fight.woes[what]; if (w) w.t = Math.max(w.t, t); else { fight.woes[what] = { t, k, x, z }; if (!drip) pop(me.p.x, me.p.y + 2.5, me.p.z, WOES[what].split(':')[0], 'miss'); } }
+  if (!mult) return true; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult * (1 - buff('guard')) * (1 - defense())); fight.hp = Math.max(0, fight.hp - dmg); fight.rest = 0; if (drip) fight.shake = Math.max(fight.shake, .25); else { fight.safe = 1.5; fight.shake = 1; me.vx = x * push; me.vz = z * push; me.vy = 3.6; me.ground = false; me.late = 0; } sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.woes = {}; fight.safe = 3; fight.t = -1; fight.cast = null; { const far = inDesert(me.p.x), x = far ? SPAWN.x : 0, z = far ? SPAWN.z : 146; me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
+  me.weak = fight.hp < maxHp() * .35; showHealth(); return fight.safe < 3; // false when the hero fell
 }
 const ways = [...document.querySelectorAll('.way')];
 const setKnob = (x, y) => { knob.style.transform = `translate(${x * ring * .42}px,${y * ring * .42}px)`; [-y, x, y, -x].forEach((v, i) => ways[i].classList.toggle('on', v > .38)); }; // the arrows light up the way you steer
@@ -1003,7 +1010,7 @@ nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').d
 function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
-  if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; monsters.calm(); $('place').classList.remove('on');
+  if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; fight.woes = {}; monsters.calm(); $('place').classList.remove('on');
   me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
   hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; choose(kind); $('play').focus();
 }
@@ -1038,11 +1045,11 @@ function step(dt) {
   me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60 || ride.riding) me.speed = 0; // woke up somewhere else
 }
 function walk(dt) {
-  const ix = playing ? move.x : 0, iy = playing ? move.y : 0, mag = Math.min(1, Math.hypot(ix, iy));
-  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 * (1 + buff('swim')) : (move.sprint ? 10.5 : 6) * (1 + buff('speed'))) * (fight.t >= 0 ? CLASSES[kind].nimble ?? .3 : fight.cast ? .45 : 1);
-  const tx = (ix * cs + iy * sn) * top, tz = (-ix * sn + iy * cs) * top, k = damp(me.ground ? 11 : 3, dt);
+  const { slow, stun, fear, turned } = fight.woes, can = playing && !stun && !fear, way = turned ? -1 : 1, ix = can ? move.x * way : 0, iy = can ? move.y * way : 0; if (!can) input.jump = false; const mag = Math.min(1, Math.hypot(ix, iy));
+  const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 * (1 + buff('swim')) : (move.sprint ? 10.5 : 6) * (1 + buff('speed'))) * (fight.t >= 0 ? CLASSES[kind].nimble ?? .3 : fight.cast ? .45 : 1) * (slow?.k ?? 1);
+  const tx = fear ? fear.x * 5 : (ix * cs + iy * sn) * top, tz = fear ? fear.z * 5 : (-ix * sn + iy * cs) * top, k = damp(me.ground ? 11 : 3, dt);
   me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; me.ghost = fight.cast?.pose === 'dash';
-  if (mag > .05 && fight.t < 0 && !fight.cast) { let d = Math.atan2(tx, tz) - me.face; d = Math.atan2(Math.sin(d), Math.cos(d)); me.face += d * damp(12, dt); }
+  if ((mag > .05 || fear) && fight.t < 0 && !fight.cast) { let d = Math.atan2(tx, tz) - me.face; d = Math.atan2(Math.sin(d), Math.cos(d)); me.face += d * damp(12, dt); }
   const feet = me.p.y; world.move(me, me.vx * dt, me.vz * dt);
   let f = world.support(me, feet); const w = waterAt(me.p.x, me.p.z) - 1.15; me.swim = f < w && me.p.y < w + .3; if (me.swim) f = w + Math.sin(time.value * 2.4) * .05;
   // a jump pressed just before landing, or just after stepping off a ledge, still counts

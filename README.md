@@ -65,10 +65,21 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 | Tiyanaks, wailing red-eyed imps | 10 to 11 | |
 | Tikbalangs, horse-headed forest spirits | 20 to 21 | |
 | Shokoys, finned folk of the deep who stay in the lake and river | 13 to 16 | |
-| King Duwende, duwende boss | 10 | Leap slam, spore rain |
-| King Tiyanak, tiyanak boss | 16 | Great wail, santelmo (ghost fire) |
-| King Shokoy, shokoy boss in Mirror Lake | 20 | Whirlpool, rolling tide |
-| King Tikbalang, tikbalang boss | 25 | Charge, thunder neigh |
+| King Duwende, duwende boss | 10 | Earth Spikes, Mischief Curse, Burrow, Forest Blessing |
+| King Tiyanak, tiyanak boss | 16 | Blood Scream, Lullaby Trap, Shadow Pounce, Blood Feast |
+| King Shokoy, shokoy boss in Mirror Lake | 20 | Water Spear, Tidal Wave, Whirlpool, Aqua Shield |
+| King Tikbalang, tikbalang boss | 25 | Thunder Charge, Hoofquake, Wind Dash, Bewildering Path |
+
+Each boss also has an ultimate, used below half health, and a gift that always works:
+
+| Boss | Ultimate | Gift |
+| --- | --- | --- |
+| King Duwende | Duwende's Domain: a field that slows and hurts you | Hidden Presence: may slip a blow near trees, rocks and mushrooms |
+| King Tiyanak | Midnight Cry: the sky darkens and you flee in fear | Predator's Instinct: hits harder when your health is low |
+| King Tikbalang | Wild Stampede: three herds of ghost horses cross the floor | Untamed Spirit: runs faster after he dodges |
+| King Shokoy | Wrath of the Deep: three great waves that hurt and slow | Oceanborn: faster and tougher in the water, so lure him onto the stones |
+
+Every power shows on the ground before it lands. Its name, and what to do about it, stands under the boss's health bar. Jump over Hoofquake, Tidal Wave and Wrath of the Deep.
 
 ## Loot, bag and shop
 
@@ -191,7 +202,7 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
 - `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
-- `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys, bosses and their skills
+- `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys and bosses
 - `flourish.js`: the richer skill effects, used on High graphics only
 - `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
@@ -203,6 +214,8 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `lair.js`: Hikbi Thicket, the lair of King Tiyanak: the stone floor, the hollow balete tree and the misty light
 - `grove.js`: Balete Grove, the home of King Tikbalang: the golden signs, the carved stones and the root throne
 - `hollow.js`: Kabute Hollow, the home of King Duwende: the lit mushrooms, the springs and the stump houses
+- `deep.js`: Shokoy Deep, the home of King Shokoy: the ring of stones, the stepping stones, the cliffs and the waterfall
+- `powers.js`: the powers of the four bosses
 - `gloom.js`: the change of light and the painted forest that closes in when you enter the home of any boss
 - `map.js`: the large map window, and the signs both maps share
 - `portraits.js`: small pictures of 3D models for the bag and the shops

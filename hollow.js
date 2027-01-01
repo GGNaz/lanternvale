@@ -1,8 +1,8 @@
-// Kabute Hollow, the home of King Duwende: a round stone floor under a giant old tree, ringed by glowing mushrooms, little springs, and hollow stumps where the small folk live. Also the air over the deep water of King Shokoy.
+// Kabute Hollow, the home of King Duwende: a round stone floor under a giant old tree, ringed by glowing mushrooms, little springs, and hollow stumps where the small folk live.
 import * as THREE from 'three';
 import { LOOKS, makeDome, makeRays } from './gloom.js';
 import { balete, creep, knocked } from './grove.js';
-import { DEEP, HOLLOW, SIGNS, limb, makeKit, makeSparks, slab } from './lair.js';
+import { HOLLOW, SIGNS, limb, makeKit, makeSparks, slab } from './lair.js';
 
 const { x: X, z: Z, y: Y } = HOLLOW, UP = .05, RAD = Math.PI / 180, RED = '#cf3a30', TEAL = '#2f9c94', AMBER = '#e08b2e';
 // what stands round the floor: [degrees, metres, size, kind, colour]; the way in is from the south, at 90. The order follows the solids of game.js.
@@ -10,6 +10,12 @@ export const STANDS = [[-90, 23, 4.9, 'tree'], [-117, 19.6, 1.95, 'kabute', RED]
 // the banks at the back: [from, to] in degrees, and the springs that run over them
 export const BANKS = [[183, 242], [298, 357]], SPRINGS = [194, 225, 315, 346];
 const STONES = ['#8f9180', '#7f8472', '#9c9c88', '#767d6c', '#888a74'], ROCK = ['#7f8479', '#70766d', '#8d9184'], BARK = '#7a5a3e', BARK2 = '#8f6a48', BARK3 = '#5c4330';
+
+// running water from flat pieces; u: [across, along, 0 for a fall, 1 for a pool, .5 for foam at an edge]
+export function pour(scene, flow, time) {
+  const wet = new THREE.BufferGeometry(); wet.setAttribute('position', new THREE.Float32BufferAttribute(flow.p, 3)); wet.setAttribute('u', new THREE.Float32BufferAttribute(flow.u, 3));
+  const water = new THREE.Mesh(wet, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: time }, vertexShader: 'attribute vec3 u;varying vec3 v;void main(){v=u;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;uniform float t;void main(){vec3 a=vec3(.22,.68,.74),b=vec3(.86,1.,.98);float k,o;if(v.z>.5){k=smoothstep(.55,1.,sin(v.x*17.-t*3.2)*.5+.5)*(1.-v.x*.6);o=.82*smoothstep(1.,.86,v.x);}else if(v.z>.25){k=.9;o=(.45+.35*sin(v.y*60.+t*1.7))*(1.-abs(v.x*2.-1.));}else{float s=sin(v.x*23.+sin(v.y*7.-t*5.)*1.2)*.5+.5,e=sin(v.y*26.-t*9.+v.x*9.)*.5+.5;k=s*.55+e*.4*smoothstep(.25,1.,v.y);o=.9*smoothstep(0.,.14,v.x)*smoothstep(1.,.86,v.x)*smoothstep(0.,.1,v.y);}gl_FragColor=vec4(mix(a,b,k),o);\n#include <colorspace_fragment>\n}' })); scene.add(water); return water;
+}
 
 export function buildHollow({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small }) {
   const kit = makeKit({ Batch, LiteBatch, KIND, ground }, 23, ['#2c6e50', '#3a7f4c', '#245a48']), { b, green, hot, rnd, range, pick, as, put, wood, moss, fern, hue, lathe, pot } = kit, lights = [], at = (deg, r, turn = null) => { const a = deg * RAD, x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; put(x, z, turn ?? Math.atan2(-Math.cos(a), -Math.sin(a))); return [x, z]; }; // +z looks at the middle
@@ -58,13 +64,7 @@ export function buildHollow({ Batch, LiteBatch, KIND, painted, leafy, scene, gro
 
   // ── water, fireflies, the dome and a shaft of light
   const { sparks, time, tall, deep } = makeSparks(scene, rnd, HOLLOW, 110, lights, new THREE.Color(1, .72, .22), new THREE.Color(1, 1, .7));
-  const wet = new THREE.BufferGeometry(); wet.setAttribute('position', new THREE.Float32BufferAttribute(flow.p, 3)); wet.setAttribute('u', new THREE.Float32BufferAttribute(flow.u, 3)); const water = new THREE.Mesh(wet, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: time }, vertexShader: 'attribute vec3 u;varying vec3 v;void main(){v=u;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 v;uniform float t;void main(){vec3 a=vec3(.22,.68,.74),b=vec3(.86,1.,.98);float k,o;if(v.z>.5){k=smoothstep(.55,1.,sin(v.x*17.-t*3.2)*.5+.5)*(1.-v.x*.6);o=.82*smoothstep(1.,.86,v.x);}else{float s=sin(v.x*23.+sin(v.y*7.-t*5.)*1.2)*.5+.5,e=sin(v.y*26.-t*9.+v.x*9.)*.5+.5;k=s*.55+e*.4*smoothstep(.25,1.,v.y);o=.9*smoothstep(0.,.14,v.x)*smoothstep(1.,.86,v.x)*smoothstep(0.,.1,v.y);}gl_FragColor=vec4(mix(a,b,k),o);\n#include <colorspace_fragment>\n}' })); scene.add(water);
+  const water = pour(scene, flow, time);
   const dome = makeDome(scene, rnd, HOLLOW, LOOKS.hollow, small), rays = makeRays(scene, HOLLOW, deep, [[-3, -11, 1.3], [1.5, -13, .8], [-9, -6, .7], [10, 5, .8]]);
   return { parts: { stone, plants, burning, runes, sparks, water, dome: dome.mesh, rays }, update(t, k, high, px) { time.value = t; deep.value = k; tall.value = px; dome.show(k); rays.visible = high && k > .01; runes.material.opacity = .84 + .16 * Math.sin(t * 1.5); } };
-}
-
-// the deep water of King Shokoy has no buildings, only its own air: a sea-green dome and slow bubbles of light
-export function buildDeep({ scene, small }) {
-  let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, { sparks, time, tall, deep } = makeSparks(scene, rnd, { ...DEEP, y: .2 }, 80, [], new THREE.Color(.2, .9, .95), new THREE.Color(.8, 1, 1)), dome = makeDome(scene, rnd, DEEP, LOOKS.deep, small), rays = makeRays(scene, DEEP, deep, [[6, 12, 1.2], [-7, 9, .9], [12, -5, .8], [-3, -12, 1]]);
-  return { parts: { sparks, dome: dome.mesh, rays }, update(t, k, high, px) { time.value = t; deep.value = k; tall.value = px; dome.show(k); rays.visible = high && k > .01; } };
 }

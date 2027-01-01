@@ -1,5 +1,6 @@
-// Monsters: duwendes (little forest folk under mushroom caps), tiyanaks (wailing red-eyed imps), tikbalangs (tall horse-headed forest spirits), shokoys (finned folk of the deep who never leave the water) and the four bosses with their skills.
+// Monsters: duwendes (little forest folk under mushroom caps), tiyanaks (wailing red-eyed imps), tikbalangs (tall horse-headed forest spirits), shokoys (finned folk of the deep who never leave the water) and the four boss kings, whose skills are in powers.js.
 import * as THREE from 'three';
+import { POWERS, makePowers } from './powers.js';
 import { between } from './physics.js';
 import { DESERT, inDesert } from './desert.js';
 
@@ -18,10 +19,10 @@ const TIYANAK = { body: '#b9b3c0', core: '#ff5a3c', size: 1.15, hp: 36, top: 1.4
 // sink: how deep the feet hang below the surface while swimming
 const SHOKOY = { body: '#2fa866', core: '#bdf5e6', size: 1.4, hp: 40, top: 2.05, sink: .8, speed: 3, sight: 11, reach: 2.2 };
 export const BOSSES = [
-  { name: 'King Duwende', type: 'duwende', x: 90, z: -130, level: 10, aura: '#8dff5a', skills: ['leap', 'rain'], kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.45, hp: 130, top: 4.5, speed: 3.4, sight: 16, reach: 3.2 } },
-  { name: 'King Tiyanak', type: 'tiyanak', x: 152, z: 112, level: 16, aura: '#ff3b2e', skills: ['wail', 'santelmo'], kind: { ...TIYANAK, body: '#a39bb0', size: 2.75, hp: 170, top: 4.5, speed: 3.9, sight: 16, reach: 3.3 } },
-  { name: 'King Tikbalang', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', skills: ['charge', 'neigh'], kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 5.6, speed: 6.2, sight: 16, reach: 4.6 } },
-  { name: 'King Shokoy', type: 'shokoy', x: 99, z: -65, level: 20, aura: '#35e0d0', skills: ['whirlpool', 'tide'], kind: { ...SHOKOY, body: '#167f78', size: 2.8, hp: 190, top: 4.6, sink: 1.4, speed: 3.1, sight: 16, reach: 3.7 } },
+  { name: 'King Duwende', type: 'duwende', x: 90, z: -130, level: 10, aura: '#8dff5a', kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.45, hp: 130, top: 4.5, speed: 3.4, sight: 16, reach: 3.2 } },
+  { name: 'King Tiyanak', type: 'tiyanak', x: 152, z: 112, level: 16, aura: '#ff3b2e', kind: { ...TIYANAK, body: '#a39bb0', size: 2.75, hp: 170, top: 4.5, speed: 3.9, sight: 16, reach: 3.3 } },
+  { name: 'King Tikbalang', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 5.6, speed: 6.2, sight: 16, reach: 4.6 } },
+  { name: 'King Shokoy', type: 'shokoy', x: 99, z: -65, level: 20, aura: '#35e0d0', kind: { ...SHOKOY, body: '#167f78', size: 2.8, hp: 190, top: 4.6, sink: 1.4, speed: 3.1, sight: 16, reach: 3.7 } },
 ];
 // experience grows faster than level, and tougher kinds give a little more
 const expFor = (level, kind) => Math.round(8 * level ** 1.45 * kind.hp / 30);
@@ -43,6 +44,9 @@ function fin(from, to, n) {
   return loose(new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, steps: 1 }).translate(0, 0, -.5));
 }
 const FAN = fin(-1.05, 1.05, 5), CREST = fin(-.35, 2.15, 7);
+// the bones of a fin, as thin rays
+function rays(from, to, n) { const pos = []; for (let i = 0; i < n; i++) { const a = from + (to - from) * (i + .5) / n, c = Math.cos(a), s = Math.sin(a), l = .8 * (.78 + .22 * Math.sin((i + .5) / n * Math.PI)), w = .035; for (const z of [-.5, .5]) { const p = [[-s * w, c * w], [s * w, -c * w], [c * l, s * l]].map(q => [...q, z]); pos.push(...(z > 0 ? p : p.reverse()).flat()); pos.push(...(z > 0 ? p.slice().reverse() : p.slice().reverse()).flat()); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; }
+const FAN2 = rays(-1.05, 1.05, 5), CREST2 = rays(-.35, 2.15, 7);
 
 // King Duwende: a stout old mushroom king with a green beard, leather and leaf armour, a necklace of fangs, and a staff with a living light in its curl
 function kingDuwendeParts(Batch, kind) {
@@ -300,8 +304,54 @@ function tikbalangParts(Batch, king) {
   return p;
 }
 // a shokoy: a green, scaled man of the deep with fins for ears, a crest, heavy fish lips and claws; the king carries a trident and wears gold, pearls and kelp
+// King Shokoy: a broad lord of the lake with a crown of coral, great fins for ears, a belt with a shell, and a gold trident that burns blue
+function kingShokoyParts(Batch) {
+  const SK = '#1f8f86', HI = '#39b59c', LO = '#11625f', BELLY = '#9fd0a0', BELLY2 = '#7cb88f', FIN = '#2fb7a4', RIB = '#0d5058', CORAL = '#e8825a', CORAL2 = '#f4b183', BONE = '#fdf1dc', ROPE = '#8a5a34', KELP = ['#2f6f5c', '#3f8a5e', '#245a66'], CLAW = '#f3ead0', B = () => new Batch(), p = {};
+  const dot = new THREE.IcosahedronGeometry(1, 2), pip = new THREE.IcosahedronGeometry(1, 1), egg = (b, c, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => b.add(Math.max(sx, sy, sz) > .06 ? dot : pip, c, x, y, z, sx, sy, sz, rx, ry, rz);
+  const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz), fan = (b, g, x, y, z, w, h, rx, ry, rz) => b.add(g, RIB, x, y, z, w, h, .014, rx, ry, rz).add(g, FIN, x, y, z, w * .87, h * .87, .03, rx, ry, rz).add(g === FAN ? FAN2 : CREST2, RIB, x, y, z, w * .87, h * .87, .034, rx, ry, rz);
+  // a chest like a boat: broad shoulders, pale plates down the front, scales on the sides
+  const body = B(); egg(body, SK, 0, .58, 0, .15, .12, .125); egg(body, SK, 0, .7, .005, .155, .15, .125); egg(body, SK, 0, .87, -.005, .225, .17, .155); egg(body, SK, 0, 1, -.02, .2, .09, .12); egg(body, SK, 0, 1.07, 0, .095, .1, .095);
+  for (const x of [-1, 1]) {
+    egg(body, BELLY2, x * .088, .905, .1, .1, .078, .062, -.1, x * .35); egg(body, HI, x * .15, .99, -.03, .1, .075, .09, 0, 0, x * -.4); egg(body, SK, x * .14, .78, .01, .075, .12, .1, 0, 0, x * .25);
+    for (let i = 0; i < 3; i++) egg(body, i % 2 ? BELLY2 : BELLY, x * .043, .805 - i * .064, .118 - i * .004, .043, .034, .026); for (let j = 0; j < 7; j++) for (let i = 0; i < 4; i++) { const a = x * (.95 + i * .42 + (j % 2) * .2), y = .62 + j * .055, w = .15 + Math.sin((y - .5) * 2.6) * .075; spike(body, (i + j) % 3 ? HI : LO, .034, .07, Math.sin(a) * w, y, Math.cos(a) * w * .78, 3.14 - Math.cos(a) * .12, 0, Math.sin(a) * .14, .012); }
+    for (let i = 0; i < 5; i++) spike(body, i % 2 ? HI : LO, .036, .075, x * (.07 + i * .035), .995 - i * .006, .085 - i * .012, 2.55, 0, -x * .6, .012);
+  }
+  fan(body, CREST, 0, .82, -.13, .34, .36, 0, 1.571, .2); for (let i = 0; i < 4; i++) spike(body, FIN, .03, .16, 0, .72 + i * .09, -.16 - (i % 2) * .02, -1.15, 0, 0, .014);
+  for (let i = -5; i <= 5; i++) { const a = i * .2, y = 1 - Math.cos(a * 1.25) * .115, z = .07 + Math.cos(a) * .105; egg(body, i % 2 ? '#7d5a3c' : '#c9b48a', Math.sin(a) * .155, y, z, .018, .018, .018); if (i % 2 === 0) spike(body, BONE, i ? .018 : .026, i ? .075 : .11, Math.sin(a) * .158, y - .05, z + .012, 3.05, 0, a * -.25); } // teeth on a cord
+  body.add(new THREE.TorusGeometry(.148, .024, 7, 26).rotateX(Math.PI / 2).toNonIndexed(), ROPE, 0, .575, 0, 1, 1.5, .88); for (let i = 0; i < 16; i++) { const a = i * .3927; egg(body, i % 2 ? '#c98a4a' : '#6d4426', Math.sin(a) * .168, .575, Math.cos(a) * .148, .014, .02, .014); } egg(body, GOLD2, 0, .572, .15, .062, .062, .02); for (let i = -3; i <= 3; i++) egg(body, i % 2 ? '#fff0dc' : '#f0c8a8', Math.sin(i * .36) * .032, .575 + Math.cos(i * .36) * .018, .168, .012, .034, .012, 0, 0, -i * .36); egg(body, '#35e0d0', 0, .552, .176, .014, .014, .012);
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 15; i++) { const a = i * .4189 + k * .2, h = (k ? .25 : .34) + (i * .37 % 1) * .06, f = Math.cos(a) > .8 ? 1.12 : 1; spike(body, KELP[(i + k) % 3], .05, h * f, Math.sin(a) * (.165 + k * .012), .565 - h * .45, Math.cos(a) * (.14 + k * .012), 3.14 - Math.cos(a) * .2, 0, Math.sin(a) * .2, .014); } for (let i = 0; i < 6; i++) egg(body, i % 2 ? BELLY : BELLY2, 0, .5 - i * .042, .176 + i * .004, .05 - i * .006, .026, .014);
+  p.body = [body, 0, 0, 0];
+  // a stern face under a brow of scales
+  const head = B(); egg(head, SK, 0, .19, -.01, .15, .175, .16); egg(head, SK, 0, .1, .055, .118, .085, .112); egg(head, HI, 0, .27, .085, .1, .055, .07); egg(head, HI, 0, .165, .158, .032, .055, .034, -.25); egg(head, LO, .013, .135, .188, .008, .006, .006); egg(head, LO, -.013, .135, .188, .008, .006, .006);
+  for (const x of [-1, 1]) {
+    egg(head, LO, x * .062, .198, .128, .044, .03, .024); egg(head, '#ffe98a', x * .062, .197, .143, .029, .019, .014, 0, 0, x * .25); egg(head, '#14302e', x * .058, .197, .154, .009, .015, .007); head.add(tube([[x * .012, .208, .172], [x * .065, .236, .165], [x * .128, .268, .1]], .019, 8), LO, 0, 0, 0); egg(head, SK, x * .1, .135, .1, .045, .035, .05, 0, 0, x * .4);
+    fan(head, FAN, x * .13, .2, -.01, .24, .25, 0, x > 0 ? .5 : 3.14 - .5, .35 * x); fan(head, FAN, x * .12, .1, -.005, .13, .12, 0, x > 0 ? .6 : 3.14 - .6, -.35 * x); for (let i = 0; i < 3; i++) spike(head, FIN, .016, .09, x * (.05 + i * .035), .02 - i * -.008, .12 - i * .03, 2.9, 0, x * .2, .01); for (let i = 0; i < 3; i++) head.add(tube([[x * .1, .09 - i * .03, .07 - i * .012], [x * .122, .07 - i * .03, .02], [x * .11, .05 - i * .03, -.02]], .008, 5), LO, 0, 0, 0);
+    spike(head, CLAW, .01, .038, x * .045, .088, .157, 0);
+  }
+  head.add(tube([[-.085, .052, .115], [-.045, .078, .155], [0, .085, .168], [.045, .078, .155], [.085, .052, .115]], .017, 14), HI, 0, 0, 0).add(tube([[-.08, .047, .115], [-.04, .055, .152], [0, .06, .163], [.04, .055, .152], [.08, .047, .115]], .018, 14), BELLY2, 0, 0, 0); egg(head, BELLY2, 0, .028, .125, .06, .034, .045);
+  for (let i = 0; i < 15; i++) { const a = (i % 5 - 2) * .42, k = .5 + (i / 5 | 0) * .36; spike(head, i % 2 ? HI : LO, .032, .07, Math.sin(a) * .15 * Math.cos(k), .2 + Math.sin(k) * .165, Math.cos(a) * .158 * Math.cos(k), 2.5 - k * .4, 0, -a * .7, .012); }
+  head.add(new THREE.TorusGeometry(.14, .017, 7, 24).rotateX(Math.PI / 2).toNonIndexed(), CORAL, 0, .29, -.005, 1, 1.4, 1.04); for (let i = 0; i < 12; i++) egg(head, i % 2 ? '#fff0dc' : GOLD, Math.sin(i * .5236) * .152, .29, Math.cos(i * .5236) * .158, .014, .014, .014);
+  for (let i = 0; i < 9; i++) { const a = (i - 4) * .5, h = i === 4 ? .1 : .19 - Math.abs(i - 4) * .018, x = Math.sin(a) * .145, z = Math.cos(a) * .15, l = .28; head.add(tube([[x, .29, z], [x * 1.12, .29 + h * .5, z * 1.1], [x * 1.3, .29 + h, z * 1.18]], .014, 5), CORAL, 0, 0, 0); spike(head, CORAL2, .014, .06, x * 1.36, .29 + h + .02, z * 1.2, 0, 0, -Math.sin(a) * l); for (const e of [-1, 1]) { const u = Math.cos(a) * e * .03, w = -Math.sin(a) * e * .03; head.add(tube([[x * 1.1, .29 + h * .45, z * 1.1], [x * 1.16 + u, .29 + h * .62, z * 1.13 + w], [x * 1.2 + u * 1.4, .29 + h * .85, z * 1.15 + w * 1.4]], .009, 4), i % 2 ? CORAL2 : CORAL, 0, 0, 0); } }
+  spike(head, '#e6d27a', .034, .27, 0, .44, .1, .28); for (let i = 0; i < 4; i++) egg(head, '#b89a4a', 0, .36 + i * .045, .08 + i * .013, .031 - i * .005, .008, .031 - i * .005, .28); egg(head, '#35e0d0', 0, .3, .162, .026, .03, .016); fan(head, CREST, 0, .28, -.06, .24, .2, 0, 1.571, .35);
+  p.head = [head, 0, 1.11, .02];
+  for (const x of [-1, 1]) {
+    const arm = B(); egg(arm, SK, x * .02, .005, 0, .1, .098, .095); egg(arm, SK, x * .018, -.12, .005, .07, .115, .072); egg(arm, HI, x * .012, -.1, .045, .046, .07, .036); egg(arm, SK, x * .012, -.29, .02, .062, .115, .064); egg(arm, LO, x * .01, -.415, .03, .05, .05, .052); egg(arm, LO, x * -.045, -.42, .055, .018, .034, .02, -.5, 0, x * -.5);
+    for (let i = 0; i < 4; i++) { egg(arm, SK, x * .01 + (i - 1.5) * .027, -.465, .05, .015, .036, .018, -.35); spike(arm, CLAW, .01, .045, x * .01 + (i - 1.5) * .03, -.512, .068, 2.75); }
+    for (let i = 0; i < 14; i++) { const a = x * (.5 + (i % 3) * .7), y = .03 - (i / 3 | 0) * .082; spike(arm, i % 2 ? HI : LO, .03, .066, x * .014 + Math.sin(a) * (.082 + y * .05), y, Math.cos(a) * (.078 + y * .05), 3.14, 0, x * .12, .011); }
+    fan(arm, FAN, x * .06, .035, -.03, .23, .24, 0, x > 0 ? .75 : 3.14 - .75, .75 * x); fan(arm, FAN, x * .035, -.27, -.03, .19, .2, 0, x > 0 ? 1 : 3.14 - 1, .25 * x); arm.add(new THREE.TorusGeometry(.061, .014, 6, 16).rotateX(Math.PI / 2).toNonIndexed(), GOLD2, x * .011, -.375, .025, 1, 1.6, 1); for (let i = 0; i < 3; i++) spike(arm, i % 2 ? CORAL2 : CORAL, .018, .12, x * (.06 + i * .024), .1 - i * .035, .035 - i * .03, .2, 0, -x * (.35 + i * .35));
+    p[x < 0 ? 'armR' : 'armL'] = [arm, x * .275, .96, 0];
+    const leg = B(); egg(leg, SK, 0, -.07, 0, .088, .13, .092); egg(leg, SK, 0, -.26, .005, .062, .13, .068); egg(leg, LO, 0, -.42, .02, .05, .045, .075); leg.add(FAN, FIN, 0, -.445, .02, .22, .14, .03, 1.571, 0, 1.571); fan(leg, FAN, x * .03, -.27, -.03, .15, .17, 0, x > 0 ? 1.2 : 3.14 - 1.2, 0); for (let i = 0; i < 9; i++) spike(leg, i % 2 ? HI : LO, .034, .07, ((i % 3) - 1) * .045, -.05 - i * .038, .08 - i * .003, 3.1, 0, 0, .011); for (let i = 0; i < 3; i++) spike(leg, CLAW, .012, .05, (i - 1) * .045, -.44, .15, 1.6);
+    p[x < 0 ? 'legR' : 'legL'] = [leg, x * .092, .5, 0];
+  }
+  // the trident
+  const rod = B().cyl(GOLD2, .019, .021, 1.34, 0, -.68, 0, 9).cyl('#6d4426', .024, .024, .2, 0, -.1, 0, 9); egg(rod, GOLD, 0, -.69, 0, .032, .045, .032); for (let i = 0; i < 4; i++) egg(rod, GOLD, 0, .16 + i * .13, 0, .029, .014, .029); egg(rod, GOLD, 0, .66, 0, .046, .05, .046); egg(rod, '#35e0d0', 0, .66, .036, .026, .032, .02);
+  for (const x of [-1, 1]) { rod.add(tube([[0, .69, 0], [x * .09, .7, 0], [x * .145, .76, 0], [x * .135, .9, 0]], .02, 12), GOLD, 0, 0, 0); spike(rod, GOLD, .036, .18, x * .134, .97, 0, 0, 0, 0, .018); spike(rod, GOLD, .022, .08, x * .168, .9, 0, 0, 0, x * -2.5, .014); spike(rod, GOLD2, .018, .07, x * .05, .74, 0, 0, 0, x * -.5); } rod.cyl(GOLD, .016, .022, .26, 0, .7, 0, 8); spike(rod, GOLD, .042, .22, 0, 1.06, 0, 0, 0, 0, .02); for (const x of [-1, 1]) spike(rod, GOLD, .022, .08, x * .035, .98, 0, 0, 0, x * -2.5, .014); for (const [x, y] of [[-.134, .97], [0, 1.06], [.134, .97]]) spike(rod, '#a8f6ff', .014, .17, x, y + .01, .012, 0, 0, 0, .012);
+  p.staff = [rod, -.01, -.42, .06];
+  return p;
+}
 function shokoyParts(Batch, king) {
-  const SK = king ? '#1b8a80' : '#35ad69', HI = king ? '#3fb9a4' : '#6fd48a', LO = king ? '#0e5a5c' : '#1d7a4c', FIN = king ? '#2fd0b4' : '#8fe06a', RIB = king ? '#0c4f58' : '#17693f', LIP = king ? '#58c4ab' : '#83d793', KELP = '#3f6d2c', KELP2 = '#6f9436', CLAW = '#f3ead0', PEARL = '#fdf3ea', B = () => new Batch(), p = {};
+  if (king) return kingShokoyParts(Batch);
+  const SK = '#35ad69', HI = '#6fd48a', LO = '#1d7a4c', FIN = '#8fe06a', RIB = '#17693f', LIP = '#83d793', KELP = '#3f6d2c', KELP2 = '#6f9436', CLAW = '#f3ead0', B = () => new Batch(), p = {};
   const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz);
   const fan = (b, g, x, y, z, w, h, rx, ry, rz) => b.add(g, RIB, x, y, z, w, h, .014, rx, ry, rz).add(g, FIN, x, y, z, w * .86, h * .86, .03, rx, ry, rz);
   const scales = (b, rx, rz, y0, y1, z, rows, n) => { for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const k = j / (rows - 1), a = (i + (j % 2) / 2) / n * 6.283, q = 1.0 - Math.abs(k - .6) * .2; spike(b, (i + j) % 3 ? HI : LO, .034, .075, Math.sin(a) * rx * q, y0 + (y1 - y0) * k, Math.cos(a) * rz * q + z, 3.14 - Math.cos(a) * .12, 0, Math.sin(a) * .12, .012); } };
@@ -320,35 +370,27 @@ function shokoyParts(Batch, king) {
     head.add(tube([[x * .015, .205, .195], [x * .075, .237, .195], [x * .15, .262, .125]], .024, 8), SK, 0, 0, 0); // angry brow
     head.ball(LO, .011, x * .02, .152, .216); fan(head, FAN, x * .155, .17, -.01, .25, .24, 0, x > 0 ? .55 : 3.14 - .55, .2 * x);
     for (let i = 0; i < 3; i++) head.add(tube([[x * (.128 - i * .002), .125 - i * .036, .115 - i * .012], [x * .162, .108 - i * .036, .06 - i * .012], [x * .155, .085 - i * .036, .01]], .009, 6), LO, 0, 0, 0); // gills
-    for (const y of [0, 1]) spike(head, CLAW, .011, king ? .06 : .045, x * (y ? .05 : .03), y ? .073 : .05, .213, y ? 0 : 3.14);
+    for (const y of [0, 1]) spike(head, CLAW, .011, .045, x * (y ? .05 : .03), y ? .073 : .05, .213, y ? 0 : 3.14);
   }
   head.ball('#3b1220', .07, 0, .058, .165, 1.15, .5, .7); // open mouth between thick lips, turned down at the corners
   head.add(tube([[-.115, .025, .125], [-.07, .085, .195], [0, .1, .222], [.07, .085, .195], [.115, .025, .125]], .028, 18), LIP, 0, 0, 0).add(tube([[-.112, .02, .125], [-.06, .012, .2], [0, .012, .222], [.06, .012, .2], [.112, .02, .125]], .031, 18), LIP, 0, 0, 0);
   for (let i = 0; i < 13; i++) { const a = (i % 7 - 3) * .3, k = i > 6 ? .7 : .42; spike(head, i % 2 ? HI : LO, .032, .07, Math.sin(a) * .17 * Math.cos(k), .19 + Math.sin(k) * .205, Math.cos(a) * .185 * Math.cos(k), 2.6, 0, -a * .6, .012); }
-  fan(head, CREST, 0, .26, .03, .36, king ? .2 : .36, 0, 1.571, 0);
+  fan(head, CREST, 0, .26, .03, .36, .36, 0, 1.571, 0);
   p.head = [head, 0, 1.075, .02];
   for (const x of [-1, 1]) {
     const arm = B().ball(SK, .078, 0, 0, 0, 1.05).ball(SK, .062, 0, -.11, .005, 1.75).ball(SK, .055, 0, -.27, .015, 1.8).ball(LO, .05, 0, -.4, .02, 1.1, .8, .8);
     for (let i = 0; i < 10; i++) spike(arm, i % 2 ? HI : LO, .026, .06, x * .058 * (1 - i * .012), -.03 - i * .032, ((i % 3) - 1) * .03, 3.14, 0, x * .15, .01);
     fan(arm, FAN, x * .025, -.26, -.03, .15, .17, 0, x > 0 ? 1.1 : 3.14 - 1.1, .3 * x); arm.add(FAN, FIN, 0, -.41, .03, .1, .1, .016, .1, 0, -1.571); // forearm fin, webbed hand
     for (let i = 0; i < 4; i++) { const k = i - 1.5; arm.ball(SK, .015, k * .028, -.45, .035, 2); spike(arm, CLAW, .012, .06, k * .036, -.505, .045, 3.0, 0, k * .12); }
-    if (king) { arm.ball(GOLD2, .098, x * .01, .025, 0, .75); for (let i = 0; i < 3; i++) spike(arm, i % 2 ? '#ff8f7a' : '#ff6f61', .022, .15, x * (.05 + i * .02), .1 - i * .04, (i - 1) * .045, 0, 0, -x * (.4 + i * .35)); crown(arm, .06, 0, -.33, .015, 6, .035, '#35e0d0'); }
     p[x < 0 ? 'armR' : 'armL'] = [arm, x * .245, .95, 0];
     const leg = B().ball(SK, .092, 0, -.06, 0, 1.45).ball(SK, .062, 0, -.25, .005, 1.9).ball(LO, .05, 0, -.42, .02, .8, 1, 1.4).add(FAN, FIN, 0, -.445, .02, .2, .13, .03, 1.571, 0, 1.571); fan(leg, FAN, x * .02, -.27, -.03, .12, .15, 0, 1.571, 0);
     for (let i = 0; i < 8; i++) spike(leg, i % 2 ? HI : LO, .032, .07, x * .055 * (i % 2 ? .4 : 1), -.05 - i * .04, .07 - i * .004, 3.1, 0, 0, .01);
     p[x < 0 ? 'legR' : 'legL'] = [leg, x * .09, .5, 0];
   }
-  if (king) {
-    crown(head, .15, 0, .355, .015, 9, .17, '#35e0d0'); for (let i = 0; i < 22; i++) { const a = i * .2856; body.ball(i % 2 ? GOLD : GOLD2, .03, Math.sin(a) * .175, 1.0 - Math.cos(a) * .05, Math.cos(a) * .14 + .01, 1.4); }
-    for (let i = -6; i <= 6; i++) body.ball(PEARL, .021, i * .031, .87 + i * i * .0032, .178 - i * i * .0018); body.ball(GOLD, .055, 0, .835, .178, 1, 1, .5).ball('#35e0d0', .036, 0, .835, .198, 1, 1, .6);
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 11; i++) { const q = i / 10 * 2 - 1, h = k ? .42 : .78 - Math.abs(q) * .16; spike(body, (i + k) % 2 ? KELP : k ? KELP2 : '#1f6b58', .075, h, q * .29, 1.0 - h * .47, -.15 - (1 - q * q) * .06 - h * .13 - k * .03, 3.42, 0, -q * .22, .018); } // kelp cloak
-    const rod = B().cyl(GOLD2, .02, .022, 1.3, 0, -.62, 0, 8).ball(GOLD, .042, 0, .66, 0).ball('#35e0d0', .03, 0, .66, .03); rod.add(tube([[-.13, .88, 0], [-.12, .74, 0], [0, .69, 0], [.12, .74, 0], [.13, .88, 0]], .019, 18), GOLD, 0, 0, 0).cyl(GOLD, .017, .02, .26, 0, .68, 0, 7);
-    for (const [x, y] of [[-.13, .93], [0, 1], [.13, .93]]) spike(rod, GOLD, .036, .15, x, y, 0, 0, 0, 0, .02); p.staff = [rod, -.02, -.42, .06];
-  }
   return p;
 }
 
-export function makeMonsters({ scene, surface, ground, open, world, sound, Batch, LiteBatch, detail, painted }) {
+export function makeMonsters({ scene, surface, ground, open, world, sound, Batch, LiteBatch, detail, painted, tell, blind }) {
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
   const all = [];
   const forms = {}, form = (type, boss, kind, B = Batch) => forms[type + boss + (kind.look || '') + (B === LiteBatch)] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, tiyanak: tiyanakParts, tikbalang: tikbalangParts, shokoy: shokoyParts }[type](B, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
@@ -364,7 +406,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body);
     for (const [k, [g, x, y, z]] of Object.entries(form(type, boss, kind))) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; if (type === 'tikbalang' && k === 'head') m.scale.setScalar(1.14); body.add(m); joints[k] = m; }
     if (joints.shinL) { joints.legL.add(joints.shinL); joints.legR.add(joints.shinR); if (boss) for (const x of [-1, 1]) mesh(joints.head, ball, new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending }), x * .088, .347, .18, .04); } // the king's burning eyes
-    if (joints.staff) { joints.armR.add(joints.staff); if (boss) for (const [q, o] of [[.24, .22], [.12, .4]]) mesh(joints.staff, ball, new THREE.MeshBasicMaterial({ color: type === 'shokoy' ? '#35e0d0' : '#8dff5a', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), 0, .72, 0, type === 'shokoy' ? q * .5 : q * 1.25, type === 'shokoy' ? q * .5 : q * 1.25, q * .4).renderOrder = 2; } // the elder's staff glows
+    if (joints.staff) { joints.armR.add(joints.staff); if (boss) for (const [q, o] of [[.24, .22], [.12, .4]]) mesh(joints.staff, ball, new THREE.MeshBasicMaterial({ color: type === 'shokoy' ? '#4fc8ff' : '#8dff5a', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), 0, type === 'shokoy' ? .95 : .72, 0, q * (type === 'shokoy' ? .5 : 1.25), q * (type === 'shokoy' ? .62 : 1.25), q * .4).renderOrder = 2; } // the elder's staff glows
     if (type === 'tiyanak' && boss) for (const x of [-1, 1]) mesh(joints.head, ball, new THREE.MeshBasicMaterial({ color: '#ff3a1e', transparent: true, opacity: .38, depthWrite: false, blending: THREE.AdditiveBlending }), x * .11, .186, .255, .1, .075, .05);
     return { root, body, mat, joints };
   }
@@ -388,20 +430,20 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   for (const b of BOSSES) spawn(b.type, b.kind, b.x, b.z, b.level, 0, nameTag(b.name, b.level, true), b);
 
   // danger zones: a circle fills up on the ground, then whatever was coming lands there
-  const Z = 40, zones = [], ZM = new THREE.Matrix4(), tones = new Float32Array(Z * 3), fills = new Float32Array(Z), ZC = new THREE.Color();
+  const Z = 64, zones = [], ZM = new THREE.Matrix4(), tones = new Float32Array(Z * 3), fills = new Float32Array(Z), ZC = new THREE.Color(), ZS = new THREE.Vector3();
   const disc = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); disc.setAttribute('tone', new THREE.InstancedBufferAttribute(tones, 3)); disc.setAttribute('fill', new THREE.InstancedBufferAttribute(fills, 1));
   const marks = new THREE.InstancedMesh(disc, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8,
     vertexShader: 'attribute vec3 tone;attribute float fill;varying vec2 p;varying vec3 c;varying float f;void main(){p=position.xz;c=tone;f=fill;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}',
     fragmentShader: 'varying vec2 p;varying vec3 c;varying float f;void main(){float r=length(p);if(r>1.)discard;float a=.2+.38*step(r,f)+.6*smoothstep(.86,.94,r);gl_FragColor=vec4(mix(c,vec3(1.),smoothstep(.9,.97,r)*.4),min(a,.92));\n#include <colorspace_fragment>\n}' }), Z);
   const lobs = new THREE.InstancedMesh(ball, new THREE.MeshStandardMaterial({ roughness: .3, emissive: '#ffffff', emissiveIntensity: .12 }), Z); marks.frustumCulled = lobs.frustumCulled = false; marks.count = lobs.count = 0; lobs.setColorAt(0, ZC.set('#fff')); scene.add(marks, lobs);
-  const SEA = { color: '#ff4a2e', color2: '#5fd8ee', splash: '#eafcff' }, zone = (s, x, z, r, delay, o = {}) => { if (zones.length < Z) zones.push({ x, z, r, delay, t: 0, level: s.level, mult: 1.3, color: '#ff4a2e', splash: '#ffb072', harm: true, ...o }); };
-  function runZones(dt, me, onBump) {
-    for (let i = zones.length - 1; i >= 0; i--) { const q = zones[i]; q.t += dt; if (q.t < q.delay) continue; zones.splice(i, 1); if (!q.harm) continue;
-      const y = surface(q.x, q.z), dx = me.x - q.x, dz = me.z - q.z, d = Math.hypot(dx, dz); splash({ x: q.x, y, z: q.z, kind: { body: q.color2 ?? q.color, core: q.splash } }, q.r > 3 ? 26 : 8); world.blast(q.x, y, q.z, q.r, q.r > 3 ? 260 : 130); if (d < 22) sound.boom(); if (d < q.r + .25 && me.y - y < 1.1) onBump(dx / (d || 1), dz / (d || 1), q.level, q.mult); }
+  const zone = (s, x, z, r, delay, o = {}) => { if (zones.length < Z) zones.push({ s, x, z, r, delay, t: 0, level: s.level, mult: 1.3, color: '#ff4a2e', splash: '#ffb072', harm: true, ...o }); };
+  function runZones(dt, me, hit) {
+    for (let i = zones.length - 1; i >= 0; i--) { const q = zones[i]; if (!q) break; /* the hero fell and everything was cleared */ q.t += dt; if (q.t < q.delay) continue; zones.splice(i, 1); q.land?.(q); if (!q.harm) continue;
+      const y = surface(q.x, q.z), dx = me.x - q.x, dz = me.z - q.z, d = Math.hypot(dx, dz); splash({ x: q.x, y, z: q.z, kind: { body: q.color2 ?? q.color, core: q.splash } }, q.r > 3 ? 26 : 8); if (!q.quiet) world.blast(q.x, y, q.z, q.r, q.r > 3 ? 260 : 130); if (d < 22 && !q.quiet) sound.boom(); if (d < q.r + .25 && me.y - y < 1.1) hit(q.s, dx, dz, q.mult, q); }
   }
   function showZones() {
     if (!zones.length && !marks.count) return; let lobbed = 0;
-    zones.forEach((q, i) => { const y = surface(q.x, q.z), k = q.t / q.delay; marks.setMatrixAt(i, ZM.makeScale(q.r, 1, q.r).setPosition(q.x, y + .12, q.z)); ZC.set(q.color).toArray(tones, i * 3); fills[i] = k;
+    zones.forEach((q, i) => { const y = surface(q.x, q.z), k = q.hold > 0 ? Math.max(0, (q.t - q.hold) / (q.delay - q.hold)) : q.t / q.delay, wide = q.hold > q.t ? 0 : q.r; marks.setMatrixAt(i, (q.long ? ZM.makeRotationY(q.a).scale(ZS.set(wide, 1, q.long)) : ZM.makeScale(wide, 1, wide)).setPosition(q.x, y + .12, q.z)); /* long: a lane, pointing along a */ ZC.set(q.color).toArray(tones, i * 3); fills[i] = k;
       if (q.from) { const r = q.lob ?? .3; lobs.setMatrixAt(lobbed, ZM.makeScale(r, r, r).setPosition(q.from.x + (q.x - q.from.x) * k, q.from.y + (y - q.from.y) * k + Math.sin(k * Math.PI) * 4.5, q.from.z + (q.z - q.from.z) * k)); lobs.setColorAt(lobbed++, ZC.set(q.color2 ?? q.color)); } });
     marks.count = zones.length; lobs.count = lobbed; if (zones.length) { marks.instanceMatrix.needsUpdate = disc.attributes.tone.needsUpdate = disc.attributes.fill.needsUpdate = true; } if (lobbed) { lobs.instanceMatrix.needsUpdate = true; lobs.instanceColor.needsUpdate = true; }
   }
@@ -414,11 +456,12 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   // every kind of harm goes through here
   let power = 1, luck = 0; // rises with the hero's level; luck: extra chance of a critical hit
   function hurt(s, dmg, crit, dx, dz, push, freeze = 0, tint = '#a5e6ff') {
-    if (!crit && Math.random() < luck) { crit = true; dmg *= 1.7; } dmg = Math.round(dmg * power);
+    if (!crit && Math.random() < luck) { crit = true; dmg *= 1.7; } dmg *= power; const safe = Math.random() < blind() ? 'Miss' : s.boss ? powers.guard(s, dmg, world.solids) : dmg, miss = typeof safe === 'string' ? safe : ''; if (!miss) dmg = Math.round(safe);
+    if (miss) return { miss, x: s.x, y: Math.max(s.y, ground(s.x, s.z)) + s.top * .88, z: s.z, dmg: 0, type: s.type, level: s.level };
     const d = Math.hypot(dx, dz) || 1, r = { x: s.x, y: s.y + s.top * .88, z: s.z, dmg, crit, burst: false, exp: s.exp, boss: s.boss, level: s.level, type: s.type }; s.hp -= dmg; s.flash = 1; if (s.boss) { push = 0; freeze = Math.min(freeze, 1.2); if (s.state === 'skill') freeze = 0; } else s.squash = 1;
     if (!s.boss) { s.vx = dx / d * push; s.vz = dz / d * push; if (!s.boss) s.wait = .7; }
     if (freeze) { s.frozen = freeze; s.mat.color.set(tint); } splash(s, 7);
-    if (s.hp <= 0) { r.burst = true; s.dead = s.boss ? 90 : s.type === 'duwende' ? 14 : 20; s.state = 'idle'; if (s.boss) zones.length = 0; thaw(s); s.root.visible = s.bar.visible = s.tag.visible = false; splash(s, s.boss ? 60 : 22); } return r;
+    if (s.hp <= 0) { r.burst = true; s.dead = s.boss ? 90 : s.type === 'duwende' ? 14 : 20; s.state = 'idle'; if (s.boss) { zones.length = 0; powers.free(s); s.ward = 0; } thaw(s); s.root.visible = s.bar.visible = s.tag.visible = false; splash(s, s.boss ? 60 : 22); } return r;
   }
   const thaw = s => { s.frozen = 0; s.mat.color.set('#ffffff'); };
   function strike(p, face, reach, heavy) {
@@ -434,10 +477,10 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
 
   // run in, wind up, then swing or lunge
   function prowl(s, dt, me, dx, dz, d, hunt, away, onBump) {
-    s.st += dt; const k = s.kind; let run = 0;
+    s.st += dt; const k = s.kind, fast = k.speed * (s.boss ? powers.pace(s) : 1); let run = 0;
     if (s.state === 'idle') {
-      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = k.speed; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; sound[{ duwende: 'giggle', tiyanak: 'whimper', tikbalang: 'snort', shokoy: 'gurgle' }[s.type]](s.boss); } }
-      else if (away > 4) { s.a = Math.atan2(s.hx - s.x, s.hz - s.z); run = k.speed * .6; }
+      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = fast; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; sound[{ duwende: 'giggle', tiyanak: 'whimper', tikbalang: 'snort', shokoy: 'gurgle' }[s.type]](s.boss); } }
+      else if (away > 4) { s.a = Math.atan2(s.hx - s.x, s.hz - s.z); run = fast * .6; }
       else { s.wait -= dt; if (s.wait < 0) { s.wait = 2 + Math.random() * 3; s.a = Math.random() * 6.28; } if (s.wait > 2.4) run = 1.3; }
     } else if (s.state === 'wind') { s.a = Math.atan2(dx, dz); if (s.st > (s.boss ? .6 : .48)) { s.state = 'swing'; s.st = 0; s.done = false; if (s.type === 'tikbalang') { s.vx = Math.sin(s.a) * 10; s.vz = Math.cos(s.a) * 10; } } }
     else if (s.state === 'swing') {
@@ -447,30 +490,11 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     }
     return run;
   }
-  // boss skills; below half health they come faster and hit twice
-  function startSkill(s, me) {
-    const name = s.boss.skills[s.turn++ % 2], angry = s.hp < s.max / 2, up = { x: s.x, y: s.y + s.top * .8, z: s.z }, dir = Math.atan2(me.x - s.x, me.z - s.z); Object.assign(s, { state: 'skill', st: 0, doing: name, length: 1.5, a: dir, dashes: 0 });
-    if (name === 'leap') { s.length = 1.15; const d = Math.min(13, Math.hypot(me.x - s.x, me.z - s.z)); Object.assign(s, { fx: s.x, fz: s.z, tx: s.x + Math.sin(dir) * d, tz: s.z + Math.cos(dir) * d }); zone(s, s.tx, s.tz, 3.8, 1.15, { mult: 1.5, color2: s.kind.body }); if (angry) for (let i = 0; i < 6; i++) zone(s, s.tx + Math.cos(i * 1.047) * 5.6, s.tz + Math.sin(i * 1.047) * 5.6, 1.5, 1.7, { color2: s.kind.body }); }
-    if (name === 'rain') for (let i = 0; i < (angry ? 12 : 8); i++) { const a = i * 2.4, r = i ? 1.4 + i * .5 : 0; zone(s, me.x + Math.cos(a) * r, me.z + Math.sin(a) * r, 1.5, 1 + i * .13, { from: up, lob: .38, color2: s.kind.body }); }
-    if (name === 'wail') { s.length = 1.4; zone(s, s.x, s.z, 4.3, .95, { mult: 1.5, color: '#e0303a', color2: '#b99ad8', splash: '#ffd9e0' }); const n = angry ? 14 : 8; for (let i = 0; i < n; i++) { const a = i * 6.283 / 8 + (i > 7 ? .4 : 0), r = i > 7 ? 9.6 : 6.6; zone(s, s.x + Math.cos(a) * r, s.z + Math.sin(a) * r, 1.8, i > 7 ? 1.95 : 1.45, { color: '#e0303a', color2: '#b99ad8', splash: '#ffd9e0' }); } }
-    if (name === 'santelmo') for (let i = 0; i < (angry ? 8 : 5); i++) zone(s, me.x + (i ? (Math.random() - .5) * 8 : 0), me.z + (i ? (Math.random() - .5) * 8 : 0), 1.9, .95 + i * .2, { from: up, lob: .3, color: '#ff6a1e', color2: '#ffa02e', splash: '#fff0a0' }); // drifting balls of ghost fire
-    if (name === 'whirlpool') { s.length = 1.8; zone(s, s.x, s.z, 5, 1.7, { mult: 1.5, ...SEA }); const n = angry ? 12 : 7; for (let i = 0; i < n; i++) { const a = i * 6.283 / n; zone(s, s.x + Math.cos(a) * 7.6, s.z + Math.sin(a) * 7.6, 1.6, 2 + i * .07, SEA); } } // drags the hero in, then bursts
-    if (name === 'tide') { s.length = 1.5; const w = angry ? 2 : 1; for (let k = 1; k < 7; k++) for (let j = -w; j <= w; j++) zone(s, s.x + Math.sin(dir) * (1 + k * 2.1) + Math.cos(dir) * j * 2.4, s.z + Math.cos(dir) * (1 + k * 2.1) - Math.sin(dir) * j * 2.4, 1.35, .7 + k * .2, SEA); } // rows of water rolling forward
-    if (name === 'charge') { s.length = .85; aimDash(s, dir); }
-    if (name === 'neigh') { s.length = 1.7; for (let a = 0; a < 6; a++) for (let k = 1; k < (angry ? 7 : 5); k++) { const w = dir + a * 1.047; zone(s, s.x + Math.sin(w) * (1.4 + k * 2), s.z + Math.cos(w) * (1.4 + k * 2), 1.15, .75 + k * .22, { color: '#e8b21e', color2: '#8db545', splash: '#fff3a8' }); } }
-    (name === 'neigh' ? sound.neigh : name === 'wail' ? sound.wail : s.kind.sink ? sound.surge : sound.roar)();
-  }
-  const aimDash = (s, dir) => { s.a = dir; for (let k = 1; k < 8; k++) zone(s, s.x + Math.sin(dir) * k * 1.9, s.z + Math.cos(dir) * k * 1.9, 1.35, .85, { harm: false }); };
-  function bossTurn(s, dt, me, hunt, dx, dz, d, onBump) {
-    if (s.state === 'skill') {
-      s.st += dt;
-      if (s.doing === 'leap') { const k = Math.min(1, s.st / s.length); s.x = s.fx + (s.tx - s.fx) * k; s.z = s.fz + (s.tz - s.fz) * k; s.y = ground(s.x, s.z) + Math.sin(k * Math.PI) * 6; if (k === 1) s.squash = 1; }
-      if (s.doing === 'whirlpool' && s.st < 1.7 && d < 13 && d > 1.5 && me.y < surface(me.x, me.z)) { me.vx -= dx / d * 14 * dt; me.vz -= dz / d * 14 * dt; }
-      if (s.doing === 'charge' && s.st > s.length) { s.vx = Math.sin(s.a) * 17; s.vz = Math.cos(s.a) * 17; if (!s.done && d < 1.9 && Math.abs(s.y - me.y) < 1.5) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1.5); } if (s.st < s.length + .78) return true; if (s.hp < s.max / 2 && !s.dashes++) { s.st = 0; s.done = false; s.vx = s.vz = 0; aimDash(s, Math.atan2(dx, dz)); return true; } }
-      else if (s.st < s.length) return true;
-      s.state = 'idle'; s.vx = s.vz = 0; s.done = false; s.wait = .6; s.skill = s.hp < s.max / 2 ? 2.4 : 4; return true;
-    }
-    if (hunt && s.state === 'idle' && (s.skill -= dt) < 0) { s.done = false; startSkill(s, me); return true; }
+  // the kings use their powers in turn; below half health these come faster and stronger
+  const powers = makePowers({ scene, surface, ground, sound, zone, splash, all, tell, painted, Batch });
+  function bossTurn(s, dt, me, hunt, d, hit) {
+    if (s.state === 'skill') { if (!powers.run(s, dt, me, d, hit)) s.skill = s.hp < s.max / 2 ? 2.2 : 3.6; return true; }
+    if (hunt && s.state === 'idle' && (s.skill -= dt) < 0) { powers.start(s, me, d); return true; }
     return false;
   }
   // joints
@@ -479,34 +503,34 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     e = 1 - Math.exp(-16 * dt); const j = s.joints, horse = s.type === 'tikbalang', busy = s.state === 'skill'; s.phase += Math.max(speed, 0) * dt * (horse ? 1.9 : 3.4) / Math.sqrt(s.size);
     const sw = Math.sin(s.phase), amp = Math.min(1, speed / 3.5) * .85;
     if (horse) {
-      const paw = busy && s.doing === 'charge' && s.st < s.length, wind = s.state === 'wind' || paw, hit = s.state === 'swing', cry = busy && s.doing === 'neigh', gallop = busy && s.doing === 'charge' && !paw;
+      const paw = busy && s.pose === 'charge' && !s.rush, wind = s.state === 'wind' || paw, hit = s.state === 'swing', cry = busy && s.pose === 'stomp', gallop = busy && s.rush;
       to(j.legL, hit ? -.95 : sw * amp - (wind ? .35 : 0)); to(j.legR, cry ? Math.min(0, Math.sin(s.st * 11)) * 1.2 : paw ? Math.sin(s.st * 13) * .45 : hit ? .6 : -sw * amp); // stamps while crying out, paws before a charge
       to(j.shinL, hit ? .3 : amp * Math.max(0, Math.cos(s.phase)) * 1.2 + (wind ? .4 : 0)); to(j.shinR, cry ? .8 : amp * Math.max(0, -Math.cos(s.phase)) * 1.2);
       to(j.armR, wind ? .95 : hit ? -1.9 : cry ? -.5 : gallop ? 1 : sw * amp * .8 - .12); to(j.armL, wind ? .6 : hit ? -1.4 : cry ? -.5 : gallop ? 1 : -sw * amp * .8 - .12); to(j.armR, cry ? -1.1 : -.15, 'z'); to(j.armL, cry ? 1.1 : .15, 'z');
       to(j.head, cry ? -.75 + Math.sin(s.st * 26) * .07 : wind ? .4 : gallop ? .1 : sw * .05 * amp); to(j.tail, .1 + amp * .75); j.tail.rotation.z = Math.sin(performance.now() / 600 + s.hx) * .16; to(s.body, cry ? -.14 : wind ? .3 : hit ? .3 : gallop ? .5 : amp * .17); s.body.position.y = Math.abs(sw) * .05 * amp * s.size;
     } else {
-      const wind = s.state === 'wind' || busy && s.st < .9, hit = s.state === 'swing' || busy && s.st >= .9; to(j.legL, sw * amp); to(j.legR, -sw * amp); to(j.armL, busy && s.doing !== 'wail' && s.doing !== 'leap' ? -2.4 + Math.sin(s.st * 14) * .8 : -sw * amp - .1); if (j.staff) { // the staff stands upright, is lifted, then comes down in front
+      const wind = s.state === 'wind' || busy && s.st < .9, hit = s.state === 'swing' || busy && s.st >= .9; to(j.legL, sw * amp); to(j.legR, -sw * amp); to(j.armL, busy && s.pose === 'cast' ? -2.4 + Math.sin(s.st * 14) * .8 : -sw * amp - .1); if (j.staff) { // the staff stands upright, is lifted, then comes down in front
         to(j.armR, wind ? -2.1 : hit ? -1 : -.75 + sw * amp * .15); j.staff.userData.lean = (j.staff.userData.lean ?? 0) + ((wind ? -.7 : hit ? 1.35 : .06) - (j.staff.userData.lean ?? 0)) * e; j.staff.rotation.x = j.staff.userData.lean - j.armR.rotation.x; s.body.position.y = Math.abs(sw) * .09 * amp * s.size;
-      } else { const cry = busy && s.doing === 'wail'; to(j.armR, wind ? -2.5 : hit ? -.5 : -.45 + sw * amp * .5); if (!busy || cry) to(j.armL, wind ? -2.3 : hit ? -.4 : -.45 - sw * amp * .5); to(j.armR, cry && wind ? -.7 : -.12, 'z'); to(j.armL, cry && wind ? .7 : .12, 'z'); s.body.position.y = Math.abs(sw) * .07 * amp * s.size; } to(j.head, wind ? -.15 : hit ? .3 : 0); to(s.body, wind ? -.12 : hit ? .28 : amp * .1); s.body.rotation.z = sw * .06 * amp;
+      } else { const cry = busy && s.pose === 'cry'; to(j.armR, wind ? -2.5 : hit ? -.5 : -.45 + sw * amp * .5); if (!busy || cry) to(j.armL, wind ? -2.3 : hit ? -.4 : -.45 - sw * amp * .5); to(j.armR, cry && wind ? -.7 : -.12, 'z'); to(j.armL, cry && wind ? .7 : .12, 'z'); s.body.position.y = Math.abs(sw) * .07 * amp * s.size; } to(j.head, wind ? -.15 : hit ? .3 : 0); to(s.body, wind ? -.12 : hit ? .28 : amp * .1); s.body.rotation.z = sw * .06 * amp;
     }
   }
 
   let danger = 0, foe = null;
   // the rules, one fixed step at a time: what each monster decides, and where that takes it
   function step(dt, me, onBump) {
-    danger = 0; foe = null; runZones(dt, me, onBump);
+    danger = 0; foe = null; const hit = (s, x, z, mult, o) => { const l = Math.hypot(x, z) || 1; return onBump(x / l, z / l, s.level, mult * powers.fury(s, me), o); }; runZones(dt, me, hit); powers.step(dt, me, hit);
     for (const s of all) {
       if (s.dead) {
         s.active = false; s.dead -= dt; if (s.dead > 0) continue; if (Math.hypot(me.x - s.hx, me.z - s.hz) < 6) { s.dead = .01; continue; }
-        Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: stand(s.kind, s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 3 }); s.px = s.x; s.py = s.y; s.pz = s.z;
+        Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: stand(s.kind, s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 2, rage: 0 }); s.px = s.x; s.py = s.y; s.pz = s.z;
       }
       const dx = me.x - s.x, dz = me.z - s.z, d = Math.hypot(dx, dz); s.active = d < 75; if (!s.active) continue; // too far away to matter
       const away = Math.hypot(s.x - s.hx, s.z - s.hz), hunt = d < (s.boss ? 18 : s.kind.sight ?? 8.5) && Math.hypot(me.x - s.hx, me.z - s.hz) < (s.boss ? 19 : 20);
       if (hunt || s.state === 'skill') danger = 1; if (s.boss) { if (hunt || s.state === 'skill') foe = s; else if (s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.max * .12 * dt); }
-      const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, dx, dz, d, onBump) : false, leap = busy && s.doing === 'leap' && s.state === 'skill'; if (icy && (s.frozen -= dt) <= 0) thaw(s);
-      const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.doing === 'charge' && s.st > s.length; s.ghost = dash || leap;
+      const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, d, hit) : false, leap = busy && s.fly; if (icy && (s.frozen -= dt) <= 0) thaw(s);
+      const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.rush; s.ghost = dash || leap;
       if (!leap) {
-        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, g = ground(s.x + mx, s.z + mz), dry = (s.kind.sink ? g < surface(s.x + mx, s.z + mz) - .3 : g > .05) && Math.hypot(s.x + mx - (inDesert(s.x) ? DESERT.x : 0), s.z + mz) < 206; // land folk stay out of the water, shokoys stay in it
+        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, g = ground(s.x + mx, s.z + mz), dry = (s.kind.sink ? g < surface(s.x + mx, s.z + mz) - .3 || s.boss && Math.hypot(s.x + mx - s.hx, s.z + mz - s.hz) < 11.3 : g > .05) && Math.hypot(s.x + mx - (inDesert(s.x) ? DESERT.x : 0), s.z + mz) < 206; // land folk stay out of the water, shokoys stay in it, and only their king climbs onto his ring of stones
         world.move(s, dry ? mx : 0, dry ? mz : 0); if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } s.y = stand(s.kind, s.x, s.z);
       }
       s.speed = Math.min(12, Math.hypot(s.x - s.px, s.z - s.pz) / dt);
@@ -516,11 +540,11 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   // the picture, once a frame: k is how far we are into the next step
   const at = { x: 0, y: 0, z: 0 };
   function show(dt, k, me, camera) {
-    auraTime.value += dt; showZones(); const now = performance.now() / 1000;
+    auraTime.value += dt; showZones(); powers.show(dt); const now = performance.now() / 1000;
     for (const s of all) {
       if (!s.active || s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
       between(s, k, at); if (s.wake) { const deep = surface(at.x, at.z) - at.y; s.wake.forEach((m, i) => { const u = (now * (.45 + s.speed * .12) + i * .5 + s.hx) % 1; m.position.y = deep + .05; m.scale.setScalar(s.size * (.3 + u * .55)); m.material.opacity = (1 - u) * .5; }); at.y += Math.sin(now * 1.8 + s.hx) * .05; }
-      s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.doing === 'leap', d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
+      s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
       const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; for (const n in s.models[0]) s.joints[n].geometry = s.models[+far][n][0]; }
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
       const wob = icy ? 0 : leap ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin((now + s.hx) * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
@@ -530,5 +554,5 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     }
     for (let i = 0; i < N; i++) { const b = bits[i]; if (!b.on) continue; b.on = b.life > 0; const r = b.on ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; }
   }
-  return { all, setPower(v, extra = 0) { power = v; luck = extra; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; } }, get danger() { return danger; }, get boss() { return foe; } };
+  return { all, setPower(v, extra = 0) { power = v; luck = extra; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; powers.clear(); for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; s.rage = 0; } }, powers, get night() { return powers.night; }, get casting() { return foe?.state === 'skill' ? POWERS[foe.doing] : null; }, get danger() { return danger; }, get boss() { return foe; } };
 }
