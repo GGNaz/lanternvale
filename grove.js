@@ -1,36 +1,50 @@
 // Balete Grove, the home of King Tikbalang: a wide stone floor with golden signs, carved standing stones, and a throne of roots under an old balete tree at the foot of the cliffs.
 import * as THREE from 'three';
-import { GROVE, SIGNS, limb, makeKit, makeSparks, shape, slab } from './lair.js';
+import { LOOKS, makeDome } from './gloom.js';
+import { GROVE, SIGNS, limb, makeKit, makeSparks, slab } from './lair.js';
 
 const { x: X, z: Z, y: Y } = GROVE, UP = .05, RAD = Math.PI / 180;
 // what stands round the floor: [degrees, metres, size, kind]; the way in is from the north, at -90. The order follows the solids of game.js.
 export const STANDS = [[16, 16.6, 1.75, 'menhir'], [40, 16.2, 1.1, 'menhir'], [62, 23, 3.9, 'tree'], [115, 24.2, 4.7, 'tree'], [153, 16.5, 1.6, 'menhir'], [172, 16.3, 1.35, 'rock'], [-152, 15.9, 1.05, 'rock'], [-122, 16.4, 1.5, 'rock'], [-58, 16.4, 1.3, 'rock'], [-30, 16.2, 1, 'rock'], [-6, 16.8, 1.5, 'rock']];
 const THRONE = [X + Math.cos(115 * RAD) * 17.6, Z + Math.sin(115 * RAD) * 17.6], ROCK = ['#aaa595', '#9a9586', '#b8b2a0'], FLOOR = ['#aaa28c', '#9b9481', '#b5ad96', '#918b79', '#a39a80'], BARK = '#7a5a40', BARK2 = '#8c6a4a', BARK3 = '#5f4531';
 
+// an old balete tree at the place the batches point to: a cage of roots, spreading boughs, vines; seat: the roots arch over something in front
+export function balete({ b, as, wood, moss, crown, range, pick }, KIND, seat) {
+  as(KIND.bark, () => b.cyl(BARK3, 1.6, 2.1, 9.5, 0, -.3, 0, 13));
+  for (let k = 0; k < 18; k++) { const a = k * .349 + .17, c = Math.sin(a), t = Math.cos(a), f = range(4.4, 6.4) * (seat && t > .8 ? .8 : 1), w = range(-.3, .3), arch = seat && t > .55 ? 1.5 : 0; wood(pick([BARK, BARK2, BARK3]), [[c * f * (arch ? 1.25 : 1), -.35, t * f], [c * (f - 1.1) * (arch ? 1.35 : 1) + w, .5 + arch, t * (f - 1.2)], [c * 2.8, 2.3 + arch, t * 2.8], [c * 2, 5, t * 2], [c * 1.5, 8.6, t * 1.5]], range(.3, .46), .42, 11, 7); if (k % 2) { wood(BARK2, [[c * (f + 1.7) + t, -.25, t * (f + 1.7) - c], [c * (f - .4) + t * .5, .25, t * (f - .4) - c * .5], [c * (f - 1.9) + w, 1.1 + arch, t * (f - 1.9)]], .09, .2, 6, 6); moss(range(.4, .65), c * (f - 1.2), .7 + arch, t * (f - 1.2), .45); } }
+  for (let k = 0; k < 8; k++) { const a = k * .785 + .3, c = Math.cos(a), t = Math.sin(a), l = range(5.8, 7.4), h = 10.6 + (k % 3) * .9; wood(BARK, [[c, 8, t], [c * 3.1, 10.3, t * 3.1], [c * l, h, t * l]], .68, .22, 7, 7); crown(range(2.9, 3.5), c * l, h + 1, t * l, 80, .75); for (let j = 0; j < 2; j++) { const u = c * (l - 1 + j * 1.5) + j, v = t * (l - 1 + j * 1.5), low = range(4.8, 7.4); b.as = KIND.grass; b.add(limb([[u, 10.6, v], [u + .15, (10.6 + low) / 2, v], [u, low, v + .1]], .05, .025, 4, 4), '#55802f', 0, 0, 0); b.as = null; } }
+  crown(4.2, 0, 14, 0, 120, .9);
+}
+// roots creeping over the floor from outside, at these degrees
+export function creep({ wood, range, pick }, degrees) {
+  degrees.forEach((d, i) => { const a = d * RAD, w = range(-.8, .8), P = (r, s, h) => [Math.cos(a) * r - Math.sin(a) * s, h, Math.sin(a) * r + Math.cos(a) * s], l = i % 2 ? 7.4 : 9; wood(pick([BARK, BARK3]), [P(16.5, 0, -.15), P(14.6, .3, .3), P(12.4, w, .1), P((12 + l) / 2, w * 2, .08), P(l, w * 1.2, -.05)], .24, .045, 11, 6); wood(BARK2, [P(13.2, w * .7, .16), P(11.6, w - .9, .08), P(10.2, w - 1.9, .06), P(9, w - 2.2, -.05)], .1, .025, 7, 5); });
+}
+// a stone knocked about so that no two are alike
+export function knocked(g, by, range) {
+  g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(), d = seen[k] ??= [range(-by, by), range(-by, by), range(-by, by)]; p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]); } g.computeVertexNormals(); return g;
+}
+
 export function buildGrove({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small }) {
   const { b, green, hot, rnd, range, pick, as, put, wood, moss, crown, fern, leaf, hue } = makeKit({ Batch, LiteBatch, KIND, ground }, 11, ['#4a8f3c', '#58a044', '#3f8038']), lights = [], at = (deg, r, turn = null) => { const a = deg * RAD, x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; put(x, z, turn ?? Math.atan2(-Math.cos(a), -Math.sin(a))); return [x, z]; }; // +z looks at the middle
   const log = (c, r, l, x, y, z, rx = 0, rz = 0) => { b.as = KIND.bark; b.add(new THREE.CylinderGeometry(r * .9, r, l, 8).toNonIndexed(), c, x, y, z, 1, 1, 1, rx, 0, rz); b.as = null; };
   // a boulder or a standing stone, knocked about so that no two are alike
-  const rough = (g, by) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(), d = seen[k] ??= [range(-by, by), range(-by, by), range(-by, by)]; p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]); } g.computeVertexNormals(); return g; };
+  const rough = (g, by) => knocked(g, by, range);
   const rock = (r, x, z, y = .25) => { as(KIND.rock, () => b.add(rough(new THREE.IcosahedronGeometry(1, 1), .13), pick(ROCK), x, r * y, z, r * 1.15, r * .8, r)); moss(r * .68, x + .05, r * (y + .56), z, .3); };
 
   // ── the floor: big uneven flagstones with grass between them, and roots creeping in from the trees
   put(X, Z); as(KIND.stone, () => { for (const [r0, r1, n] of [[.01, 1.5, 6], [1.5, 3.1, 9], [3.1, 4.9, 13], [4.9, 6.9, 16], [6.9, 9, 18], [9, 11.2, 21], [11.2, 13.4, 24]]) { const off = rnd(); let a = off; for (let i = 0; i < n; i++) { const next = i === n - 1 ? off + Math.PI * 2 : off + (i + 1 + range(-.2, .2)) / n * Math.PI * 2, e = .035 / Math.max(r0, 1), edge = r1 > 13; if (!edge || rnd() > .14) b.add(slab(r0 + .03, r1 - .03 + (edge ? range(-.5, .35) : 0), a + e, next - e, UP + range(-.014, .014), -.05, .09), hue.set(pick(FLOOR)).multiplyScalar(range(.86, 1.08)), 0, 0, 0); a = next; } } });
   for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = range(7.2, 14), s = range(.25, .6); moss(s, Math.cos(a) * r, .03, Math.sin(a) * r, .07 / s); }
-  [20, 48, 75, 100, 131, 160, 196, -18, -46, -132].forEach((d, i) => { const a = d * RAD, w = range(-.8, .8), P = (r, s, h) => [Math.cos(a) * r - Math.sin(a) * s, h, Math.sin(a) * r + Math.cos(a) * s], l = i % 2 ? 7.4 : 9; wood(pick([BARK, BARK3]), [P(16.5, 0, -.15), P(14.6, .3, .3), P(12.4, w, .1), P((12 + l) / 2, w * 2, .08), P(l, w * 1.2, -.05)], .24, .045, 11, 6); wood(BARK2, [P(13.2, w * .7, .16), P(11.6, w - .9, .08), P(10.2, w - 1.9, .06), P(9, w - 2.2, -.05)], .1, .025, 7, 5); });
+  creep({ wood, range, pick }, [20, 48, 75, 100, 131, 160, 196, -18, -46, -132]);
 
   // ── carved standing stones and mossy boulders
   const carve = (kind, h) => { const S = kind ? [[-.24, .28], [.24, .28], [.24, -.2], [-.14, -.2], [-.14, .12], [.1, .12], [.1, -.06]] : Array.from({ length: 15 }, (_, i) => { const a = i * .6, r = .34 * (1 - i / 16); return [Math.cos(a) * r, Math.sin(a) * r]; }); b.add(limb(S.map(([u, v]) => [u, v, 0]), .045, .03, 22, 5), '#57544a', 0, h, 0, 1, 1, .55, -.07); };
   STANDS.forEach(([d, r, s, kind], i) => { if (kind === 'tree') return; at(d, r);
-    if (kind === 'menhir') { const h = 3.5 * s; as(KIND.rock, () => b.add(rough(new THREE.CylinderGeometry(.62 * s, 1.05 * s, h, 7, 3).rotateY(Math.PI / 7), .09 * s), pick(ROCK), 0, h / 2 - .25, 0, 1.1, 1, .62, -.05, 0, i % 2 ? .07 : -.06)); moss(.62 * s, 0, h - .3, 0, .32); moss(.4 * s, .35 * s, h * .86, .1, .5); moss(.5 * s, -.8 * s, .2, .3, .5); for (let k = 0; k < 2; k++) { b.base.multiply(new THREE.Matrix4().makeTranslation(0, 0, k ? 0 : .58 * s)); if (!k) { carve(i % 2, h * .62); carve((i + 1) % 2, h * .4); } } at(d, r); rock(.62 * s, 1.35 * s, .5); rock(.45 * s, -1.3 * s, .35); }
+    if (kind === 'menhir') { const h = 3.5 * s; as(KIND.rock, () => b.add(rough(new THREE.CylinderGeometry(.62 * s, 1.05 * s, h, 7, 3).rotateY(Math.PI / 7), .09 * s), pick(ROCK), 0, h / 2 - .25, 0, 1.1, 1, .62, -.05, 0, i % 2 ? .07 : -.06)); moss(.4 * s, 0, h - .34, 0, .5); moss(.4 * s, .35 * s, h * .86, .1, .5); moss(.5 * s, -.8 * s, .2, .3, .5); for (let k = 0; k < 2; k++) { b.base.multiply(new THREE.Matrix4().makeTranslation(0, 0, k ? 0 : .58 * s)); if (!k) { carve(i % 2, h * .62); carve((i + 1) % 2, h * .4); } } at(d, r); rock(.62 * s, 1.35 * s, .5); rock(.45 * s, -1.3 * s, .35); }
     else { rock(1.15 * s, 0, 0, .35); rock(.62 * s, 1.35 * s, .45); rock(.42 * s, -1.2 * s, .6); } });
 
   // ── two balete trees: cages of roots, spreading boughs, vines
   STANDS.forEach(([d, r, size, kind], i) => { if (kind !== 'tree') return; const seat = i === 3; at(d, r); const s = size / 4; for (const q of [b, green, hot]) q.base.multiply(new THREE.Matrix4().makeScale(s, s, s));
-    as(KIND.bark, () => b.cyl(BARK3, 1.6, 2.1, 9.5, 0, -.3, 0, 13));
-    for (let k = 0; k < 18; k++) { const a = k * .349 + .17, c = Math.sin(a), t = Math.cos(a), f = range(4.4, 6.4) * (seat && t > .8 ? .8 : 1), w = range(-.3, .3), arch = seat && t > .55 ? 1.5 : 0; wood(pick([BARK, BARK2, BARK3]), [[c * f * (arch ? 1.25 : 1), -.35, t * f], [c * (f - 1.1) * (arch ? 1.35 : 1) + w, .5 + arch, t * (f - 1.2)], [c * 2.8, 2.3 + arch, t * 2.8], [c * 2, 5, t * 2], [c * 1.5, 8.6, t * 1.5]], range(.3, .46), .42, 11, 7); if (k % 2) { wood(BARK2, [[c * (f + 1.7) + t, -.25, t * (f + 1.7) - c], [c * (f - .4) + t * .5, .25, t * (f - .4) - c * .5], [c * (f - 1.9) + w, 1.1 + arch, t * (f - 1.9)]], .09, .2, 6, 6); moss(range(.4, .65), c * (f - 1.2), .7 + arch, t * (f - 1.2), .45); } }
-    for (let k = 0; k < 8; k++) { const a = k * .785 + .3, c = Math.cos(a), t = Math.sin(a), l = range(5.8, 7.4), h = 10.6 + (k % 3) * .9; wood(BARK, [[c, 8, t], [c * 3.1, 10.3, t * 3.1], [c * l, h, t * l]], .68, .22, 7, 7); crown(range(2.9, 3.5), c * l, h + 1, t * l, 80, .75); for (let j = 0; j < 2; j++) { const u = c * (l - 1 + j * 1.5) + j, v = t * (l - 1 + j * 1.5), low = range(4.8, 7.4); b.as = KIND.grass; b.add(limb([[u, 10.6, v], [u + .15, (10.6 + low) / 2, v], [u, low, v + .1]], .05, .025, 4, 4), '#55802f', 0, 0, 0); b.as = null; } }
-    crown(4.2, 0, 14, 0, 120, .9); });
+    balete({ b, as, wood, moss, crown, range, pick }, KIND, seat); });
 
   // ── the throne: stone steps, a seat of old planks, and a high back wound with thorny roots
   { put(...THRONE, Math.atan2(X - THRONE[0], Z - THRONE[1])); for (const q of [b, green, hot]) q.base.multiply(new THREE.Matrix4().makeScale(1.3, 1.3, 1.3)); for (let k = 0; k < 4; k++) { as(KIND.stone, () => { for (const x of [-1, 0, 1]) b.box(hue.set(pick(FLOOR)).multiplyScalar(range(.84, 1)), 1.28 - k * .1, .27, k === 3 ? 2.5 : .62, x * (1.3 - k * .1) + range(-.03, .03), k * .24 - .06, k === 3 ? .35 : 3 - k * .5, range(-.02, .02)); }); if (k < 3) moss(.3, (k % 2 ? 1 : -1) * 1.6, k * .24 + .2, 3.1 - k * .5, .3); }
@@ -67,5 +81,6 @@ export function buildGrove({ Batch, LiteBatch, KIND, painted, leafy, scene, grou
   const fire = new THREE.Mesh(lick, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: time }, vertexShader: 'uniform float t;varying float h;void main(){h=uv.y;vec3 p=position;float q=p.x*3.+p.z*2.;p.x+=sin(t*9.-h*5.+q)*.13*h;p.z+=cos(t*7.-h*4.+q)*.13*h;p.y+=h*.3*sin(t*11.+q);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}', fragmentShader: 'varying float h;void main(){gl_FragColor=vec4(mix(vec3(1.,.5,.1),vec3(1.,.16,.02),smoothstep(0.,.75,h)),.5*(1.-h*.75));\n#include <colorspace_fragment>\n}' })); scene.add(fire);
   const puffs = []; for (let i = 0; i < 16; i++) { const d = i * 22.5 + range(-6, 6); if (Math.abs(d - 270) < 14) continue; const r = range(17, 23); puffs.push(X + Math.cos(d * RAD) * r, Y + range(.7, 1.9), Z + Math.sin(d * RAD) * r); } const cloud = new THREE.BufferGeometry(); cloud.setAttribute('position', new THREE.Float32BufferAttribute(puffs, 3));
   const mist = new THREE.Points(cloud, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time, tall, deep }, vertexShader: 'uniform float t,tall,deep;varying float k;void main(){vec3 p=position;p.x+=sin(t*.12+p.z)*1.6;p.z+=cos(t*.1+p.x)*1.2;vec4 v=modelViewMatrix*vec4(p,1.);k=deep*smoothstep(3.,11.,-v.z);gl_Position=projectionMatrix*v;gl_PointSize=min(7.5*tall/max(1.,-v.z),tall*.9);}', fragmentShader: 'varying float k;void main(){vec2 q=(gl_PointCoord-.5)*vec2(2.,3.4);float d=length(q);if(d>1.)discard;float g=1.-d;gl_FragColor=vec4(.86,.94,.88,g*g*(1.5-g*.5)*.42*k);\n#include <colorspace_fragment>\n}' })); mist.frustumCulled = false; scene.add(mist);
-  return { parts: { stone, plants, burning, runes, sparks, fire, mist }, throne: THRONE, update(t, k, high, px) { time.value = t; deep.value = k; tall.value = px; mist.visible = high && k > .01; runes.material.opacity = .84 + .16 * Math.sin(t * 1.3); } };
+  const dome = makeDome(scene, rnd, GROVE, LOOKS.grove, small);
+  return { parts: { stone, plants, burning, runes, sparks, fire, mist, dome: dome.mesh }, throne: THRONE, update(t, k, high, px) { time.value = t; deep.value = k; tall.value = px; dome.show(k); mist.visible = high && k > .01; runes.material.opacity = .84 + .16 * Math.sin(t * 1.3); } };
 }

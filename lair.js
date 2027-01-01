@@ -1,14 +1,15 @@
 // Hikbi Thicket, the lair of King Tiyanak: a round stone floor with a stepped dais and a ring of runes, a giant hollow balete tree, and the dark misty forest that closes in around it.
 import * as THREE from 'three';
+import { LOOKS, makeDome, makeRays } from './gloom.js';
 
 export const LAIR = { x: 152, z: 112, y: 1.2, dais: .51, tree: 20.5 };
 export const GROVE = { x: -96, z: 162, y: 1.4 }; // the home of King Tikbalang, built in grove.js
+export const HOLLOW = { x: 90, z: -130, y: 1.4 }; // the home of King Duwende, built in hollow.js
+export const DEEP = { x: 99, z: -65, y: -.5 }; // the waters of King Shokoy
 const { x: X, z: Z, y: Y } = LAIR, UP = .05; // the paving stands this far above the ground
 // the land is levelled here, and the dais rises in the middle; its three steps are walked as one gentle ramp
-export const level = (x, z, h) => { for (const l of [LAIR, GROVE]) { const d = Math.hypot(x - l.x, z - l.z); if (d < 23) { const k = Math.min(1, Math.max(0, (d - 16) / 7)); return l.y + (h - l.y) * k * k * (3 - 2 * k); } } return h; };
+export const level = (x, z, h) => { for (const l of [LAIR, GROVE, HOLLOW]) { const d = Math.hypot(x - l.x, z - l.z); if (d < 23) { const k = Math.min(1, Math.max(0, (d - 16) / 7)); return l.y + (h - l.y) * k * k * (3 - 2 * k); } } return h; };
 export const lift = (x, z) => { const a = x - X, b = z - Z; if (a > 5 || a < -5 || b > 5 || b < -5) return 0; return LAIR.dais * Math.min(1, Math.max(0, (4.5 - Math.hypot(a, b)) / 1.5)); };
-// how far under the trees of a lair somebody is, 0 to 1
-export const gloom = (x, z, l = LAIR) => { const k = Math.min(1, Math.max(0, (30 - Math.hypot(x - l.x, z - l.z)) / 11)); return k * k * (3 - 2 * k); };
 
 const BARK = '#6b4c36', BARK2 = '#7d5a3e', BARK3 = '#523826', MOSS = '#5d7f33', MOSS2 = '#486a2c', LEAF = ['#2f6b3a', '#3b7a3c', '#28593a'], BONE = '#e6dcc0', CLAY = '#9a5a3c', STONES = ['#8f8d7e', '#7f8173', '#9b9786', '#74796a', '#868a76'];
 
@@ -41,7 +42,9 @@ export function makeKit({ Batch, LiteBatch, KIND, ground }, seed, LEAF) {
   const crown = (r, x, y, z, n, s = .6) => { const c = pick(LEAF); green.ball(c, r * .93, x, y, z, .7); green.as = 0; for (let i = 0; i < n; i++) { const v = 1 - 2 * (i + .5) / n, a = i * 2.4, h = Math.sqrt(1 - v * v); N.set(Math.cos(a) * h, v, Math.sin(a) * h); green.add(leaf, hue.set(c).multiplyScalar(.75 + .45 * (v * .5 + .5) + rnd() * .15), x + N.x * r, y + N.y * r * .74, z + N.z * r, s, s, s, range(-1, 1), a, range(-1.4, 1.4), N); } green.as = null; };
   const fern = s => { const up = new THREE.Vector3(0, 1, 0); green.as = 0; for (let k = 0; k < 9; k++) { const a = k * 2.4, l = s * range(.8, 1.15), pos = [], P = t => [0, Math.sin(t * 2.3) * l * .55, t * l]; for (let i = 0; i < 7; i++) { const t = i / 7, p = P(t), q = P(t + .15), w = l * .24 * Math.sin((t * .85 + .15) * 3.05); for (const e of [-1, 1]) pos.push(...p, e * w, q[1] - .03, q[2] + .06 * l, ...q); } green.add(shape(pos), hue.set(k % 2 ? '#3f8a3c' : '#57a044').multiplyScalar(range(.85, 1.1)), 0, 0, 0, 1, 1, 1, 0, a, 0, up); } green.as = null; };
   const shroom = (x, y, z, s) => { b.cyl('#f0e2c8', .05 * s, .08 * s, .26 * s, x, y, z, 7).ball('#d6402a', .2 * s, x, y + .26 * s, z, .55); for (let i = 0; i < 3; i++) b.ball('#fff0dc', .03 * s, x + Math.cos(i * 2.2) * .11 * s, y + .345 * s, z + Math.sin(i * 2.2) * .11 * s); };
-  return { b, green, hot, rnd, range, pick, as, put, wood, moss, leaf, crown, fern, shroom, hue };
+  // clay pots and baskets
+  const lathe = p => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 12).toNonIndexed(), pot = lathe([[.01, 0], [.3, .02], [.48, .28], [.44, .56], [.24, .74], [.24, .8], [.34, .88], [.29, .88], [.17, .78], [.01, .74]]), basket = lathe([[.01, 0], [.34, 0], [.44, .2], [.46, .42], [.52, .46], [.44, .48], [.38, .2], [.01, .12]]);
+  return { lathe, pot, basket, b, green, hot, rnd, range, pick, as, put, wood, moss, leaf, crown, fern, shroom, hue };
 }
 
 // sparks that drift over the ground, and the halos of lamps and fires; lights: [x, y, z, size]
@@ -56,7 +59,7 @@ export function makeSparks(scene, rnd, { x, y, z }, n, lights, color, hot) {
 
 // posts: where the stumps and stakes of the clearing stand, [angle, size]
 export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, posts, small }) {
-  const { b, green, hot, rnd, range, pick, as, put, wood, moss, crown, fern, shroom, hue } = makeKit({ Batch, LiteBatch, KIND, ground }, 7, LEAF), lights = [];
+  const { b, green, hot, rnd, range, pick, as, put, wood, moss, crown, fern, shroom, hue, pot, basket } = makeKit({ Batch, LiteBatch, KIND, ground }, 7, LEAF), lights = [];
   const bone = (x, y, z, l, rx, rz) => { b.add(limb([[0, 0, 0], [.02, l / 2, 0], [0, l, 0]], .05, .05, 2, 5), BONE, x, y, z, 1, 1, 1, rx, 0, rz); const e = new THREE.Vector3(0, l, 0).applyEuler(new THREE.Euler(rx, 0, rz)); for (const [u, v, w] of [[x, y, z], [x + e.x, y + e.y, z + e.z]]) b.ball(BONE, .085, u - .04, v, w).ball(BONE, .085, u + .04, v, w); };
   const skull = (x, y, z, s, face = -1) => { b.ball(BONE, .24 * s, x, y, z, .95, 1, 1).ball(BONE, .15 * s, x + face * .12 * s, y - .16 * s, z, .7); for (const e of [-1, 1]) b.ball('#2a1a14', .065 * s, x + face * .2 * s, y, z + e * .09 * s, 1.1, .6, 1); };
 
@@ -107,7 +110,6 @@ export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, groun
     }
   });
   // ── pots, baskets, ferns and the old trees further out
-  const lathe = p => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), 12).toNonIndexed(), pot = lathe([[.01, 0], [.3, .02], [.48, .28], [.44, .56], [.24, .74], [.24, .8], [.34, .88], [.29, .88], [.17, .78], [.01, .74]]), basket = lathe([[.01, 0], [.34, 0], [.44, .2], [.46, .42], [.52, .46], [.44, .48], [.38, .2], [.01, .12]]);
   for (const [a, r, kind, s] of [[2.55, 15.8, 0, 1.1], [2.47, 16.5, 1, 1], [2.62, 16.9, 0, .8], [-2.53, 15.9, 1, 1.1], [-2.62, 16.7, 0, 1.2], [.72, 15.6, 0, 1], [-.75, 15.7, 0, 1.15], [-.68, 16.3, 1, .9], [-2.2, 15.9, 0, .7]]) { const x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; put(x, z, a * 3); b.as = kind ? KIND.wood : KIND.plaster; b.add(kind ? basket : pot, kind ? '#a8794a' : CLAY, 0, -.04, 0, s, s, s); b.as = null; if (kind) for (let k = 0; k < 2; k++) b.cyl('#7d5636', .47 * s, .47 * s, .05, 0, (.12 + k * .2) * s, 0, 12); world.post(x, z, .45 * s, ground(x, z) + .8 * s); }
   for (let i = 0; i < 26; i++) { const a = i * 2.4 + .6, r = range(15.4, 20); if (Math.cos(a) < -.93 || Math.cos(a) > .9 && r > 15) continue; put(X + Math.cos(a) * r, Z + Math.sin(a) * r, a); fern(range(1, 1.7)); }
   for (const [a, r, s] of [[.86, 24, 1.15], [-.86, 24.5, 1.25], [1.45, 25.5, 1], [-1.5, 26, 1.1], [2.2, 27, 1.2], [-2.3, 27, 1]]) {
@@ -124,21 +126,8 @@ export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, groun
 
   const { sparks, time, tall, deep } = makeSparks(scene, rnd, LAIR, 90, lights, new THREE.Color(1, .22, .1), new THREE.Color(1, .75, .5));
 
-  // ── the forest all around: a painted dome that fades in as you walk under the trees
-  const W = small ? 1024 : 2048, H = W / 4, art = document.createElement('canvas'); art.width = W; art.height = H; const c = art.getContext('2d'); c.scale(W / 2048, W / 2048);
-  const sky = c.createLinearGradient(0, 0, 0, 512); sky.addColorStop(0, '#16302a'); sky.addColorStop(.35, '#28524a'); sky.addColorStop(.68, '#4f8a80'); sky.addColorStop(.9, '#6fa398'); sky.addColorStop(1, '#5f9388'); c.fillStyle = sky; c.fillRect(0, 0, 2048, 512);
-  const wrap = f => { for (const d of [-2048, 0, 2048]) { c.save(); c.translate(d, 0); f(); c.restore(); } };
-  for (const [col, count, w, o] of [['#4b8379', 30, 15, .8], ['#386a60', 22, 24, .9], ['#234a41', 13, 40, 1]]) { c.fillStyle = c.strokeStyle = col; c.globalAlpha = o; for (let i = 0; i < count; i++) { const x = (i + rnd()) / count * 2048, t = w * range(.7, 1.3), l = range(-30, 30), s = [rnd(), rnd(), rnd(), rnd()]; wrap(() => { c.beginPath(); c.moveTo(x - t * 2.4, 512); c.quadraticCurveTo(x - t * .6, 440, x - t / 2 + l, 0); c.lineTo(x + t / 2 + l, 0); c.quadraticCurveTo(x + t * .6, 440, x + t * 2.4, 512); c.fill(); c.lineWidth = t * .4; s.forEach((q, k) => { const y = 90 + q * 190, e = k % 2 ? 1 : -1; c.beginPath(); c.moveTo(x + l * .5, y + 50); c.quadraticCurveTo(x + e * 50, y + 20, x + e * (90 + q * 70), y - 50); c.stroke(); }); }); } }
-  c.lineCap = 'round'; for (let i = 0; i < 44; i++) { const x = (Math.floor(i / 11) + .15 + rnd() * .3) * 512, l = range(-26, 26), o = range(.5, .9); c.strokeStyle = pick(['#3f7a55', '#2f6348', '#56906a']); c.globalAlpha = o; wrap(() => { c.lineWidth = 6; c.beginPath(); c.moveTo(x, 512); c.quadraticCurveTo(x, 250, x + l, 60); c.stroke(); }); }
-  c.globalAlpha = 1; for (let i = 0; i < 900; i++) { const x = rnd() * 2048, k = rnd(), y = k * k * 190 + (i % 7 ? 0 : 40), r = range(8, 24), q = rnd() * 3; c.fillStyle = pick(['#173a2f', '#1f4a38', '#2a5b41', '#123028']); wrap(() => { c.beginPath(); c.ellipse(x, y, r, r * .45, q, 0, 7); c.fill(); }); }
-  for (let i = 0; i < 260; i++) { const x = rnd() * 2048, r = range(14, 46); c.fillStyle = pick(['#1d4436', '#2b5a44', '#397057']); wrap(() => { c.beginPath(); c.ellipse(x, 512 + r * .2, r, r * range(.5, 1.1), 0, 0, 7); c.fill(); }); }
-  const mist = c.createLinearGradient(0, 330, 0, 512); mist.addColorStop(0, '#8fc0b400'); mist.addColorStop(.75, '#8fc0b488'); mist.addColorStop(1, '#8fc0b455'); c.fillStyle = mist; c.fillRect(0, 330, 2048, 182);
-  const forest = new THREE.CanvasTexture(art); forest.colorSpace = THREE.SRGBColorSpace; forest.wrapS = THREE.RepeatWrapping; const dome = new THREE.Mesh(new THREE.SphereGeometry(43, 32, 12, 0, Math.PI * 2, 0, Math.PI * .53), new THREE.MeshBasicMaterial({ map: forest, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false })); dome.position.set(X, Y, Z); dome.renderOrder = -2; dome.visible = false; scene.add(dome);
-  // shafts of sun through the leaves
-  const shafts = []; for (const [x, z, r] of [[7, 13, 1.1], [3, 15.5, .7], [-4, 11.5, .9], [11, -9, .8], [14, 9, .6]]) { const q = new THREE.CylinderGeometry(r * .7, r, 26, 12, 1, true).translate(0, 13, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-.55, .75, .42).normalize())).translate(x, 0, z).toNonIndexed(); shafts.push(q); }
-  const join = k => new THREE.Float32BufferAttribute(shafts.flatMap(q => [...q.attributes[k].array]), k === 'uv' ? 2 : 3), ray = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) ray.setAttribute(k, join(k));
-  const rays = new THREE.Mesh(ray, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { deep }, vertexShader: 'varying vec2 u;varying float e;void main(){u=uv;vec4 v=modelViewMatrix*vec4(position,1.);e=abs(dot(normalize(normalMatrix*normal),normalize(v.xyz)));gl_Position=projectionMatrix*v;}', fragmentShader: 'varying vec2 u;varying float e;uniform float deep;void main(){gl_FragColor=vec4(1.,.9,.66,deep*.13*e*e*smoothstep(0.,.2,u.y)*smoothstep(1.,.5,u.y));\n#include <colorspace_fragment>\n}' })); rays.position.set(X, Y, Z); rays.visible = false; scene.add(rays);
+  const dome = makeDome(scene, rnd, LAIR, LOOKS.lair, small), rays = makeRays(scene, LAIR, deep, [[7, 13, 1.1], [3, 15.5, .7], [-4, 11.5, .9], [11, -9, .8], [14, 9, .6]]);
 
-  return { parts: { stone, plants, burning, runes, sparks, dome, rays },
-    update(t, k, high, px) { time.value = t; deep.value = k; tall.value = px; dome.visible = k > .004; dome.material.opacity = k; dome.material.depthWrite = k > .9; /* hides the far water */ rays.visible = high && k > .01; runes.material.color.setRGB(1, .05, .025); runes.material.opacity = .82 + .18 * Math.sin(t * 1.7); } };
+  return { parts: { stone, plants, burning, runes, sparks, dome: dome.mesh, rays },
+    update(t, k, high, px) { time.value = t; deep.value = k; tall.value = px; dome.show(k); rays.visible = high && k > .01; runes.material.color.setRGB(1, .05, .025); runes.material.opacity = .82 + .18 * Math.sin(t * 1.7); } };
 }
