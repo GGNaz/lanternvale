@@ -27,6 +27,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Shop | E near 7 Evelyn | Shop button |
 | Pets | P, or E at the pet shop | Pets in the bag |
 | Jeepney | E next to it, and E again to get off early | Ride and Para po! buttons |
+| Quests | E at a board, Q anywhere | Read the board button, or the quest note under the bars |
 | Large map | Click the map, or N | Tap the map |
 | Sound | M | Gear, then Sound |
 | Full screen, change character | Gear beside the map | Gear beside the map |
@@ -122,6 +123,18 @@ Every slot has one piece of each rarity, and each character has their own design
 
 7 Evelyn sells Common to Epic, from ₱40 to ₱3,080 a piece. Legendary comes from bosses only, and so does Mythical.
 
+## Town festivals
+
+Three boards hang out side quests: the **Barangay Bulletin** in Lantern Village, the **Lantern Fiesta Board** at the castle gate and the **Harvest Fiesta Board** by the terraces (orange houses on the map). Every board has all nine quests; take one at a time.
+
+| Festival | Quests | What to do |
+|---|---|---|
+| Barangay Watch | Giggles in the Rice, Crying After Dark, Hooves on the Ridge | Clear a rumor: defeat 5 Duwende, Tiyanak or Tikbalang |
+| Lantern Fiesta | Plaza, Castle Road and Windmill Relay | Light every parol in order before the flame goes out |
+| Harvest Fiesta | Rice for the Village, Mangoes for the Castle, Flour for Bibingka | Collect three loads and deliver them; the jeepney may help on the way |
+
+A note under the bars shows the way, and a gold star marks the goal on both maps. Each quest can be done once a day and pays pesos and experience that grow with your level. All three of one festival on the same day add a bonus and fireworks. Progress is saved, except for a relay, which starts again.
+
 ## Companion pets
 
 The **Companion Pets** hall stands beside the fountain inside Highspire Castle (the purple house on the map). Buy pets there with pesos. One pet at a time walks beside you, and only that one gives its help. Press P, or **Pets** in the bag, to change pets anywhere. Pets are saved for each character and never get hurt.
@@ -185,6 +198,8 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `arms.js`: the 18 weapon models, their glow and their pictures
 - `armor.js`: the armor of all three characters, and fitting it to the body
 - `rarity.js`: the six rarities and their colors
+- `quests.js`: the festival quests and their rules, without any drawing
+- `fiesta.js`: the boards, parols and baskets, and the quest window
 - `map.js`: the large map window, and the signs both maps share
 - `portraits.js`: small pictures of 3D models for the bag and the shops
 - `loot.js`: pesos, weapons and picking them up

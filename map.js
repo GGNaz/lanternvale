@@ -1,17 +1,19 @@
 // The map: the signs that the small map and the large one share, and the window with the large map and its list of places.
 const HOUSE = [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]], CROWN = [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]], ARROW = [[0, -30], [21, 22], [0, 11], [-21, 22]], INK = '#33241a';
-const color = kind => ({ shop: '#2fae6a', jeep: '#3f8fe8', pets: '#b06fd0' }[kind] ?? (kind ? '#f0503f' : '#ffc53d'));
+const color = kind => ({ shop: '#2fae6a', jeep: '#3f8fe8', pets: '#b06fd0', board: '#f08a2c' }[kind] ?? (kind ? '#f0503f' : '#ffc53d'));
 const trace = (c, pts) => { c.beginPath(); for (const [u, v] of pts) c.lineTo(u, v); c.closePath(); };
 
-// places are gold houses, the shop a green one, the jeepney terminal a blue one, the pet shop a purple one, bosses are red crowns
+// places are gold houses, the shop a green one, the jeepney terminal a blue one, the pet shop a purple one, quest boards orange ones, bosses are red crowns
 export function drawSign(c, x, y, size, kind) {
   c.save(); c.translate(x, y); c.scale(size, size); c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = INK; trace(c, kind === true ? CROWN : HOUSE); c.stroke(); c.fillStyle = color(kind); c.fill();
   c.fillStyle = kind === true ? '#ffd9a0' : kind ? '#fff' : '#7a4a12'; if (kind === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
 }
 export function drawHero(c, x, y, size, face) { c.save(); c.translate(x, y); c.scale(size, size); c.rotate(Math.PI - face); c.lineWidth = 5; c.lineJoin = 'round'; c.strokeStyle = INK; trace(c, ARROW); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore(); }
+const STAR = Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, r = i % 2 ? 7 : 16; return [Math.sin(a) * r, -Math.cos(a) * r]; });
+export function drawGoal(c, x, y, size) { c.save(); c.translate(x, y); c.scale(size, size); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = INK; trace(c, STAR); c.stroke(); c.fillStyle = '#ffe45c'; c.fill(); c.restore(); } // where the quest under way leads
 const svg = kind => `<svg viewBox="-18 -16 36 30" aria-hidden="true"><path d="M${(kind === true ? CROWN : HOUSE).map(p => p.join(' ')).join('L')}z" fill="${color(kind)}" stroke="${INK}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/></svg>`;
 
-// land(): { name, img, x, places: [{ name, x, z, kind, level }] }; x is the middle of that land
+// land(): { name, img, x, goal: [x, z] or null, places: [{ name, x, z, kind, level }] }; x is the middle of that land
 export function makeChart({ $, size, me, land, onToggle }) {
   const board = $('atlas'), pic = $('atlasPic'), c = pic.getContext('2d'); let open = false, back = null, here = null, pick = -1, wide = 1;
   const at = p => [(p.x - here.x + size / 2) / size * wide, (p.z + size / 2) / size * wide];
@@ -21,6 +23,7 @@ export function makeChart({ $, size, me, land, onToggle }) {
     const clear = ([x, y, w, h]) => x > 4 && y > 4 && x + w < wide - 4 && y + h < wide - 4 && !taken.some(([a, b, e, f]) => x < a + e && a < x + w && y < b + f && b < y + h);
     here.places.forEach(p => { const [x, y] = at(p); drawSign(c, x, y, sign, p.kind); taken.push([x - 13 * sign, y - 13 * sign, 26 * sign, 24 * sign]); });
     if (pick >= 0) { const [x, y] = at(here.places[pick]); for (const [w, s] of [[7, INK], [3.5, '#fff']]) { c.beginPath(); c.arc(x, y, 24 * sign, 0, 7); c.lineWidth = w; c.strokeStyle = s; c.stroke(); } drawSign(c, x, y, sign, here.places[pick].kind); }
+    if (here.goal) { const [x, y] = at({ x: here.goal[0], z: here.goal[1] }); drawGoal(c, x, y, sign * 1.15); }
     drawHero(c, ...hero, sign * .62, me.face);
     // names go where there is room: below, above, right or left of the sign; the chosen one first, and it always gets a name
     c.font = `700 ${font}px "Alegreya Sans",system-ui,sans-serif`; c.textBaseline = 'top'; c.lineJoin = 'round';
