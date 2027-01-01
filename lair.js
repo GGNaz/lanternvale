@@ -2,34 +2,38 @@
 import * as THREE from 'three';
 
 export const LAIR = { x: 152, z: 112, y: 1.2, dais: .51, tree: 20.5 };
+export const GROVE = { x: -96, z: 162, y: 1.4 }; // the home of King Tikbalang, built in grove.js
 const { x: X, z: Z, y: Y } = LAIR, UP = .05; // the paving stands this far above the ground
 // the land is levelled here, and the dais rises in the middle; its three steps are walked as one gentle ramp
-export const level = (x, z, h) => { const d = Math.hypot(x - X, z - Z); if (d > 23) return h; const k = Math.min(1, Math.max(0, (d - 16) / 7)), s = k * k * (3 - 2 * k); return Y + (h - Y) * s; };
+export const level = (x, z, h) => { for (const l of [LAIR, GROVE]) { const d = Math.hypot(x - l.x, z - l.z); if (d < 23) { const k = Math.min(1, Math.max(0, (d - 16) / 7)); return l.y + (h - l.y) * k * k * (3 - 2 * k); } } return h; };
 export const lift = (x, z) => { const a = x - X, b = z - Z; if (a > 5 || a < -5 || b > 5 || b < -5) return 0; return LAIR.dais * Math.min(1, Math.max(0, (4.5 - Math.hypot(a, b)) / 1.5)); };
-// how far into the gloom somebody is, 0 to 1
-export const gloom = (x, z) => { const k = Math.min(1, Math.max(0, (30 - Math.hypot(x - X, z - Z)) / 11)); return k * k * (3 - 2 * k); };
+// how far under the trees of a lair somebody is, 0 to 1
+export const gloom = (x, z, l = LAIR) => { const k = Math.min(1, Math.max(0, (30 - Math.hypot(x - l.x, z - l.z)) / 11)); return k * k * (3 - 2 * k); };
 
 const BARK = '#6b4c36', BARK2 = '#7d5a3e', BARK3 = '#523826', MOSS = '#5d7f33', MOSS2 = '#486a2c', LEAF = ['#2f6b3a', '#3b7a3c', '#28593a'], BONE = '#e6dcc0', CLAY = '#9a5a3c', STONES = ['#8f8d7e', '#7f8173', '#9b9786', '#74796a', '#868a76'];
 
+// invented signs, drawn as lines through points
+export const SIGNS = [[[-1, 1, 0, -1, 1, 1], [-.5, .2, .5, .2]], [[-1, -1, 1, 1], [1, -1, -1, 1], [0, -1, 0, 1]], [[-1, 0, 0, -1, 1, 0, 0, 1, -1, 0]], [[-.8, -1, -.8, 1, .8, 0, -.8, -1]], [[-1, -.6, 0, .4, 1, -.6], [-1, .3, 0, 1.2, 1, .3]], [[0, -1, 0, 1], [-.8, -.4, 0, .3, .8, -.4]], [[-.8, 1, -.8, -1, .8, -1, .8, 1], [0, -.2, 0, 1]]];
+
 // a round limb along a curve that grows thinner
-function limb(points, r0, r1, seg = 8, sides = 6) {
+export function limb(points, r0, r1, seg = 8, sides = 6) {
   const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p))), g = new THREE.TubeGeometry(curve, seg, 1, sides), p = g.attributes.position, c = new THREE.Vector3();
   for (let i = 0; i <= seg; i++) { curve.getPointAt(i / seg, c); const r = r0 + (r1 - r0) * i / seg; for (let j = 0; j <= sides; j++) { const k = i * (sides + 1) + j; p.setXYZ(k, c.x + (p.getX(k) - c.x) * r, c.y + (p.getY(k) - c.y) * r, c.z + (p.getZ(k) - c.z) * r); } }
   return g.toNonIndexed();
 }
-const shape = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+export const shape = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
 // one paving stone of a ring, with sloping edges
-function slab(r0, r1, a0, a1, top, foot, bev = .07) {
+export function slab(r0, r1, a0, a1, top, foot, bev = .07) {
   const at = (r, a, y) => [Math.cos(a) * r, y, Math.sin(a) * r], n = (a1 - a0) * r1 > 1.1 ? 2 : 1, pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d), i0 = r0 + bev, i1 = r1 - bev, b0 = a0 + bev / r1, b1 = a1 - bev / r1;
   for (let i = 0; i < n; i++) { const u = b0 + (b1 - b0) * i / n, v = b0 + (b1 - b0) * (i + 1) / n, p = a0 + (a1 - a0) * i / n, q = a0 + (a1 - a0) * (i + 1) / n;
     quad(at(i0, u, top), at(i0, v, top), at(i1, v, top), at(i1, u, top)); quad(at(i1, u, top), at(i1, v, top), at(r1, q, foot), at(r1, p, foot)); if (r0 > .2) quad(at(i0, v, top), at(i0, u, top), at(r0, p, foot), at(r0, q, foot)); }
   quad(at(i0, b0, top), at(i1, b0, top), at(r1, a0, foot), at(r0, a0, foot)); quad(at(i1, b1, top), at(i0, b1, top), at(r0, a1, foot), at(r1, a1, foot)); return shape(pos);
 }
 
-// posts: where the stumps and stakes of the clearing stand, [angle, size]
-export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, posts, small }) {
-  const simple = LiteBatch.prototype.ball; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, range = (a, b) => a + (b - a) * rnd(), pick = l => l[Math.floor(rnd() * l.length)];
-  const b = new Batch(), green = new Batch(), hot = new Batch(), lights = [], as = (k, f) => { b.as = k; f(); b.as = null; }, put = (x, z, ry = 0) => { const y = ground(x, z); for (const q of [b, green, hot]) q.at(x, y, z, ry); return y; };
+// the tools both lairs are built with: wood, moss, leaves, ferns and mushrooms, drawn with their own dice so the rest of the world stays as it was
+export function makeKit({ Batch, LiteBatch, KIND, ground }, seed, LEAF) {
+  const simple = LiteBatch.prototype.ball;  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, range = (a, b) => a + (b - a) * rnd(), pick = l => l[Math.floor(rnd() * l.length)];
+  const b = new Batch(), green = new Batch(), hot = new Batch(), as = (k, f) => { b.as = k; f(); b.as = null; }, put = (x, z, ry = 0) => { const y = ground(x, z); for (const q of [b, green, hot]) q.at(x, y, z, ry); return y; };
   b.ball = simple; hot.ball = simple; // moss, bones and mushrooms are small and many
   const wood = (c, ...a) => { b.as = KIND.bark; b.add(limb(...a), c, 0, 0, 0); b.as = null; }, moss = (r, x, y, z, sy = .35) => { b.as = KIND.grass; b.ball(pick([MOSS, MOSS2]), r, x, y, z, sy, range(.8, 1.4), range(.8, 1.4)); b.as = null; };
   // soft leaves round a dark heart
@@ -37,6 +41,22 @@ export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, groun
   const crown = (r, x, y, z, n, s = .6) => { const c = pick(LEAF); green.ball(c, r * .93, x, y, z, .7); green.as = 0; for (let i = 0; i < n; i++) { const v = 1 - 2 * (i + .5) / n, a = i * 2.4, h = Math.sqrt(1 - v * v); N.set(Math.cos(a) * h, v, Math.sin(a) * h); green.add(leaf, hue.set(c).multiplyScalar(.75 + .45 * (v * .5 + .5) + rnd() * .15), x + N.x * r, y + N.y * r * .74, z + N.z * r, s, s, s, range(-1, 1), a, range(-1.4, 1.4), N); } green.as = null; };
   const fern = s => { const up = new THREE.Vector3(0, 1, 0); green.as = 0; for (let k = 0; k < 9; k++) { const a = k * 2.4, l = s * range(.8, 1.15), pos = [], P = t => [0, Math.sin(t * 2.3) * l * .55, t * l]; for (let i = 0; i < 7; i++) { const t = i / 7, p = P(t), q = P(t + .15), w = l * .24 * Math.sin((t * .85 + .15) * 3.05); for (const e of [-1, 1]) pos.push(...p, e * w, q[1] - .03, q[2] + .06 * l, ...q); } green.add(shape(pos), hue.set(k % 2 ? '#3f8a3c' : '#57a044').multiplyScalar(range(.85, 1.1)), 0, 0, 0, 1, 1, 1, 0, a, 0, up); } green.as = null; };
   const shroom = (x, y, z, s) => { b.cyl('#f0e2c8', .05 * s, .08 * s, .26 * s, x, y, z, 7).ball('#d6402a', .2 * s, x, y + .26 * s, z, .55); for (let i = 0; i < 3; i++) b.ball('#fff0dc', .03 * s, x + Math.cos(i * 2.2) * .11 * s, y + .345 * s, z + Math.sin(i * 2.2) * .11 * s); };
+  return { b, green, hot, rnd, range, pick, as, put, wood, moss, leaf, crown, fern, shroom, hue };
+}
+
+// sparks that drift over the ground, and the halos of lamps and fires; lights: [x, y, z, size]
+export function makeSparks(scene, rnd, { x, y, z }, n, lights, color, hot) {
+  const range = (a, b) => a + (b - a) * rnd(), at = [], how = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 19; at.push(x + Math.cos(a) * r, y + range(.3, 7), z + Math.sin(a) * r); how.push(rnd(), range(.1, .22)); } for (const [u, v, w, s] of lights) { at.push(u, v, w); how.push(-1, s); }
+  const dots = new THREE.BufferGeometry(); dots.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); dots.setAttribute('how', new THREE.Float32BufferAttribute(how, 2)); const time = { value: 0 }, tall = { value: 400 }, deep = { value: 0 };
+  const sparks = new THREE.Points(dots, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: time, tall, deep, c: { value: new THREE.Color(color) }, h: { value: new THREE.Color(hot) } },
+    vertexShader: 'attribute vec2 how;uniform float t,tall,deep;varying float k;void main(){vec3 p=position;k=.55+.06*sin(t*5.+p.z);if(how.x>=0.){float f=t*(.2+how.x*.3)+how.x*40.;p+=vec3(sin(f*1.7)*1.3,sin(f*2.3)*.7,cos(f)*1.3);k=(.35+.65*pow(.5+.5*sin(t*(1.+how.x*2.)+how.x*90.),2.))*deep;}vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(how.y*tall/max(1.,-v.z),tall*.5);}',
+    fragmentShader: 'varying float k;uniform vec3 c,h;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float g=(1.-d)*(1.-d);gl_FragColor=vec4(mix(c,h,g*g),g*k);\n#include <colorspace_fragment>\n}' })); sparks.frustumCulled = false; scene.add(sparks);
+  return { sparks, time, tall, deep };
+}
+
+// posts: where the stumps and stakes of the clearing stand, [angle, size]
+export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, posts, small }) {
+  const { b, green, hot, rnd, range, pick, as, put, wood, moss, crown, fern, shroom, hue } = makeKit({ Batch, LiteBatch, KIND, ground }, 7, LEAF), lights = [];
   const bone = (x, y, z, l, rx, rz) => { b.add(limb([[0, 0, 0], [.02, l / 2, 0], [0, l, 0]], .05, .05, 2, 5), BONE, x, y, z, 1, 1, 1, rx, 0, rz); const e = new THREE.Vector3(0, l, 0).applyEuler(new THREE.Euler(rx, 0, rz)); for (const [u, v, w] of [[x, y, z], [x + e.x, y + e.y, z + e.z]]) b.ball(BONE, .085, u - .04, v, w).ball(BONE, .085, u + .04, v, w); };
   const skull = (x, y, z, s, face = -1) => { b.ball(BONE, .24 * s, x, y, z, .95, 1, 1).ball(BONE, .15 * s, x + face * .12 * s, y - .16 * s, z, .7); for (const e of [-1, 1]) b.ball('#2a1a14', .065 * s, x + face * .2 * s, y, z + e * .09 * s, 1.1, .6, 1); };
 
@@ -99,16 +119,10 @@ export function buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, groun
   // ── the ring of runes, drawn with invented signs
   const S = small ? 512 : 1024, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d'); g.scale(S / 2, S / 2); g.translate(1, 1); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
   const ringAt = (r, w, o) => { g.globalAlpha = o; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }; for (const r of [.775, .975]) { ringAt(r, .03, .18); ringAt(r, .009, .95); }
-  const SIGNS = [[[-1, 1, 0, -1, 1, 1], [-.5, .2, .5, .2]], [[-1, -1, 1, 1], [1, -1, -1, 1], [0, -1, 0, 1]], [[-1, 0, 0, -1, 1, 0, 0, 1, -1, 0]], [[-.8, -1, -.8, 1, .8, 0, -.8, -1]], [[-1, -.6, 0, .4, 1, -.6], [-1, .3, 0, 1.2, 1, .3]], [[0, -1, 0, 1], [-.8, -.4, 0, .3, .8, -.4]], [[-.8, 1, -.8, -1, .8, -1, .8, 1], [0, -.2, 0, 1]]];
   for (let i = 0; i < 26; i++) { g.save(); g.rotate(i / 26 * Math.PI * 2); g.translate(0, -.875); g.scale(.043, .047); for (const [w, o] of [[.85, .16], [.27, 1]]) { g.lineWidth = w; g.globalAlpha = o; for (const l of SIGNS[(i * 5 + (i >> 2)) % 7]) { g.beginPath(); for (let k = 0; k < l.length; k += 2) g.lineTo(l[k], l[k + 1]); g.stroke(); } } g.restore(); }
   const signs = new THREE.CanvasTexture(cv); signs.anisotropy = 8; const runes = new THREE.Mesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: signs, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); runes.position.set(X, Y + UP + .03, Z); scene.add(runes);
 
-  // ── sparks that drift, and the halos of the lanterns
-  const n = 90, at = [], how = []; for (let i = 0; i < n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 19; at.push(X + Math.cos(a) * r, Y + range(.3, 7), Z + Math.sin(a) * r); how.push(rnd(), range(.1, .22)); } for (const [x, y, z, s] of lights) { at.push(x, y, z); how.push(-1, s); }
-  const dots = new THREE.BufferGeometry(); dots.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); dots.setAttribute('how', new THREE.Float32BufferAttribute(how, 2)); const time = { value: 0 }, tall = { value: 400 }, deep = { value: 0 };
-  const sparks = new THREE.Points(dots, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: time, tall, deep },
-    vertexShader: 'attribute vec2 how;uniform float t,tall,deep;varying float k;void main(){vec3 p=position;k=.55+.06*sin(t*5.+p.z);if(how.x>=0.){float f=t*(.2+how.x*.3)+how.x*40.;p+=vec3(sin(f*1.7)*1.3,sin(f*2.3)*.7,cos(f)*1.3);k=(.35+.65*pow(.5+.5*sin(t*(1.+how.x*2.)+how.x*90.),2.))*deep;}vec4 v=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=min(how.y*tall/max(1.,-v.z),tall*.5);}',
-    fragmentShader: 'varying float k;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float g=(1.-d)*(1.-d);gl_FragColor=vec4(mix(vec3(1.,.22,.1),vec3(1.,.75,.5),g*g),g*k);\n#include <colorspace_fragment>\n}' })); sparks.frustumCulled = false; scene.add(sparks);
+  const { sparks, time, tall, deep } = makeSparks(scene, rnd, LAIR, 90, lights, new THREE.Color(1, .22, .1), new THREE.Color(1, .75, .5));
 
   // ── the forest all around: a painted dome that fades in as you walk under the trees
   const W = small ? 1024 : 2048, H = W / 4, art = document.createElement('canvas'); art.width = W; art.height = H; const c = art.getContext('2d'); c.scale(W / 2048, W / 2048);

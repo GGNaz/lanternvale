@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
 import { makePerson } from './folk.js';
-import { LAIR, buildLair, level as levelled, lift as dais, gloom } from './lair.js';
+import { LAIR, GROVE, buildLair, level as levelled, lift as dais, gloom } from './lair.js';
+import { buildGrove, STANDS } from './grove.js';
 import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
@@ -261,6 +262,7 @@ const field = new Float32Array(N * N * 4); // height and grass amount, read by t
     const path = wayDist(x, z) + wob * .7, o = (j * TEX + i) * 4, yard = inCastle(x, z), b = yard ? PAVE : c;
     base.set([b[0], b[1], b[2], 255], o); splat.set([255 * (1 - smooth(1.9, 4.3, path)), 255 * cliff, yard ? 255 : 0, 255], o);
     c = blend(blend(DIRT, DIRT2, smooth(-.3, .8, wob)), c, smooth(2.6, 3.5, path));
+    const lawn = Math.hypot(x - GROVE.x, z - GROVE.z); if (lawn < 13.2 + wob) { base.set([104, 124, 62, 255], o); splat.set([0, 0, 0, 255], o); c = [160, 156, 134]; }
     const den = Math.hypot(x - LAIR.x, z - LAIR.z); if (den < 30) { const k = .72 * (1 - smooth(17, 30, den + wob * 2)); c = blend(c, SHADE, k); for (let q = 0; q < 3; q++) base[o + q] += (SHADE[q] - base[o + q]) * k; } // dark moss under the trees of the lair
     if (den < 14) { base.set([70, 78, 48, 255], o); splat.set([0, 0, 0, 255], o); c = [128, 130, 112]; }
     if (yard) c = (Math.floor(x / 2) + Math.floor(z / 2)) & 1 ? PAVE : PAVE2;
@@ -433,11 +435,8 @@ const sails = new THREE.Group();
   const [apo, datu, king] = BOSSES;
   for (let i = 0; i < 13; i++) { const a = i * .483, s = .8 + (i % 3) * .25; post(datu.x + Math.cos(a) * 14, datu.z + Math.sin(a) * 14, (i % 3 ? 1.05 : 1.15) * s); } // the stumps and stakes of lair.js
   for (let i = 0; i < 12; i++) { const a = i * .52, r = 14 + (i % 3), s = .6 + (i % 4) * .3, x = apo.x + Math.cos(a) * r, z = apo.z + Math.sin(a) * r; town.at(x, ground(x, z), z).cyl('#fff1d6', .22 * s, .3 * s, 1.5 * s, 0, -.2, 0, 9).ball(i % 2 ? '#d8503a' : '#3fa894', .85 * s, 0, 1.35 * s, 0, .55); for (let k = 0; k < 4; k++) town.ball('#fff1d6', .12 * s, Math.cos(k * 1.7) * .5 * s, 1.68 * s, Math.sin(k * 1.7) * .5 * s, .6); post(x, z, .85 * s); }
-  for (let i = 0; i < 11; i++) { // mossy boulders, ferns and old balete trees, where tikbalangs are said to live
-    const a = i * .57, x = king.x + Math.cos(a) * 14, z = king.z + Math.sin(a) * 14, s = 1 + (i % 3) * .4, y = ground(x, z); town.at(x, y, z, a);
-    if (i % 3 === 1) { for (let k = 0; k < 9; k++) { const b = k * .698, q = .45 + (k % 2) * .2; town.cyl('#6b4a30', .2, .34, 5.2, Math.cos(b) * q, -.3, Math.sin(b) * q, 7).ball('#6b4a30', .42, Math.cos(b) * (q + .7), 0, Math.sin(b) * (q + .7), .55, 1.6, 1); } for (let k = 0; k < 7; k++) town.cyl('#7f5a3a', .035, .05, 2.6, Math.cos(k * .9) * 1.7, 2.3 + (k % 3) * .3, Math.sin(k * .9) * 1.7, 5); town.clump('#4f8a3a', 2.1, 0, 5.8, 0, .7, 80).clump('#5f9c40', 1.4, 1.3, 5.3, .6, .75, 45).clump('#447a34', 1.4, -1.2, 5.4, -.6, .75, 45); post(x, z, 1.15); }
-    else { town.ball('#a9aca3', .95 * s, 0, .2, 0, .8).ball('#7da344', .8 * s, 0, .46 * s, 0, .55); for (let k = 0; k < 9; k++) town.box(k % 2 ? '#5c9b3f' : '#7da344', .16, 1.15, .03, Math.cos(k * .7) * 1.05 * s, .02, Math.sin(k * .7) * 1.05 * s, 1.57 - k * .7, .75); post(x, z, .85 * s); }
-  }
+  for (let i = 0; i < 11; i++) { const a = i * .57; post(king.x + Math.cos(a) * 14, king.z + Math.sin(a) * 14, i % 3 === 1 ? 1.15 : .85 * (1 + (i % 3) * .4)); } // the stones and trees of grove.js
+  for (let i = 0; i < 2040; i++) rnd(); // older trees here drew this many numbers: everything built after them keeps its place
 }
 const boards = buildBoards({ town, glow, scene, ground });
 const townMesh = town.mesh();
@@ -674,10 +673,17 @@ const desert = buildDesert({ THREE, KIND, painted, leafy, landscape, Batch, Lite
 // the lair of King Tiyanak; the stump that stood before the hollow gives its place to the great tree
 const lair = buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch, posts: Array.from({ length: 13 }, (_, i) => [i * .483, .8 + (i % 3) * .25]) });
 { const o = solids.find(o => Math.hypot(o.x - LAIR.x - 14, o.z - LAIR.z) < .01); o.x = LAIR.x + LAIR.tree; o.r = 5.4; }
+// Balete Grove: its stones and trees take over the solids set down earlier, and wild trees that stood in the way are gone
+const grove = buildGrove({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch });
+{ const near = solids.filter((o, i) => Math.hypot(o.x - GROVE.x, o.z - GROVE.z) < 22.5), old = Array.from({ length: 11 }, (_, i) => near.find(o => Math.hypot(o.x - GROVE.x - Math.cos(i * .57) * 14, o.z - GROVE.z - Math.sin(i * .57) * 14) < .01));
+  for (const { spots } of groves) for (const p of spots) if (Math.hypot(p[0] - GROVE.x, p[1] - GROVE.z) < 22.5) { const o = solids.find(o => o.x === p[0] && o.z === p[1]); if (o) o.x = 1e6; p[0] = 1e6; }
+  STANDS.forEach(([d, r, s, kind], i) => Object.assign(old[i], { x: GROVE.x + Math.cos(d * Math.PI / 180) * r, z: GROVE.z + Math.sin(d * Math.PI / 180) * r, r: kind === 'tree' ? s * .72 : kind === 'rock' ? s * 1.15 : s })); post(...grove.throne, 2.2); }
 // under those trees the light fades and the mist comes in
-const DAY = { haze: new THREE.Color(), sky: new THREE.Color('#cfe2ff') }, DIM = { haze: new THREE.Color('#5d9085'), sky: new THREE.Color('#a8dccb') }; let dim = 0;
-function shade(k) {
-  if (Math.abs(k - dim) < .002 && (k || !dim)) return; dim = k; HAZE.copy(DAY.haze).lerp(DIM.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(130, 10, k); scene.fog.far = mix(640, 78, Math.sqrt(k));
+const MIST = { haze: new THREE.Color('#c3dccb'), sky: new THREE.Color('#e2f3dc') }, DAY = { haze: new THREE.Color(), sky: new THREE.Color('#cfe2ff') }, DIM = { haze: new THREE.Color('#5d9085'), sky: new THREE.Color('#a8dccb') }; let dim = 0;
+function shade(k, m = 0) { // k: how deep in the lair, m: how deep in the grove; they are far apart
+  const now = m ? k - m - 1 : k; if (Math.abs(now - dim) < .002 && (now || !dim)) return; dim = now; if (m) {
+    HAZE.copy(DAY.haze).lerp(MIST.haze, m); scene.fog.color.copy(HAZE); scene.fog.near = mix(130, 16, m); scene.fog.far = mix(640, 150, Math.sqrt(m)); sun.intensity = mix(3.5, 3.1, m); skylight.intensity = 1.05; skylight.color.copy(DAY.sky).lerp(MIST.sky, m); scene.environmentIntensity = .5; return;
+  } HAZE.copy(DAY.haze).lerp(DIM.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(130, 10, k); scene.fog.far = mix(640, 78, Math.sqrt(k));
   sun.intensity = mix(3.5, 1.9, k); skylight.intensity = mix(1.05, .82, k); skylight.color.copy(DAY.sky).lerp(DIM.sky, k); scene.environmentIntensity = mix(.5, .34, k);
 }
 // the light and the air of the map the player is in
@@ -1130,7 +1136,7 @@ function frame(ms) {
   bag.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  { const k = there ? 0 : gloom(shown.p.x, shown.p.z); shade(k); lair.update(t, k, level !== 'low', renderer.domElement.height); } sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  { const k = there ? 0 : gloom(shown.p.x, shown.p.z); const m = there ? 0 : gloom(shown.p.x, shown.p.z, GROVE), px = renderer.domElement.height; shade(k, m); lair.update(t, k, level !== 'low', px); grove.update(t, m, level !== 'low', px); } sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1152,5 +1158,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { lair, gloom, quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { lair, grove, gloom, quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

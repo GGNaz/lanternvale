@@ -20,7 +20,7 @@ const SHOKOY = { body: '#2fa866', core: '#bdf5e6', size: 1.4, hp: 40, top: 2.05,
 export const BOSSES = [
   { name: 'King Duwende', type: 'duwende', x: 90, z: -130, level: 10, aura: '#8dff5a', skills: ['leap', 'rain'], kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.45, hp: 130, top: 4, speed: 3.4, sight: 16, reach: 3.2 } },
   { name: 'King Tiyanak', type: 'tiyanak', x: 152, z: 112, level: 16, aura: '#ff3b2e', skills: ['wail', 'santelmo'], kind: { ...TIYANAK, body: '#a39bb0', size: 2.75, hp: 170, top: 4.5, speed: 3.9, sight: 16, reach: 3.3 } },
-  { name: 'King Tikbalang', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', skills: ['charge', 'neigh'], kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 4.9, speed: 6.2, sight: 16, reach: 4.6 } },
+  { name: 'King Tikbalang', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', skills: ['charge', 'neigh'], kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 5.6, speed: 6.2, sight: 16, reach: 4.6 } },
   { name: 'King Shokoy', type: 'shokoy', x: 99, z: -65, level: 20, aura: '#35e0d0', skills: ['whirlpool', 'tide'], kind: { ...SHOKOY, body: '#167f78', size: 2.8, hp: 190, top: 4.6, sink: 1.4, speed: 3.1, sight: 16, reach: 3.7 } },
 ];
 // experience grows faster than level, and tougher kinds give a little more
@@ -175,23 +175,10 @@ function tiyanakParts(Batch, datu) {
   }
   return p;
 }
-// a tikbalang: a horse's head and hooves on a tall, strong body dressed in vines and ferns; the king is darker, with three golden hairs in his mane
-function tikbalangParts(Batch, king) {
-  const SK = king ? '#4b4849' : '#625f62', HI = king ? '#625e5e' : '#79757a', LO = king ? '#353233' : '#4a474b', MANE = king ? '#1c191b' : '#2b2729', HOOF = '#6a5342', VINE = '#6b4429', MOSS = '#6f9436', FERN = '#8db545', B = () => new Batch(), p = {};
+// the head of a horse: neck, skull and a long muzzle; a king has three golden hairs in his mane
+function horseHead(head, SK, HI, LO, MANE, king) {
   const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz);
-  const body = B().ball(SK, .15, 0, .76, 0, .85, 1.12, .9).ball(SK, .135, 0, .9, 0, 1.15, 1.08, .82).ball(SK, .2, 0, 1.08, -.01, .9, 1.22, .78).ball(SK, .1, 0, 1.24, -.01, 1.2);
-  for (const x of [-1, 1]) {
-    body.ball(HI, .105, x * .095, 1.115, .085, .72, 1.05, .75).ball(SK, .1, x * .13, 1.2, -.02, .75, 1.3, .9).ball(LO, .1, x * .13, 1.02, -.07, 1.4, .8, .7); // chest, shoulders, back
-    for (let i = 0; i < 3; i++) body.ball(HI, .046, x * .043, .99 - i * .068, .118 - i * .004, .78, .95, .6);
-    for (let i = 0; i < 7; i++) body.ball(i % 2 ? MOSS : FERN, .05 - (i % 3) * .008, x * (.12 + i * .03), 1.255 - i * .011, .03 - (i % 3) * .045, .6); // moss on the shoulders
-    for (let i = 0; i < 7; i++) spike(body, i % 2 ? MOSS : FERN, .03, .13, x * (.16 + i * .024), 1.235 - i * .012, .09 - (i % 4) * .055, .5 - (i % 4) * .3, 0, -x * (1.7 + (i % 3) * .3), .012);
-  }
-  for (let i = -8; i <= 8; i++) { const k = i / 8; body.ball(VINE, .017, k * .25, 1.09 + k * k * .13, .175 - k * k * .13, 1); if (i % 2) spike(body, FERN, .018, .07, k * .25, 1.07 + k * k * .13, .18 - k * k * .13, 2.8, 0, k * 2, .01); }
-  for (let k = 0; k < 2; k++) for (let i = 0; i < 20; i++) { const a = i * .3142; body.ball(k ? '#7f5636' : VINE, .021, Math.sin(a) * .168, .8 + k * .03 + Math.sin(a * 2 + k * 2) * .014, Math.cos(a) * .142, 1); }
-  for (let i = 0; i < 44; i++) { const a = i * .2856 + (i > 21 ? .14 : 0), low = i > 21, h = low ? .3 : .19, q = low ? 1 : 1.06; spike(body, low ? (i % 2 ? '#5b4a2c' : MOSS) : i % 2 ? MOSS : FERN, low ? .058 : .045, h, Math.sin(a) * .175 * q, .79 - h * .42, Math.cos(a) * .15 * q, 3.14 - Math.cos(a) * .32, 0, Math.sin(a) * .32, .014); } // fern skirt
-  p.body = [body, 0, 0, 0];
-  // head: neck, skull and a long muzzle
-  const head = B(); for (let i = 0; i < 6; i++) head.ball(SK, .125 - i * .008, 0, i * .052, i * .014, 1, .85, 1.12);
+  for (let i = 0; i < 6; i++) head.ball(SK, .125 - i * .008, 0, i * .052, i * .014, 1, .85, 1.12);
   head.ball(SK, .1, 0, .345, .11, 1, .82, 1.05).ball(HI, .075, 0, .3, .16, 1, .95, 1.1); for (let i = 0; i < 6; i++) head.ball(i > 3 ? HI : SK, .074 - i * .0035, 0, .315 - i * .027, .17 + i * .037, 1, .8, 1); head.ball(LO, .058, 0, .16, .335, .7, .95, 1).ball(HI, .056, 0, .19, .375, .85, 1, .75);
   for (const x of [-1, 1]) {
     head.ball(LO, .036, x * .068, .365, .165, .6, .7, 1.2).ball('#ffb62e', .022, x * .078, .345, .172, .85, .8, 1.15).ball('#fff2b0', .009, x * .092, .349, .18, 1).ball('#120e12', .015, x * .033, .2, .408, 1.2, .8, .7).ball('#a85a3c', .008, x * .034, .203, .418);
@@ -204,7 +191,69 @@ function tikbalangParts(Batch, king) {
   }
   for (let i = -2; i <= 2; i++) spike(head, MANE, .022, .13, i * .02, .395, .155, 2.5, 0, i * .2, .012); // forelock
   if (king) for (let i = -1; i <= 1; i++) spike(head, '#ffd23f', .026, .46, i * .075, .1 - Math.abs(i) * .04, -.225, -2.75, 0, -i * .3, .02);
+  return head;
+}
+// King Tikbalang: a broad black horse-man in golden armour, a skirt of leaves and a torn cape
+function kingTikbalangParts(Batch) {
+  const SK = '#47474a', HI = '#5f5f65', LO = '#303033', MANE = '#17151a', HOOF = '#5d5048', GREEN = ['#7cbf38', '#5b972c', '#9fd64c'], ROPE = '#6e4630', HIDE = '#775238', HIDE2 = '#553a29', BLACK = '#26242a', B = () => new Batch(), p = {};
+  const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz), rope = (b, c, pts, fat, n = 10) => b.add(tube(pts, fat, n), c, 0, 0, 0);
+  const curl = (b, c, x, y, z, s, side, fat) => rope(b, c, Array.from({ length: 12 }, (_, i) => { const a = i * .62, r = s * (1 - i / 13); return [x + side * Math.cos(a) * r, y + Math.sin(a) * r, z]; }), fat, 18);
+  // hips, a hard belly and a great chest
+  const body = B().ball(SK, .15, 0, .77, 0, .95, 1.1, .9).ball(SK, .14, 0, .9, 0, 1.1, 1.14, .84).ball(SK, .205, 0, 1.08, -.01, .95, 1.36, .84).ball(SK, .115, 0, 1.24, -.015, 1.15, 1.2, 1);
+  for (const x of [-1, 1]) {
+    body.ball(HI, .125, x * .112, 1.11, .088, .78, 1.08, .68).ball(SK, .115, x * .2, 1.17, -.015, .85, 1.1, .95).ball(SK, .1, x * .165, 1.02, -.03, 1.5, .8, .95).ball(LO, .1, x * .12, 1.06, -.1, 1.5, .9, .65);
+    for (let i = 0; i < 4; i++) body.ball(HI, .05 - i * .002, x * .045, 1.005 - i * .062, .123 - i * .005, .72, .95, .55); for (let i = 0; i < 3; i++) body.ball(LO, .03, x * (.13 - i * .006), .985 - i * .06, .085, .7, 1.2, .8);
+    spike(body, '#e8b83a', .018, .07, x * .12, 1.06, .172, 2.5, 0, x * .8, .008); spike(body, '#e8b83a', .018, .07, x * .175, 1.075, .15, 2.5, 0, x * 1.1, .008);
+    // the collar, and a fern curl where it meets the shoulder
+    for (let i = 0; i < 9; i++) { const q = i / 8, a = .18 + q * 1.15; body.ball(i % 2 ? GOLD : GOLD2, .037 + (i % 2) * .005, x * Math.sin(a) * .245, 1.155 + q * q * .115, Math.cos(a) * .19 + .025, .95); } rope(body, GOLD, [[x * .05, 1.185, .222], [x * .15, 1.215, .178], [x * .235, 1.3, .07], [x * .2, 1.32, -.06]], .014); rope(body, GOLD2, [[x * .05, 1.1, .228], [x * .15, 1.135, .195], [x * .245, 1.225, .09]], .012);
+    curl(body, GREEN[0], x * .235, 1.3, .1, .062, x, .019); curl(body, GREEN[2], x * .2, 1.345, .03, .045, -x, .015); for (let i = 0; i < 4; i++) spike(body, GREEN[i % 3], .034, .13, x * (.19 + i * .035), 1.3 - i * .016, .07 - i * .045, 1 - i * .5, 0, -x * (1.1 + i * .25), .012);
+  }
+  body.add(new THREE.CylinderGeometry(.088, .078, .035, 20).toNonIndexed(), GOLD2, 0, 1.125, .222, 1, 1, 1, Math.PI / 2 - .12).add(new THREE.TorusGeometry(.083, .013, 6, 24).toNonIndexed(), GOLD, 0, 1.125, .236, 1, 1, 1, -.12); curl(body, GOLD, 0, 1.125, .246, .05, 1, .011); spike(body, GOLD, .045, .09, 0, 1.02, .222, 3.1, 0, 0, .015);
+  // rope belt and two rows of long leaves
+  for (let k = 0; k < 3; k++) for (let i = 0; i < 20; i++) { const a = i * .3142 + k * .15; body.ball(k === 1 ? '#8a5c3e' : ROPE, .023, Math.sin(a) * .172, .8 + k * .026, Math.cos(a) * .147, .9); }
+  for (let i = 0; i < 46; i++) { const low = i > 21, a = i * (low ? .2618 : .2856), h = (low ? .36 : .25) + (i * .37 % 1) * .08, q = low ? 1 : 1.12; spike(body, GREEN[i % 3], low ? .062 : .055, h, Math.sin(a) * .185 * q, .8 - h * .44, Math.cos(a) * .16 * q, 3.14 - Math.cos(a) * .3, 0, Math.sin(a) * .3, .016); }
+  const tail = B().ball(MANE, .05, 0, 0, -.01); for (let i = 0; i < 9; i++) { const u = (i - 4) * .02; rope(tail, i % 3 ? MANE : LO, [[u * .5, 0, -.01], [u, -.1, -.1 - (i % 2) * .02], [u * 1.6, -.3, -.13], [u * 2.4, -.52 + (i % 3) * .05, -.08]], .022 - (i % 2) * .004, 7); } p.tail = [tail, 0, .8, -.13];
+  // the torn cape
+  const sheet = f => { const nu = 22, nv = 6, pos = [], q = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d), P = (u, v) => f(u / nu * 2 - 1, v / nv); for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { if (j === nv - 1 && i % 5 === 2) continue; q(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
+  const cape = d => (u, v) => { const a = u * 1.25, r = .2 + d + v * .13 + Math.sin(u * 12) * .016 * v, hem = v > .99 ? Math.abs(Math.sin(u * 8.3)) * .17 - .05 : 0; return [Math.sin(a) * r * (1.28 + v * .28), 1.26 - v * .95 + hem, -Math.cos(a) * r - .02 - v * .07]; };
+  body.add(sheet((u, v) => cape(0)(-u, v)), HIDE, 0, 0, 0).add(sheet(cape(-.012)), HIDE2, 0, 0, 0);
+  p.body = [body, 0, 0, 0];
+  // the head, crowned
+  const head = horseHead(B(), SK, HI, LO, MANE, true); for (const x of [-1, 1]) { head.ball(GOLD2, .037, x * .07, .347, .172, .72, .6, 1.25).ball('#ff8a1e', .032, x * .078, .346, .176, .74, .6, 1.2).ball('#fff0b0', .018, x * .09, .347, .184, .7, .6, 1.3); rope(head, SK, [[x * .03, .385, .215], [x * .085, .385, .2], [x * .1, .365, .13]], .016, 6); }
+  const band = new THREE.LatheGeometry([[.112, 0], [.136, 0], [.142, .01], [.134, .024], [.138, .06], [.146, .07], [.136, .08], [.112, .08], [.112, 0]].map(q => new THREE.Vector2(...q)), 24).toNonIndexed(); head.add(band, GOLD2, 0, .405, .075, 1, 1, 1, -.1);
+  for (let i = 0; i < 9; i++) { const a = i * .698, x = Math.sin(a), z = Math.cos(a), h = i ? i % 2 ? .13 : .18 : .23, y = .48 - z * -.014; spike(head, GOLD, .058, h, x * .14, y + h / 2, z * .14 + .07, z * .16 - .1, a, -x * .16, .022); head.ball(i % 2 ? '#ff8a1e' : '#6fbf3a', .018, x * .14, .445 + z * .014, z * .14 + .072); }
   p.head = [head, 0, 1.24, .02];
+  for (const x of [-1, 1]) {
+    // thick arms; the shoulder guards flare outwards
+    const arm = B().ball(SK, .108, 0, 0, 0, 1.05).ball(HI, .084, x * .01, -.13, .014, 1.55).ball(SK, .062, 0, -.25, 0).ball(SK, .068, 0, -.34, .008, 1.65).ball(LO, .056, 0, -.49, .014, 1.15, .8, 1.1);
+    const plate = (r0, r1, l, u, c) => arm.add(new THREE.CylinderGeometry(r0, r1, l, 8).toNonIndexed(), c, x * u, .055, 0, 1, 1, 1.05, 0, 0, x * 1.72); plate(.155, .115, .19, .045, GOLD); plate(.165, .165, .028, .14, GOLD2); plate(.124, .124, .026, -.05, GOLD2); for (let i = 0; i < 3; i++) arm.ball(GOLD2, .02, x * (-.005 + i * .05), .185 + i * .012, .03, 1); spike(arm, GOLD, .05, .15, x * .17, .2, 0, 0, 0, -x * .7, .04);
+    arm.cyl(BLACK, .068, .058, .2, 0, -.44, .006, 10); for (const y of [-.25, -.43]) arm.add(new THREE.TorusGeometry(y < -.4 ? .06 : .066, .015, 6, 14).toNonIndexed(), GOLD, 0, y, .006, 1, 1, 1, Math.PI / 2); curl(arm, GOLD, x * .075, -.43, .03, .032, x, .009);
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, y = -.28 - i * .015; spike(arm, i % 3 ? GREEN[i % 3] : GOLD, .019, .1, Math.sin(a) * .09, y, Math.cos(a) * .09, 1.3 * Math.cos(a), 0, -1.3 * Math.sin(a), .011); }
+    for (let i = 0; i < 4; i++) { arm.ball(LO, .021, (i - 1.5) * .023, -.545, .03, 1.6); spike(arm, '#14121a', .015, .06, (i - 1.5) * .026, -.592, .035, 2.95); } arm.ball(LO, .02, -x * .055, -.51, .05, 1.5);
+    p[x < 0 ? 'armR' : 'armL'] = [arm, x * .315, 1.165, 0];
+    p[x < 0 ? 'legR' : 'legL'] = [B().ball(SK, .122, 0, -.07, 0, 1.35).ball(HI, .1, x * .01, -.17, .028, 1.6).ball(SK, .068, 0, -.3, .045, 1.05), x * .115, .74, 0];
+    const shin = B().add(tube([[0, 0, .01], [0, -.1, -.045], [0, -.18, -.08]], .06, 8), SK, 0, 0, 0).ball(HI, .058, 0, -.18, -.08).add(tube([[0, -.18, -.08], [0, -.28, -.05], [0, -.375, -.02]], .046, 8), SK, 0, 0, 0).ball(SK, .056, 0, -.36, -.018).cyl(HOOF, .056, .08, .075, 0, -.44, .004, 10).cyl('#3b322e', .08, .083, .018, 0, -.445, .004, 10);
+    for (let i = 0; i < 11; i++) { const a = i * .571; spike(shin, i % 3 ? MANE : LO, .026, .1, Math.sin(a) * .056, -.385, Math.cos(a) * .056 - .016, 3.14 - Math.cos(a) * .45, 0, Math.sin(a) * .45, .014); } p[x < 0 ? 'shinR' : 'shinL'] = [shin, 0, -.3, .045];
+  }
+  return p;
+}
+// a tikbalang: a horse's head and hooves on a tall, strong body dressed in vines and ferns
+function tikbalangParts(Batch, king) {
+  if (king) return kingTikbalangParts(Batch);
+  const SK = '#625f62', HI = '#79757a', LO = '#4a474b', MANE = '#2b2729', HOOF = '#6a5342', VINE = '#6b4429', MOSS = '#6f9436', FERN = '#8db545', B = () => new Batch(), p = {};
+  const spike = (b, c, w, h, x, y, z, rx = 0, ry = 0, rz = 0, flat = w) => b.add(SPIKE, c, x, y, z, w, h, flat, rx, ry, rz);
+  const body = B().ball(SK, .15, 0, .76, 0, .85, 1.12, .9).ball(SK, .135, 0, .9, 0, 1.15, 1.08, .82).ball(SK, .2, 0, 1.08, -.01, .9, 1.22, .78).ball(SK, .1, 0, 1.24, -.01, 1.2);
+  for (const x of [-1, 1]) {
+    body.ball(HI, .105, x * .095, 1.115, .085, .72, 1.05, .75).ball(SK, .1, x * .13, 1.2, -.02, .75, 1.3, .9).ball(LO, .1, x * .13, 1.02, -.07, 1.4, .8, .7); // chest, shoulders, back
+    for (let i = 0; i < 3; i++) body.ball(HI, .046, x * .043, .99 - i * .068, .118 - i * .004, .78, .95, .6);
+    for (let i = 0; i < 7; i++) body.ball(i % 2 ? MOSS : FERN, .05 - (i % 3) * .008, x * (.12 + i * .03), 1.255 - i * .011, .03 - (i % 3) * .045, .6); // moss on the shoulders
+    for (let i = 0; i < 7; i++) spike(body, i % 2 ? MOSS : FERN, .03, .13, x * (.16 + i * .024), 1.235 - i * .012, .09 - (i % 4) * .055, .5 - (i % 4) * .3, 0, -x * (1.7 + (i % 3) * .3), .012);
+  }
+  for (let i = -8; i <= 8; i++) { const k = i / 8; body.ball(VINE, .017, k * .25, 1.09 + k * k * .13, .175 - k * k * .13, 1); if (i % 2) spike(body, FERN, .018, .07, k * .25, 1.07 + k * k * .13, .18 - k * k * .13, 2.8, 0, k * 2, .01); }
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 20; i++) { const a = i * .3142; body.ball(k ? '#7f5636' : VINE, .021, Math.sin(a) * .168, .8 + k * .03 + Math.sin(a * 2 + k * 2) * .014, Math.cos(a) * .142, 1); }
+  for (let i = 0; i < 44; i++) { const a = i * .2856 + (i > 21 ? .14 : 0), low = i > 21, h = low ? .3 : .19, q = low ? 1 : 1.06; spike(body, low ? (i % 2 ? '#5b4a2c' : MOSS) : i % 2 ? MOSS : FERN, low ? .058 : .045, h, Math.sin(a) * .175 * q, .79 - h * .42, Math.cos(a) * .15 * q, 3.14 - Math.cos(a) * .32, 0, Math.sin(a) * .32, .014); } // fern skirt
+  p.body = [body, 0, 0, 0];
+  p.head = [horseHead(B(), SK, HI, LO, MANE), 0, 1.24, .02];
   for (const x of [-1, 1]) {
     const arm = B().ball(SK, .092, 0, 0, 0, 1.08).ball(HI, .068, x * .008, -.13, .012, 1.7).ball(SK, .052, 0, -.245, 0).ball(SK, .06, 0, -.34, .008, 1.75, 1, 1.05).ball(LO, .05, 0, -.475, .012, 1.15, .75, 1.1);
     for (let i = 0; i < 4; i++) { arm.ball(LO, .018, (i - 1.5) * .02, -.525, .03, 1.5); spike(arm, '#1b1820', .014, .06, (i - 1.5) * .024, -.57, .035, 2.95); } spike(arm, '#1b1820', .014, .055, -x * .045, -.5, .05, 2.4);
@@ -214,11 +263,6 @@ function tikbalangParts(Batch, king) {
     const shin = B().add(tube([[0, 0, .01], [0, -.1, -.045], [0, -.18, -.085]], .05, 8), SK, 0, 0, 0).ball(HI, .05, 0, -.18, -.085).add(tube([[0, -.18, -.085], [0, -.28, -.055], [0, -.375, -.02]], .036, 8), SK, 0, 0, 0).ball(SK, .046, 0, -.365, -.018).cyl(HOOF, .046, .068, .07, 0, -.44, 0, 9);
     for (let i = 0; i < 7; i++) { const a = i * .898; spike(shin, MANE, .02, .08, Math.sin(a) * .045, -.38, Math.cos(a) * .045 - .02, 3.14 - Math.cos(a) * .4, 0, Math.sin(a) * .4, .012); }
     p[x < 0 ? 'shinR' : 'shinL'] = [shin, 0, -.3, .045];
-  }
-  if (king) { // the king's finery: a crown, a gold collar and shoulder guards, bands on wrists and ankles, and a cloak of fern leaves
-    crown(head, .115, 0, .415, .1, 7, .13, '#ff7a2e'); for (let i = 0; i < 22; i++) { const a = i * .2856; body.ball(i % 2 ? GOLD : GOLD2, .03, Math.sin(a) * .19, 1.2 + Math.cos(a) * -.045, Math.cos(a) * .15 + .01, 1.5); } body.ball(GOLD, .06, 0, 1.12, .185, 1.25, 1, .5).ball('#ff7a2e', .04, 0, 1.12, .205, 1.25, 1, .6);
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 11; i++) { const q = i / 10 * 2 - 1, h = k ? .5 : .88 - Math.abs(q) * .16; spike(body, (i + k) % 2 ? MOSS : k ? FERN : '#4f7a2c', .085, h, q * .33, 1.22 - h * .47, -.17 - (1 - q * q) * .06 - h * .13 - k * .03, 3.42, 0, -q * .22, .018); }
-    for (const x of ['L', 'R']) { const d = x === 'L' ? 1 : -1, arm = p['arm' + x][0], shin = p['shin' + x][0]; arm.ball(GOLD2, .108, d * .02, .03, 0, .8).ball(GOLD, .06, d * .06, .07, 0, .8); for (let i = 0; i < 3; i++) spike(arm, GOLD, .03, .17, d * (.07 + i * .02), .13 - i * .05, (i - 1) * .04, 0, 0, -d * (.5 + i * .4)); crown(arm, .062, 0, -.41, .01, 6, .04, '#ff7a2e'); crown(shin, .05, 0, -.3, -.045, 5, .04, '#ff7a2e'); }
   }
   const tail = B(); for (let i = 0; i < 16; i++) { const j = i % 4 - 1.5; spike(tail, MANE, .036, .3 + (i % 3) * .07, j * .02, -.1 - (i >> 2) * .11, -.04 - (i >> 2) * .035, 3.35 + (i % 2) * .12, 0, j * .1, .022); } tail.ball(MANE, .05, 0, 0, -.01, 1); p.tail = [tail, 0, .8, -.13];
   return p;

@@ -201,6 +201,7 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `quests.js`: the festival quests and their rules, without any drawing
 - `fiesta.js`: the boards, parols and baskets, and the quest window
 - `lair.js`: Hikbi Thicket, the lair of King Tiyanak: the stone floor, the hollow balete tree and the misty light
+- `grove.js`: Balete Grove, the home of King Tikbalang: the golden signs, the carved stones and the root throne
 - `map.js`: the large map window, and the signs both maps share
 - `portraits.js`: small pictures of 3D models for the bag and the shops
 - `loot.js`: pesos, weapons and picking them up
