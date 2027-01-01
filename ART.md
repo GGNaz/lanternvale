@@ -34,6 +34,12 @@ Bright red names and crowns belong to monsters. Yellow is for buttons and reward
 - Villagers come from the wardrobe in `folk.js`: hair, hat and clothes are mixed by name. Add new clothes there so everyone can wear them.
 - Each playable class needs its own outline from behind: broad shoulder plates, long hair with a quiver and bow, or a tall hat.
 
+## Weapons
+
+- Six rarities, each with its own colour: Common grey, Uncommon green, Rare blue, Epic violet, Legendary gold, Mythical crimson. `RARITY` in `arms.js` holds them.
+- A new weapon is one more function in `SWORDS`, `BOWS` or `STAVES` in `arms.js`. The higher the rarity, the bolder the outline and the more it glows; Common never glows.
+- Limits: 9,000 triangles and eight draws with everything on. Movement happens in shaders, never by changing geometry each frame.
+
 ## Monsters
 
 - Build with `Batch` in `monsters.js`, using separate parts for every joint that moves. Parts use only the shapes `Batch` offers plus shared custom ones, so the simpler distant model comes for free.

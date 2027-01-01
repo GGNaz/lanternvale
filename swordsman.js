@@ -115,9 +115,6 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   // ── the longsword rests in a leather loop at the left hip until it is needed; +y runs from the grip to the tip
   const hip = grp(hips, .27, .1, .1), blade = new THREE.Group(); hip.rotation.set(-2.3, 0, -.12); hip.add(blade);
   part(hip, soft(.085, .15, .045), DARK, 0, .29, 0); part(hip, soft(.092, .02, .052), GOLD, 0, .355, 0); part(hip, soft(.092, .02, .052), GOLD, 0, .225, 0);
-  part(blade, new THREE.CylinderGeometry(.018, .02, .25, 12), HIDE, 0, .0, 0); for (let i = 0; i < 7; i++) part(blade, ring(.0195, .005), DARK, 0, -.1 + i * .034, 0, PI / 2, .16);
-  part(blade, soft(.052, .052, .034), GOLD, 0, -.152, 0, 0, 0, .785); part(blade, soft(.19, .028, .034), GOLD, 0, .146, 0); part(blade, soft(.05, .05, .044), GOLD, 0, .146, 0, 0, 0, .785); for (const s of [-1, 1]) part(blade, soft(.034, .046, .038), GOLD, s * .097, .152, 0, 0, 0, s * -.3);
   const long = (w, d, tip) => plate([[-w, .165], [w, .165], [w * .82, .9], [0, tip], [-w * .82, .9]], d, .005);
-  part(blade, long(.026, .006, 1.02), STEEL); part(blade, new THREE.BoxGeometry(.012, .56, .019), IRON, 0, .46, 0);
   return { head, mood, skirts, A, L, hip, blade, shine: long(.036, .016, 1.05) };
 }

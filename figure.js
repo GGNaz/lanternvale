@@ -8,7 +8,7 @@ const HAIRS = new Set(), CLOTHS = new Set(), METALS = new Set(['#ffc53d', '#dce6
 const learn = l => { for (const [set, list] of [[HAIRS, l.fur], [CLOTHS, l.cloth], [METALS, l.metal], [SKINS, [l.skin]]]) for (const c of list ?? []) if (c) set.add(c); };
 const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.has(c) ? .62 : .85, side: CLOTHS.has(c) ? THREE.DoubleSide : THREE.FrontSide },
   { mode: 'part', kind: HAIRS.has(c) ? KIND.wood : METALS.has(c) ? KIND.metal : 0, strength: SKINS.has(c) ? .3 : HAIRS.has(c) ? 1 : .8 });
-const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
+export const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
 ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normalize(normal)*.0055;'); };
 
 export const v3 = p => new THREE.Vector3(...p);

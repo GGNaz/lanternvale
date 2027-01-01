@@ -1,5 +1,6 @@
 // The ten companion pets: soft round bodies with big eyes, in separate parts for every joint that moves. They face +z.
 import * as THREE from 'three';
+import { snapshots } from './portraits.js';
 
 const loose = g => { const n = g.index ? g.toNonIndexed() : g; n.userData = {}; return n; };
 const ROUND = loose(new THREE.SphereGeometry(1, 18, 13)), MID = loose(new THREE.SphereGeometry(1, 12, 9)), DOT = loose(new THREE.SphereGeometry(1, 8, 6)), SPIKE = loose(new THREE.ConeGeometry(1, 1, 7)), HOOP = loose(new THREE.TorusGeometry(1, .16, 6, 22));
@@ -169,16 +170,10 @@ export function makePetModels({ Batch, painted }) {
     }
     return { root, move };
   }
-  // pictures for the shop cards, drawn by the game's own renderer in the corner of its canvas; the next frame paints over it
-  function pictures(renderer, ids, px = 220) {
-    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .1, 20), sun = new THREE.DirectionalLight('#fff0d2', 3), out = {}, size = Math.min(px, renderer.domElement.width, renderer.domElement.height), ratio = renderer.getPixelRatio(), old = renderer.getViewport(new THREE.Vector4());
-    sun.position.set(-1.5, 3, 3); scene.add(sun, new THREE.HemisphereLight('#cfe6ff', '#6f8a4a', 1.5)); renderer.setViewport(0, 0, size / ratio, size / ratio);
-    for (const id of ids) {
-      const pet = still(id), box = new THREE.Box3().setFromObject(pet.children[0]), mid = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, a = id === 'butanding' ? .75 : .42; scene.background = new THREE.Color({ bawang: '#4a3526', calf: '#23405a', firefly: '#16233f', agila: '#2b4c74', butanding: '#1d5f7e' }[id] ?? '#1f4a35');
-      camera.position.set(mid.x + Math.sin(a) * r * 3.9, mid.y + r * .7, mid.z + Math.cos(a) * r * 3.9); camera.lookAt(mid); scene.add(pet); renderer.render(scene, camera); scene.remove(pet);
-      const c = document.createElement('canvas'); c.width = c.height = size; c.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - size, size, size, 0, 0, size, size); out[id] = c.toDataURL('image/webp', .9);
-    }
-    renderer.setViewport(old); return out;
-  }
+  // pictures for the shop cards
+  const pictures = (renderer, ids) => snapshots(renderer, ids.map(id => {
+    const object = still(id), box = new THREE.Box3().setFromObject(object.children[0]), m = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2, a = id === 'butanding' ? .75 : .42;
+    return { id, object, back: { bawang: '#4a3526', calf: '#23405a', firefly: '#16233f', agila: '#2b4c74', butanding: '#1d5f7e' }[id] ?? '#1f4a35', at: m.toArray(), from: [m.x + Math.sin(a) * r * 3.9, m.y + r * .7, m.z + Math.cos(a) * r * 3.9] };
+  }));
   return { still, live, pictures };
 }

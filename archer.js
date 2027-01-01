@@ -79,12 +79,6 @@ export function makeArcher({ grp, part, turned: smooth, lock, join, soft, S: bal
 
   // ── the bow: +z is the way it shoots; the string is redrawn every frame
   const bow = new THREE.Group(), v = p => new THREE.Vector3(...p), TIP = [0, .66, -.13]; A[1][2].add(bow); bow.position.set(0, -.012, .0);
-  for (const s of [-1, 1]) {
-    part(bow, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, s * .1, .012], [0, s * .26, -.045], [0, s * .44, -.15], [0, s * .57, -.185], [0, s * .66, -.13], [.0, s * .7, -.07]].map(v)), 26, .0165, 7), WOOD);
-    part(bow, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.018, s * .08, .01], [-.02, s * .16, .01], [.02, s * .25, -.03], [-.02, s * .34, -.08], [.018, s * .43, -.14], [-.01, s * .52, -.17]].map(v)), 26, .006, 5), LEAF);
-    part(bow, join([[.12, .05], [.24, -.02], [.35, -.075], [.47, -.15], [.6, -.165]].map(([y, z], i) => leaf(.1 - i * .006, .5, i % 2 ? 1.2 : -1.2, 0, s * y, z, s > 0 ? 0 : PI))), LEAF2); bloom(bow, 0, s * .2, .01, .026); for (const y of [.055, .075]) part(bow, ring(.019, .005), GOLD, 0, s * y, .006, PI / 2);
-  }
-  part(bow, new THREE.CylinderGeometry(.021, .021, .1, 10), HIDE, 0, 0, .003);
   const light = new THREE.MeshBasicMaterial({ color: '#dcffa6' }), cord = [-1, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, 1, 5), light); bow.add(m); return m; });
   const dart = new THREE.Mesh(new THREE.LatheGeometry([[.001, 0], [.006, .01], [.006, .6], [.024, .61], [.001, .7]].map(p => new THREE.Vector2(...p)), 6).rotateX(PI / 2), light); bow.add(dart); const mark = new THREE.Vector3(), from = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   // nock: how far behind the grip the middle of the string is

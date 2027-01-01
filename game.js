@@ -8,6 +8,7 @@ import { sound } from './sound.js';
 import { makeTutorial } from './tutorial.js';
 import { makeLoot, ITEMS, SLOTS, PRIZES, itemName } from './loot.js';
 import { makeBag } from './bag.js';
+import { makeArmory } from './arms.js';
 import { buildShop } from './shop.js';
 import { PETS, petsFrom, makeFollower } from './pets.js';
 import { makePetModels } from './petmodels.js';
@@ -609,7 +610,7 @@ const CLASSES = {
   wizard: { title: 'Wizard', skills: SPELLS, hp: 85, grow: 10, mana: 9 },
   archer: { title: 'Archer', skills: SHOTS, hp: 90, grow: 11, mana: 9, nimble: .75 },
 };
-const heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword');
+const armory = makeArmory({ Batch, sky: () => scene.environment, time, rich: () => level !== 'low' }), heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword', armory);
 const folk = [
   [6.6, 94, 1.2, { hair: '#3c2a21', top: '#d9512f', trim: '#fff0cf', hat: 'bandana', wear: ['apron'], skin: '#e8b083' }], [-6.4, 63.6, -1.2, { hair: '#4a3020', top: '#6f8f4e', trim: '#ffd873', hat: 'salakot', wear: ['vest'], skin: '#c98d62' }],
   [22, 54.5, .2, { hair: '#8b8d98', top: '#8d5a97', trim: '#f0dcb4', cut: 'bun', wear: ['skirt', 'shawl'] }], [9, 49.5, 2.4, { hair: '#26201f', top: '#f2b84b', trim: '#7a4e2d', cut: 'curly', wear: ['vest'], skin: '#a96c45' }],
@@ -718,7 +719,7 @@ function combat(dt) {
   if (fight.hp < maxHp() && cure) { const before = Math.ceil(fight.hp); fight.hp = Math.min(maxHp(), fight.hp + maxHp() * cure * dt); if (Math.ceil(fight.hp) !== before) showHealth(); }
 }
 // the bag and the shop; the game waits while either is open
-const bag = makeBag({ $, fight, kind: () => kind, sound, logo: shop.sign, onChange() { save(); showLoot(); }, onToggle(open) { letGo(); hud.inert = open; } });
+const bag = makeBag({ pictures: kind => armory.pictures(renderer, kind), $, fight, kind: () => kind, sound, logo: shop.sign, onChange() { save(); showLoot(); }, onToggle(open) { letGo(); hud.inert = open; } });
 const ride = makeRide({ $, jeep, me, cam, fight, world, solid: jeepBody, road: floor, sound, say: (...a) => say(...a), onPay(n) { fight.gold -= n; save(); showLoot(); sound.coin(); pop(me.p.x, me.p.y + 2.1, me.p.z, `−₱${n}`, 'gold'); }, onToggle(open) { letGo(); hud.inert = open; }, onFade(on, text) { $('fade').classList.toggle('on', on); if (text) $('fade').firstChild.textContent = text; } });
 ride.pose(driver, true);
 // companion pets: the models, the one that follows, and the board where they are bought and called
@@ -743,7 +744,7 @@ function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() *
 const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.bag[fight.held]]?.bonus ?? 0)) * (1 + buff('power')), buff('crit'));
 // the weapon in hand and the bag button
 function showLoot() {
-  const w = ITEMS[fight.bag[fight.held]]; hero.wear(w?.color, w?.bonus); setPower(); bag.draw();
+  const w = ITEMS[fight.bag[fight.held]]; hero.wear(w?.tier); setPower(); bag.draw();
 }
 function gainExp(n) {
   fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
@@ -772,10 +773,10 @@ const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const flair = makeFlourish({ scene, surface, rich: () => level === 'high', hero: () => hero.root }); // the richer skill effects of High graphics
 const spells = makeSpells({ flair, surface, blast: world.blast, scene, ground, blocked: world.inside, monsters, sound, onHit: landHit, onHeal: () => { const n = Math.round(maxHp() * .4); fight.hp = Math.min(maxHp(), fight.hp + n); showHealth(); pop(me.p.x, me.p.y + 2, me.p.z, `+${n}`, 'heal'); } });
 const arts = makeArts({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast });
-const loot = makeLoot({ scene, surface, blocked: world.inside, sound, fx: spells.fx,
+const loot = makeLoot({ armory, scene, surface, blocked: world.inside, sound, fx: spells.fx,
   onFull() { sound.fizzle(); say('Your bag is full', 2500); },
   onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+₱${n}`, 'gold'); },
-  onWeapon(id) { if (!bag.hasRoom()) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${itemName(kind, id)}! Damage +${Math.round(ITEMS[id].bonus * 100)}%` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
+  onWeapon(id) { if (!bag.hasRoom()) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${ITEMS[id].rarity}! ${itemName(kind, id)}, damage +${Math.round(ITEMS[id].bonus * 100)}%` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
 const shots = makeShots({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast || ride.riding) return;
@@ -822,7 +823,7 @@ function resize() {
   turned = touch && innerHeight > innerWidth; W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
   stage.classList.toggle('turned', turned); stage.style.width = W + 'px'; stage.style.height = H + 'px';
   stage.style.transform = turned ? `translateX(${innerWidth}px) rotate(90deg)` : '';
-  camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality * Math.min(devicePixelRatio, gfx.sharp)); renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality * Math.min(devicePixelRatio, gfx.sharp)); renderer.setSize(W, H, false); armory.high.value = renderer.domElement.height / 2;
   const css = getComputedStyle(stage), px = n => parseFloat(css.getPropertyValue(n)) || 0; ring = px('--joy') / 2; foot = px('--b');
   home = [px('--l') + Math.max(ring + 26, W * .1), H - foot - ring - 26]; if (joyId === null) setJoy(...home);
 }
@@ -906,7 +907,7 @@ addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
-  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
+  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
   Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...s?.bag ?? []], held: s?.held ?? -1, pets: [...s?.pets ?? []], pet: s?.pet ?? '', t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
@@ -1102,9 +1103,10 @@ globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (inDesert(me.p.x)) ride.waitInDesert(); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
+  renderer.compile(armory.make('sword', 5).root, camera, scene); // so the first glowing weapon does not make a phone stutter
   window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

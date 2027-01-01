@@ -1,4 +1,4 @@
-// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes, lantern staff. The swordsman is built in swordsman.js, the archer in archer.js.
+// The three heroes and how they move. The wizard is built here: pale hair, tall hat, robes. Weapons come from arms.js. The swordsman is built in swordsman.js, the archer in archer.js.
 import * as THREE from 'three';
 import { makeFigure, v3 } from './figure.js';
 import { SWORDSMAN, makeSwordsman } from './swordsman.js';
@@ -82,48 +82,39 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
   };
   const A = [arm(-1), arm(1)], L = [leg(-1), leg(1)];
 
-  // the wizard's staff: a crooked branch with a lit lantern at its head
-  const staff = new THREE.Group(); let flame;
-  {
-    A[0][2].add(staff); const wood = '#7b5230', bend = new THREE.CatmullRomCurve3([[0, -.85, 0], [.012, -.4, .008], [0, 0, 0], [-.01, .42, .008], [.015, .72, -.03], [.0, .92, .03], [0, .97, .13], [0, .9, .2]].map(v3));
-    part(staff, new THREE.TubeGeometry(bend, 40, .019, 8), wood); part(staff, S, wood, 0, .9, .2, 0, 0, 0, .026, .026, .026); for (const y of [-.12, .12]) part(staff, ring(.021, .007), GOLD, 0, y, 0, Math.PI / 2);
-    const lamp = grp(staff, 0, .72, .2); part(lamp, new THREE.CylinderGeometry(.012, .078, .05, 6), GOLD, 0, .1, 0); part(lamp, new THREE.CylinderGeometry(.06, .05, .022, 6), GOLD, 0, -.085, 0); part(lamp, ring(.02, .006), GOLD, 0, .143, 0); for (let i = 0; i < 6; i++) part(lamp, new THREE.CylinderGeometry(.005, .005, .16, 5), GOLD, Math.cos(i * 1.047) * .056, .005, Math.sin(i * 1.047) * .056);
-    flame = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ffd77a' })); flame.scale.set(.04, .06, .04); lamp.add(flame);
-    const halo = new THREE.Mesh(S, new THREE.MeshBasicMaterial({ color: '#ff9f38', transparent: true, opacity: .28, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(2.4); flame.add(halo);
-  }
-  return { head, mood, skirts, scarf, A, L, staff, flame };
+  const staff = new THREE.Group(); A[0][2].add(staff);
+  return { head, mood, skirts, scarf, A, L, staff };
 }
 
-export function makeHero(scene, type = 'sword') {
+export function makeHero(scene, type, armory) {
   const look = LOOKS[type], wizard = type === 'wizard', archer = type === 'archer';
   const kit = makeFigure(look), { root, hips, chest, S } = kit;
-  const { head, mood, skirts, scarf = [], A, L, hip, blade, shine, staff, flame, bow, string, light } = (wizard ? makeWizard : archer ? makeArcher : makeSwordsman)(kit);
+  const { head, mood, skirts, scarf = [], A, L, hip, blade, shine, staff, bow, string, light } = (wizard ? makeWizard : archer ? makeArcher : makeSwordsman)(kit);
 
   const edgeMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), glint = new THREE.Mesh(shine ?? S, edgeMat); glint.visible = false; blade?.add(glint);
 
   // the sweep of light behind each swing
-  const arcMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { u: { value: 0 }, fade: { value: 0 }, dir: { value: 1 } },
+  const arcMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { u: { value: 0 }, fade: { value: 0 }, dir: { value: 1 }, c1: { value: new THREE.Color() }, c2: { value: new THREE.Color() } },
     vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 p;uniform float u,dir,fade;void main(){float a=atan(p.x,p.y)*dir,r=length(p)/.86;float lead=mix(-1.9,1.7,u),t=(a-lead+1.9)/1.9;if(t<0.||t>1.)discard;
-      float edge=smoothstep(.75,2.,r)*smoothstep(2.35,2.2,r);float k=t*t*smoothstep(1.,.94,t)*edge*fade;gl_FragColor=vec4(mix(vec3(1.,.42,.08),vec3(1.,.8,.4),k)*1.15,min(1.,k*1.5));}` });
+    fragmentShader: `varying vec2 p;uniform float u,dir,fade;uniform vec3 c1,c2;void main(){float a=atan(p.x,p.y)*dir,r=length(p)/.86;float lead=mix(-1.9,1.7,u),t=(a-lead+1.9)/1.9;if(t<0.||t>1.)discard;
+      float edge=smoothstep(.75,2.,r)*smoothstep(2.35,2.2,r);float k=t*t*smoothstep(1.,.94,t)*edge*fade;gl_FragColor=vec4(mix(c1,c2,k)*1.15,min(1.,k*1.5));}` });
   const arc = new THREE.Mesh(new THREE.RingGeometry(.7, 2.4, 48, 1).scale(.86, .86, 1), arcMat); arc.visible = false; root.add(arc);
   kit.fuse(); scene.add(root);
 
-  let drawn = 0, blink = 2, charm = 0;
-  // a weapon from a boss or the shop is a little larger and glows in its own colour
-  const plain = [edgeMat, light, flame?.material, flame?.children[0].material].map(m => m && [m, m.color.clone()]).filter(Boolean);
-  function wear(color, bonus = 0) {
-    const size = 1 + bonus * .36; charm = color ? .16 + bonus * .45 : 0; for (const o of [blade, bow, staff]) o?.scale.setScalar(size);
-    if (!color) { for (const [m, c] of plain) m.color.copy(c); return; }
-    for (const [m] of plain) m.color.set(color);
+  let drawn = 0, blink = 2;
+  // tier: how rare the weapon in hand is, 0 to 5; see arms.js
+  let gear = null; const hand = blade ?? bow ?? staff;
+  function wear(tier = 0) {
+    if (gear?.tier === tier) return; gear?.root.removeFromParent(); gear = armory.make(type, tier); hand.add(gear.root); const [a, b] = armory.swing(tier); arcMat.uniforms.c1.value.set(a); arcMat.uniforms.c2.value.set(b); edgeMat.color.set(armory.glow(tier)); light?.color.set(armory.glow(tier));
   }
   /* swing: null, or { combo: 0|1|2, u: 0..1 }; cast: null, or { pose: 'aim'|'sky', u: 0..1 } */
   function act(swing, cast, ready, t, dt) {
+    gear?.show(t);
     if (wizard) return conjure(swing, cast, t, dt); if (bow) return shoot(swing, cast, ready, t, dt);
     const move = cast; cast = null; // sword skills reuse the swings, held or stretched
     if (move) { const u = move.u; swing = move.pose === 'slash' ? { combo: 0, u } : move.pose === 'whirl' ? { combo: 0, u: .22 + Math.min(.3, u) } : move.pose === 'dash' ? { combo: 1, u: Math.min(.5, .1 + u) } : { combo: 2, u: u < .68 ? .1 + u * .2 : Math.min(.95, .3 + (u - .68) * 2) }; }
     const want = swing || ready ? 1 : 0; if (want !== drawn) { drawn = want; (want ? A[0][2] : hip).add(blade); blade.position.set(0, 0, 0); blade.rotation.set(0, 0, 0); }
-    const k = 1 - Math.exp(-18 * dt); edgeMat.opacity += ((swing ? .55 : charm) - edgeMat.opacity) * k; glint.visible = edgeMat.opacity > .02;
+    const k = 1 - Math.exp(-18 * dt); edgeMat.opacity += ((swing ? .55 : 0) - edgeMat.opacity) * k; glint.visible = edgeMat.opacity > .02;
     if (drawn) blade.rotation.x += ((swing ? 2.75 : 1.85) - blade.rotation.x) * k;
     arc.visible = !!swing;
     if (swing) {
@@ -152,7 +143,7 @@ export function makeHero(scene, type = 'sword') {
     lift += ((cast ? (cast.pose === 'sky' ? 1.25 : .5) : swing ? (wind * .35 + hit * .75) * out : 0) - lift) * c; lean += ((swing ? (-.45 * wind + 1.5 * hit) * out : cast ? -.12 : .06) - lean) * c;
     a.rotation.set(-.42 - lift, 0, -.38); b.rotation.x = -.55 + lift * .3; staff.rotation.set(-(hips.rotation.x + chest.rotation.x + a.rotation.x + b.rotation.x + h.rotation.x) + lean, -1.1 * (1 - Math.min(1, Math.abs(lean))), .38);
     const l = L.map(q => q[0].rotation.x); skirts[0].rotation.x = Math.min(0, ...l) * .72; skirts[1].rotation.x = Math.max(0, ...l) * .72;
-    const f = 1 + Math.sin(t * 11) * .07 + (swing || cast ? .6 : 0); flame.scale.set(.04 * f, .06 * f, .04 * f);
+    const f = 1 + Math.sin(t * 11) * .07 + (swing || cast ? .6 : 0); gear?.core?.scale.setScalar(f);
     express(swing || cast, t, dt);
   }
   // the archer: both hands are placed on the bow and the string, and the arms bend to reach them

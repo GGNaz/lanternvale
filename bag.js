@@ -2,18 +2,14 @@
 import { ITEMS, SLOTS, STOCK, itemName, sellPrice } from './loot.js';
 
 const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc531" stroke="#6b3f0c" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="#ffe28a" stroke="#b87514" stroke-width="1.5"/></svg>';
-const SHAPES = { // weapon pictures, tinted with the colour of the weapon
-  sword: c => `<g transform="rotate(45 24 24)"><path d="M24 1l5 8v22H19V9z" fill="${c}" stroke="#23150f" stroke-width="2" stroke-linejoin="round"/><path d="M24 6v25" stroke="#fff" stroke-opacity=".7" stroke-width="2"/><path d="M14 31h20v4H14z" fill="#ffd36b" stroke="#23150f" stroke-width="2" stroke-linejoin="round"/><path d="M22 35h4v10h-4z" fill="#8a5a34" stroke="#23150f" stroke-width="2"/></g>`,
-  archer: c => `<g fill="none" stroke-linecap="round"><path d="M12 5c22 2 30 16 31 31" stroke="#23150f" stroke-width="8"/><path d="M12 5c22 2 30 16 31 31" stroke="${c}" stroke-width="4.500"/><path d="M12 5l31 31" stroke="#fff3cf" stroke-width="1.800"/><path d="M8 40l24-24M32 16l-9 2M32 16l-2 9" stroke="#23150f" stroke-width="5"/><path d="M8 40l24-24M32 16l-9 2M32 16l-2 9" stroke="#fff3cf" stroke-width="2.200"/></g>`,
-  wizard: c => `<path d="M8 43L29 19" stroke="#23150f" stroke-width="8" stroke-linecap="round"/><path d="M8 43L29 19" stroke="#a8703f" stroke-width="4" stroke-linecap="round"/><path d="M33 3l9 8-3 12-11 2-6-10z" fill="${c}" stroke="#23150f" stroke-width="2.200" stroke-linejoin="round"/><path d="M33 3l-2 13 8 7M31 16l-9-1" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.600"/>`,
-};
-const picture = (kind, id) => `<svg viewBox="0 0 48 48" aria-hidden="true">${SHAPES[kind](ITEMS[id].color)}</svg>`, percent = id => `+${Math.round(ITEMS[id].bonus * 100)}%`, money = n => n.toLocaleString('en-US');
+const percent = id => `+${Math.round(ITEMS[id].bonus * 100)}%`, money = n => n.toLocaleString('en-US');
 const short = n => n < 100000 ? money(n) : n < 1e6 ? Math.floor(n / 1000) + 'k' : (n / 1e6).toFixed(1) + 'M';
 
 // fight.bag: ids of the weapons carried; fight.held: which of them is in hand, or -1; fight.gold: pesos, counted outside the bag (the old name keeps earlier saves working)
-export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
+export function makeBag({ pictures, $, fight, kind, sound, onChange, onToggle, logo }) {
   const panel = $('panel'), used = () => fight.bag.length; let mode = '', pick = -1, sure = false, back = null;
   $('shopLogo').append(logo);
+  const picture = (kind, id) => `<img src="${pictures(kind)[ITEMS[id].tier]}" alt="">`, tag = id => `<i class="tier" style="--glow:${ITEMS[id].color}">${ITEMS[id].rarity}</i>`;
   const best = () => ITEMS[fight.bag[fight.held]]?.bonus ?? 0;
   function take(id) { // the caller has checked that there is room; a stronger weapon goes straight into the hand
     const better = ITEMS[id].bonus > best(); fight.bag.push(id); if (better) fight.held = fight.bag.length - 1; onChange(); draw(); return better;
@@ -24,11 +20,11 @@ export function makeBag({ $, fight, kind, sound, onChange, onToggle, logo }) {
     const n = used(), full = n >= SLOTS; $('coins').textContent = '₱' + short(fight.gold); $('bagCount').textContent = `${n}/${SLOTS}`; $('bag').classList.toggle('full', full); $('bag').setAttribute('aria-label', `Bag, ${n} of ${SLOTS} slots used`);
     if (!mode) return; const shop = mode === 'shop', k = kind(); panel.classList.toggle('shop', shop); $('panelTitle').textContent = shop ? '7 Evelyn' : 'Bag'; $('goods').hidden = !shop; $('panelCount').textContent = `${n} of ${SLOTS} slots`; $('purse').hidden = !shop; $('purse').innerHTML = COIN + `<b>₱${money(fight.gold)}</b>`;
     const cells = [];
-    fight.bag.forEach((id, i) => cells.push(`<button type="button" class="slot${i === fight.held ? ' held' : ''}" data-i="${i}" aria-pressed="${i === pick}" aria-label="${itemName(k, id)}, damage ${percent(id)}${i === fight.held ? ', in use' : ''}" style="--glow:${ITEMS[id].color}">${picture(k, id)}<small>${percent(id)}</small></button>`));
+    fight.bag.forEach((id, i) => cells.push(`<button type="button" class="slot tier${ITEMS[id].tier}${i === fight.held ? ' held' : ''}" data-i="${i}" aria-pressed="${i === pick}" aria-label="${itemName(k, id)}, ${ITEMS[id].rarity}, damage ${percent(id)}${i === fight.held ? ', in use' : ''}" style="--glow:${ITEMS[id].color}">${picture(k, id)}<small>${percent(id)}</small></button>`));
     while (cells.length < SLOTS) cells.push('<div class="slot"></div>'); $('slots').innerHTML = cells.join('');
-    const id = fight.bag[pick], on = pick === fight.held; $('itemName').textContent = id ? itemName(k, id) : fight.bag.length ? 'Choose a weapon' : 'No weapons yet'; $('itemText').textContent = id ? `Damage ${percent(id)}${on ? ' · in use' : ''}` : fight.bag.length ? 'Select one to use it' + (shop ? ' or sell it.' : ' or throw it away.') : shop ? 'Buy one here, or win one from a boss.' : 'Win them from bosses or buy them at 7 Evelyn.';
+    const id = fight.bag[pick], on = pick === fight.held; $('itemName').textContent = id ? itemName(k, id) : fight.bag.length ? 'Choose a weapon' : 'No weapons yet'; $('itemText').innerHTML = id ? `${tag(id)} Damage ${percent(id)}${on ? ' · in use' : ''}` : fight.bag.length ? 'Select one to use it' + (shop ? ' or sell it.' : ' or throw it away.') : shop ? 'Buy one here, or win one from a boss.' : 'Win them from bosses or buy them at 7 Evelyn.';
     $('use').hidden = !id; $('use').textContent = on ? 'Put away' : 'Use'; $('part').hidden = !id; $('part').textContent = id && shop ? `Sell for ₱${money(sellPrice(id))}` : sure ? 'Really throw away?' : 'Throw away'; $('part').classList.toggle('sure', sure);
-    if (shop) $('goods').innerHTML = STOCK.map(id => { const price = ITEMS[id].price, poor = fight.gold < price; return `<div class="good" style="--glow:${ITEMS[id].color}">${picture(k, id)}<div><b>${itemName(k, id)}</b><span>Damage ${percent(id)}</span></div><button type="button" data-buy="${id}" class="${poor ? 'poor' : ''}" aria-label="Buy ${itemName(k, id)} for ${money(price)} pesos">${COIN}₱${money(price)}</button></div>`; }).join('');
+    if (shop) $('goods').innerHTML = STOCK.map(id => { const price = ITEMS[id].price, poor = fight.gold < price; return `<div class="good" style="--glow:${ITEMS[id].color}">${picture(k, id)}<div><b>${itemName(k, id)}</b><span>${tag(id)} Damage ${percent(id)}</span></div><button type="button" data-buy="${id}" class="${poor ? 'poor' : ''}" aria-label="Buy ${itemName(k, id)} for ${money(price)} pesos">${COIN}₱${money(price)}</button></div>`; }).join('');
   }
   function redraw(focus) { draw(); if (focus) panel.querySelector(focus)?.focus(); }
   function buy(id) {

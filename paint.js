@@ -99,7 +99,7 @@ const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irrad
 const ONE_SIDED = 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;';
 
 /* mode: 'batch' reads its surface from the geometry, 'part' is one surface using the shape's own uv */
-export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strength = 1 } = {}) {
+export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strength = 1, shine = .75 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, ...o });
   m.customProgramCacheKey = () => 'painted' + mode + !!wind;
   m.onBeforeCompile = s => {
@@ -117,7 +117,7 @@ export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strengt
       if(vEdge.x>0.){vec2 e=vEdge-abs(vSkin.xy);float w=min(.07,min(vEdge.x,vEdge.y)*.35);float worn=1.-smoothstep(w*.25,w,min(e.x,e.y)+(tx.r-.5)*w*1.6);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.5,1.42,1.25)+.02,worn*.55*(1.-smoothstep(25.,70.,length(vViewPosition))));}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.5-tx.r)*.35-(kd==4.?.18:kd==1.?.08:kd>10.5?.5:0.),.2,1.);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(kd>10.5)metalnessFactor=.75;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(kd>10.5)metalnessFactor='+shine.toFixed(2)+';')
       .replace('#include <normal_fragment_begin>', wind ? ONE_SIDED : '#include <normal_fragment_begin>')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=tilted(normal,uvA,tx.gb*2.-1.,strength*(kd<.5||kd>10.5?.35:.75));')
       .replace('#include <lights_physical_pars_fragment>', SOFT);

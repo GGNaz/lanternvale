@@ -70,22 +70,25 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 ## Loot, bag and shop
 
-Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. Half the time a boss drops its weapon, made for the character you are playing. Otherwise it drops a pile of pesos worth ten times as much as a normal monster's.
+Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. A boss may drop its weapon, made for the character you are playing. Otherwise it drops a pile of pesos worth ten times as much as a normal monster's.
 
 Weapons go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and takes no slot. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
 
 **7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
-| Weapon | Damage | Where | Price |
-|---|---|---|---|
-| Bamboo | +5% | 7 Evelyn | ₱60 |
-| Mosscap | +10% | King Duwende | |
-| Steel | +15% | 7 Evelyn | ₱450 |
-| Wailing | +20% | King Tiyanak | |
-| Moonlit | +25% | 7 Evelyn | ₱1,300 |
-| Tidebreaker | +30% | King Shokoy | |
-| Starfall | +38% | 7 Evelyn | ₱3,000 |
-| Stormhoof | +45% | King Tikbalang | |
+| Rarity | Weapon | Damage | Where | Price |
+|---|---|---|---|---|
+| Common | Worn | +5% | 7 Evelyn | ₱60 |
+| Common | Mosscap | +10% | King Duwende, 50% | |
+| Uncommon | Forest | +15% | 7 Evelyn | ₱450 |
+| Uncommon | Wailing | +20% | King Tiyanak, 40% | |
+| Rare | Moonlit | +25% | 7 Evelyn | ₱1,300 |
+| Rare | Tidebreaker | +30% | King Shokoy, 30% | |
+| Epic | Starfall | +38% | 7 Evelyn | ₱3,000 |
+| Legendary | Stormhoof | +45% | King Tikbalang, 15% | |
+| Mythical | Bakunawa | +65% | Any boss: Duwende 1%, Tiyanak 2%, Shokoy 3%, Tikbalang 5% | |
+
+Every rarity has its own model for each character. Uncommon and up glow; Epic crackles with lightning; Legendary and Mythical have ribbons of light and sparks. On Low graphics the lightning, ribbons and sparks are left out.
 
 Each comes as a blade, bow or staff. Pesos and the bag are saved for each character.
 
@@ -147,6 +150,8 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `flourish.js`: the richer skill effects, used on High graphics only
 - `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
+- `arms.js`: the 18 weapon models, their glow and their pictures
+- `portraits.js`: small pictures of 3D models for the bag and the shops
 - `loot.js`: pesos, weapons and picking them up
 - `bag.js`: the bag, and buying and selling
 - `shop.js`: the 7 Evelyn store and its sign
