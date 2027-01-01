@@ -193,7 +193,7 @@ Frozen Tundra has falling snow, glaciers, snowy pines, a frozen river to walk on
 
 ## Online accounts
 
-Players can go on with the same characters on every device by logging in with Google or with a username and password. It is off until the Supabase project in `account-config.js` is filled in; `accounts/SETUP.md` has the steps.
+Players can go on with the same characters on every device by logging in with Google or with a username and password. `account-config.js` names the Supabase project it uses; without one there is no login. `accounts/SETUP.md` has the steps to set one up.
 
 - The game saves in the browser first and online a few seconds later. Without internet it keeps playing and catches up afterwards.
 - Characters made before logging in move into the account. If the account already has one of that kind, or if one character was played on two devices at once, the game shows both and asks which to keep.

@@ -223,3 +223,5 @@ button.slot{background:#5a3a24;border-color:var(--glow)}.slot.tier4{box-shadow:0
 /* short phones: the panel keeps clear of the buttons above it */
 @media(max-height:375px),(max-width:375px){h1{position:absolute;opacity:0;pointer-events:none}#picks{margin-top:0}}
 @media(max-height:345px){.look button{height:39px}.look{padding:2px 5px}}
+/* small phones: the five buttons of the start screen share one row */
+@media(max-width:700px) and (max-height:480px),(max-height:700px) and (max-width:480px){#hud[hidden]~#tools{right:calc(12px + var(--r));gap:5px}#hud[hidden]~#tools button{flex:1 1 auto;width:auto;min-width:0;font-size:13px;padding:0 6px 1px}#hud[hidden]~#tools .sign{display:none}}
