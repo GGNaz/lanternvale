@@ -3,6 +3,7 @@ import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
 import { FRESH, lookFrom, makeGhost } from './looks.js';
 import { makeAccount } from './account.js';
+import { buildFesta } from './festa.js';
 import { makeCustomizer } from './customize.js';
 import { makePerson } from './folk.js';
 import { LAIR, GROVE, HOLLOW, DEEP, buildLair, level as levelled, lift as dais } from './lair.js';
@@ -143,7 +144,7 @@ const HAZE = new THREE.Color('#cfe5e6');
 scene.fog = new THREE.Fog(HAZE, 130, 640);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 1300);
 const skylight = new THREE.HemisphereLight('#cfe2ff', '#a9a36a', 1.05); scene.add(skylight);
-const sun = new THREE.DirectionalLight('#ffe2b0', 3.5), SUN = new THREE.Vector3(-.55, .75, .42).normalize();
+const sun = new THREE.DirectionalLight('#ffe2b0', 3.5), SUN = new THREE.Vector3(-.55, .75, .42).normalize(), DISC = SUN.clone(); // where the light comes from, and where the sun is seen
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { near: 1, far: 220 });
 sun.shadow.normalBias = .06; sun.shadow.radius = 3.5; sun.shadow.bias = -.0004;
@@ -151,18 +152,22 @@ scene.add(sun, sun.target);
 const time = { value: 0 };
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, uniforms: { haze: { value: HAZE }, sunDir: { value: SUN } },
+  side: THREE.BackSide, depthWrite: false, uniforms: { haze: { value: HAZE }, sunDir: { value: DISC }, dusk: { value: 0 } },
   vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 haze,sunDir;void main(){vec3 n=normalize(d);
+  fragmentShader: `varying vec3 d;uniform vec3 haze,sunDir;uniform float dusk;void main(){vec3 n=normalize(d);
     vec3 c=mix(haze,vec3(.13,.40,.74),smoothstep(.0,.7,n.y));float s=max(dot(n,sunDir),0.);
-    c+=vec3(1.,.8,.45)*(pow(s,24.)*.25+smoothstep(.9985,.9992,s));gl_FragColor=vec4(c,1.);
+    c+=vec3(1.,.8,.45)*(pow(s,24.)*.25+smoothstep(.9985,.9992,s));
+    vec3 e=mix(mix(haze,vec3(.80,.31,.20),smoothstep(.0,.20,n.y)),vec3(.15,.12,.33),smoothstep(.16,.58,n.y));
+    e+=vec3(.9,.36,.06)*pow(s,9.)*.32+vec3(1.,.62,.18)*pow(s,110.)*.45+vec3(1.6,1.35,.8)*smoothstep(.9966,.9974,s);gl_FragColor=vec4(mix(c,e,dusk),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` }));
 scene.add(sky);
+let NOON, DUSK; // the sky of a clear day, and of the evening in Lanternvale
 { // the painted sky also lights the world, so metal, tiles and wood pick up its colour
   const p = new THREE.PMREMGenerator(renderer), room = new THREE.Scene(); room.add(sky.clone());
-  scene.environment = p.fromScene(room, .03, 1, 2000).texture; scene.environmentIntensity = .5; p.dispose();
+  const bake = () => p.fromScene(room, .03, 1, 2000).texture; NOON = scene.environment = bake(); scene.environmentIntensity = .5;
+  HAZE.set('#f6b877'); sky.material.uniforms.dusk.value = 1; DISC.set(-.2, .19, -1).normalize(); DUSK = bake(); sky.material.uniforms.dusk.value = 0; HAZE.set('#cfe5e6'); DISC.copy(SUN); p.dispose();
 }
 
 // ───────── hand-painted materials ─────────
@@ -252,7 +257,7 @@ await part(.42, 'Rolling out the hills…');
 
 // ───────── ground, painted per pixel ─────────
 const TEX = 1024, paint = new Uint8Array(TEX * TEX * 4), base = new Uint8Array(TEX * TEX * 4), splat = new Uint8Array(TEX * TEX * 4);
-let landMap;
+let landMap, landMask;
 const field = new Float32Array(N * N * 4); // height and grass amount, read by the shaders
 {
   const rgb = h => [h >> 16, h >> 8 & 255, h & 255];
@@ -293,7 +298,7 @@ const field = new Float32Array(N * N * 4); // height and grass amount, read by t
   const map = new THREE.DataTexture(base, TEX, TEX); map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.LinearFilter;
   map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 8; map.needsUpdate = true;
   const mask = new THREE.DataTexture(splat, TEX, TEX); mask.magFilter = THREE.LinearFilter; mask.minFilter = THREE.LinearMipmapLinearFilter; mask.generateMipmaps = true; mask.needsUpdate = true;
-  landMap = map; const land = new THREE.Mesh(g, landscape(map, mask)); land.receiveShadow = true; scene.add(land);
+  landMap = map; landMask = mask; const land = new THREE.Mesh(g, landscape(map, mask)); land.receiveShadow = true; scene.add(land);
 }
 const fieldTex = new THREE.DataTexture(field, N, N, THREE.RGBAFormat, THREE.FloatType); fieldTex.needsUpdate = true;
 const FIELD = `uniform highp sampler2D field;
@@ -302,15 +307,15 @@ const FIELD = `uniform highp sampler2D field;
 
 // ───────── water ─────────
 const waterMat = new THREE.ShaderMaterial({
-  transparent: true, uniforms: { field: { value: fieldTex }, time, haze: { value: HAZE }, sunDir: { value: SUN } },
+  transparent: true, uniforms: { field: { value: fieldTex }, time, haze: { value: HAZE }, sunDir: { value: DISC }, dusk: sky.material.uniforms.dusk },
   vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-  fragmentShader: `precision highp float;varying vec3 w;uniform float time;uniform vec3 haze,sunDir;${FIELD}
+  fragmentShader: `precision highp float;varying vec3 w;uniform float time,dusk;uniform vec3 haze,sunDir;${FIELD}
     void main(){float d=w.y-land(w.xz).x;if(d<0.)discard;
     float r=sin(w.x*.9+time*1.1+sin(w.z*.7+time*.6)*1.6)+sin(w.z*1.3-time*.9+sin(w.x*.5)*2.);
     vec3 n=normalize(vec3(cos(w.x*.9+time*1.1+sin(w.z*.7+time*.6)*1.6)*.10+sin(w.x*3.1+w.z*2.3+time*2.)*.05,1.,cos(w.z*1.3-time*.9+sin(w.x*.5)*2.)*.12+cos(w.z*3.7-w.x*1.7+time*1.6)*.05));
     vec3 v=normalize(cameraPosition-w);float f=pow(1.-max(dot(n,v),0.),4.);
     vec3 c=mix(vec3(.17,.50,.47),vec3(.03,.21,.33),smoothstep(.1,2.8,d));c*=1.+r*.07;
-    c=mix(c,vec3(.50,.72,.80),f*.75);c+=vec3(1.,.88,.62)*pow(max(dot(reflect(-sunDir,n),v),0.),120.)*1.6;
+    c=mix(c,mix(vec3(.50,.72,.80),vec3(.95,.52,.38),dusk),f*.75);c*=mix(vec3(1.),vec3(.92,.74,.80),dusk);c+=vec3(1.,.88,.62)*pow(max(dot(reflect(-sunDir,n),v),0.),120.)*1.6;
     c=mix(c,vec3(.62,.84,.84),smoothstep(1.45,1.95,r)*.35);
     float rim=.16+.08*sin(time*1.5+w.x*.8+w.z*.6);c=mix(c,vec3(.93,.95,.90),smoothstep(rim+.09,rim-.05,d)*.85);
     float dist=distance(w,cameraPosition);c=mix(c,haze,smoothstep(130.,640.,dist));
@@ -370,6 +375,7 @@ await part(.62, 'Raising the village…');
 
 // ───────── buildings ─────────
 const town = new Batch(), glow = new Batch();
+const LAMPS = [], lamp = (x, y, z, ry, u, v, w, kind, color, size) => LAMPS.push([x + u * Math.cos(ry) + w * Math.sin(ry), y + v, z - u * Math.sin(ry) + w * Math.cos(ry), kind, color, size]); // hung up by festa.js
 const WOOD = '#7a4e2d', WOOD2 = '#a8703f', PLASTER = '#f6e7c8', STONE = '#b9b3a4', LIGHT = '#ffd873';
 function house(x, z, ry, w = 8, d = 7, roof = '#c8553d', h = 3.6) {
   const y = ground(x, z), b = town.at(x, y, z, ry); glow.at(x, y, z, ry);
@@ -384,11 +390,12 @@ function house(x, z, ry, w = 8, d = 7, roof = '#c8553d', h = 3.6) {
   for (const s of [-1, 1]) { b.box(WOOD, 1.4, 1.4, .24, s * w * .31, 2, d / 2 + .02); glow.box('#ffe9a6', 1.05, 1.05, .3, s * w * .31, 2.17, d / 2 + .03); b.box('#5c9b3f', 1.5, .35, .5, s * w * .31, 1.7, d / 2 + .3).ball('#ff7fa5', .2, s * w * .31 - .4, 2.1, d / 2 + .35).ball('#fff', .18, s * w * .31 + .3, 2.1, d / 2 + .35); }
   for (const s of [-1, 1]) { b.box(WOOD, .24, 1.5, 1.5, s * (w / 2 + .02), 1.9, 0).box(WOOD, .2, .22, d, s * w / 2, 2.4 - .9, 0); glow.box('#ffe9a6', .3, 1.1, 1.1, s * (w / 2 + .03), 2.1, 0); }
   b.box(STONE, 1, 3.4, 1, w * .28, h + 1.4, -d * .22);
+  for (const s of [-1, 1]) lamp(x, y, z, ry, s * (w / 2 - .5), h + .55, d / 2 + .55, 'round', s > 0 ? '#ffe08a' : '#ffa23e', .72);
   block(x, z, w + .5, d + .5, ry);
 }
 function lantern(x, z) {
-  const y = ground(x, z); town.at(x, y, z).cyl(WOOD, .08, .13, 3.1, 0, -.2, 0, 6).box(WOOD, .9, .1, .1, .35, 2.75, 0).cone('#0e6f7c', .34, .3, .68, 2.55, 0, 6);
-  glow.at(x, y, z).cyl(LIGHT, .2, .16, .42, .68, 2.13, 0, 6); post(x, z, .16);
+  const y = ground(x, z); town.at(x, y, z); for (let i = 0; i < 3; i++) town.cyl(i % 2 ? '#a9843f' : '#b9934f', .085 - i * .01, .1 - i * .01, 1.3, 0, i * 1.25 - .2, 0, 7).cyl('#8a6a3a', .115 - i * .01, .115 - i * .01, .07, 0, i * 1.25 + 1, 0, 7); // bamboo
+  town.box('#b9934f', 1.25, .08, .08, .45, 3.3, 0).box('#b9934f', .7, .06, .06, .28, 3.02, 0, 0, 0, .8); lamp(x, y, z, 0, .98, 3.32, 0, 'tall', '#ffe08a', .92); post(x, z, .16);
 }
 function fence(x1, z1, x2, z2) {
   const L = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(L / 2.4)), ry = -Math.atan2(z2 - z1, x2 - x1);
@@ -406,6 +413,8 @@ function stall(x, z, ry, cloth) {
   b.box(WOOD2, 4.2, 1, 1, 0, 0, .9).box(WOOD, 4.4, .12, 1.3, 0, 1, .9);
   b.as = 0; for (let i = 0; i < 6; i++) b.box(i % 2 ? '#fff6df' : cloth, .8, .12, 3.4, -2 + i * .8, 2.85, .1, 0, .2); b.as = null;
   for (let i = 0; i < 14; i++) b.ball(['#f0563f', '#ffb52e', '#8fce4e', '#b765c9'][i >> 2], .15, -1.8 + i * .27, 1.24, .75 + (i % 2) * .32);
+  for (const u of [-1.7, 0, 1.7]) lamp(x, y, z, ry, u, 2.78, 1.45, u ? 'tall' : 'round', u ? '#ffe08a' : '#ff8a2e', .62);
+  for (const [u, c] of [[-1.5, '#8fce4e'], [-.4, '#ffb52e'], [1.3, '#f0563f']]) { b.cyl('#b0743a', .42, .3, .42, u, -.04, 1.95, 10); for (let i = 0; i < 7; i++) b.ball(c, .14, u + Math.sin(i * 2.4) * .22 * !!i, .42 + !i * .08, 1.95 + Math.cos(i * 2.4) * .22 * !!i); }
   block(x, z, 4.4, 2.8, ry);
 }
 house(17, 78, -Math.PI / 2, 9, 7, '#c8553d'); house(-15, 40, Math.PI / 2, 8, 7, '#2f8a8f'); house(15, 34, -Math.PI / 2, 8, 7.5, '#d98032');
@@ -620,7 +629,7 @@ const CLASSES = {
   wizard: { title: 'Wizard', skills: SPELLS, hp: 85, grow: 10, mana: 9 },
   archer: { title: 'Archer', skills: SHOTS, hp: 90, grow: 11, mana: 9, nimble: .75 },
 };
-const armory = makeArmory({ Batch, sky: () => scene.environment, time, rich: () => level !== 'low' }), heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword', armory);
+const armory = makeArmory({ Batch, sky: () => NOON, time, rich: () => level !== 'low' }), heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword', armory);
 const folk = [
   [6.6, 94, 1.2, { hair: '#3c2a21', top: '#d9512f', trim: '#fff0cf', hat: 'bandana', wear: ['apron'], skin: '#e8b083' }], [-6.4, 63.6, -1.2, { hair: '#4a3020', top: '#6f8f4e', trim: '#ffd873', hat: 'salakot', wear: ['vest'], skin: '#c98d62' }],
   [22, 54.5, .2, { hair: '#8b8d98', top: '#8d5a97', trim: '#f0dcb4', cut: 'bun', wear: ['skirt', 'shawl'] }], [9, 49.5, 2.4, { hair: '#26201f', top: '#f2b84b', trim: '#7a4e2d', cut: 'curly', wear: ['vest'], skin: '#a96c45' }],
@@ -698,19 +707,32 @@ settle(GROVE, Array.from({ length: 11 }, (_, i) => [i * .57, 14]), STANDS, 22.5,
 // Kabute Hollow, and the deep water
 const hollow = buildHollow({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch }), deep = buildDeep({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch, above: drift.fall });
 settle(HOLLOW, Array.from({ length: 12 }, (_, i) => [i * .52, 14 + (i % 3)]), ROUND, 26.5, { tree: .72, kabute: .42, stump: 1.05 });
+// lanterns and stalls come last: wild plants in the way are gone, and nothing else moves. pool: lamplight on the ground
+const pool = (x, z, r, k) => { const s = TEX / SIZE, u = (x + HALF) * s, v = (z + HALF) * s, R = r * s; for (let j = Math.floor(v - R); j <= v + R; j++) for (let i = Math.floor(u - R); i <= u + R; i++) { const d = 1 - Math.hypot(i - u, j - v) / R, o = (j * TEX + i) * 4 + 3; if (d > 0) splat[o] = Math.min(splat[o], 255 - 255 * k * d * d * (3 - 2 * d)); } };
+const festa = buildFesta({ Batch, KIND, scene, ground, solid, leafy, lamps: LAMPS, pool }); for (const [x, y, z, , , s] of LAMPS) pool(x, z, 2.6 + s, .8);
+for (const [x, z, a, d, ry] of festa.stands) {
+  const room = d ? Math.hypot(a, d) / 2 : a + .3; for (const { spots } of groves) for (const p of spots) if (Math.hypot(p[0] - x, p[1] - z) < room + .4) { const o = solids.find(o => o.x === p[0] && o.z === p[1]); if (o) o.x = 1e6; p[0] = 1e6; }
+  if (d) block(x, z, a, d, ry); else post(x, z, a);
+  for (let j = Math.floor((z - room + HALF) / CELL); j <= (z + room + HALF) / CELL; j++) for (let i = Math.floor((x - room + HALF) / CELL); i <= (x + room + HALF) / CELL; i++) if (room > 1 && Math.hypot(i * CELL - HALF - x, j * CELL - HALF - z) < room + .3) field[(j * N + i) * 4 + 1] = 0; // no grass through the floor
+}
+landMask.needsUpdate = fieldTex.needsUpdate = true;
 // inside the home of a boss the light fades and the mist comes in
-const HOMES = [[LAIR, AIR.lair, lair], [GROVE, AIR.grove, grove], [HOLLOW, AIR.hollow, hollow], [DEEP, AIR.deep, deep], [CANOPY, AIR.canopy, canopy], [PALACE, AIR.palace, palace]], DAY = { ...AIR.day, haze: AIR.day.haze.clone() }; let dim = [null, 0];
+const HOMES = [[LAIR, AIR.lair, lair], [GROVE, AIR.grove, grove], [HOLLOW, AIR.hollow, hollow], [DEEP, AIR.deep, deep], [CANOPY, AIR.canopy, canopy], [PALACE, AIR.palace, palace]], DAY = { ...AIR.day, haze: AIR.day.haze.clone(), sky: AIR.day.sky.clone(), warm: new THREE.Color('#ffe2b0') }, CLEAR = DAY.warm.clone(), HIGH = SUN.clone(), FROM = SUN.clone(); let dim = [null, 0];
 function shade(air, k) {
   if (air === dim[0] && Math.abs(k - dim[1]) < .002) return; dim = [air, k]; const a = air ?? DAY;
   HAZE.copy(DAY.haze).lerp(a.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(DAY.near, a.near, k); scene.fog.far = mix(DAY.far, a.far, Math.sqrt(k));
-  sun.intensity = mix(DAY.sun, a.sun, k); skylight.intensity = mix(DAY.light, a.light, k); skylight.color.copy(DAY.sky).lerp(a.sky, k); scene.environmentIntensity = mix(DAY.glow, a.glow, k);
+  sun.intensity = mix(DAY.sun, a.sun, k); sun.color.copy(DAY.warm).lerp(CLEAR, k); SUN.copy(FROM).lerp(HIGH, k).normalize(); skylight.intensity = mix(DAY.light, a.light, k); skylight.color.copy(DAY.sky).lerp(a.sky, k); scene.environmentIntensity = mix(DAY.glow, a.glow, k);
 }
 function breathe(t) { renderer.toneMappingExposure = 1 - .5 * monsters.night; let air = null, most = 0; for (const [place, a, home] of HOMES) { const k = gloom(shown.p.x, shown.p.z, place); if (k > most) { most = k; air = a; } home.update(t, k, level !== 'low', renderer.domElement.height); } shade(air, most); }
 // the light and the air of the map the player is in
 let there = null;
-const WEATHER = { home: ['#cfe5e6', '#a9a36a', AIR.day.sun, AIR.day.far], desert: ['#dde6e2', '#d9a866', AIR.day.sun, AIR.day.far], tundra: ['#c3d4e3', '#9fbbd6', AIR.day.sun * .8, 470] }; // haze, light from the ground, sun, how far one can see
+const WEATHER = { home: ['#f6b877', '#a98a5a', 3.3, 600, true], desert: ['#dde6e2', '#d9a866', AIR.day.sun, AIR.day.far], tundra: ['#c3d4e3', '#9fbbd6', AIR.day.sun * .8, 470] }; // haze, light from the ground, sun, how far one can see
 function setMap(land) {
-  there = land; const [haze, low, bright, far] = WEATHER[land.id]; DAY.haze.set(haze); DAY.sun = bright; DAY.far = far; dim = [0, 0]; shade(null, 0); skylight.groundColor.set(low); grass.visible = land === LANDS.home; drift.clouds.position.x = land.x; sorted.x = 1e9;
+  there = land; const [haze, low, bright, far, dusk = false] = WEATHER[land.id]; DAY.haze.set(haze); DAY.sun = bright; DAY.far = far;
+  // evening: the sun stands low behind the castle, and its light comes from there, a little higher so that the road is not all shadow
+  sky.material.uniforms.dusk.value = +dusk; scene.environment = dusk ? DUSK : NOON; DAY.sky.set(dusk ? '#c3b6e6' : AIR.day.sky); DAY.light = dusk ? 1.5 : AIR.day.light; DAY.glow = dusk ? .42 : AIR.day.glow; DAY.warm.set(dusk ? '#ffbe78' : '#ffe2b0');
+  if (dusk) { FROM.set(-.34, .52, -.74).normalize(); DISC.set(-.2, .19, -1).normalize(); } else { FROM.copy(HIGH); DISC.copy(HIGH); } drift.clouds.material.emissive.set(dusk ? '#b98a8e' : '#b9cbdc'); drift.clouds.material.color.set(dusk ? '#f0c4a4' : '#ffffff');
+  dim = [0, 0]; shade(null, 0); skylight.groundColor.set(low); grass.visible = land === LANDS.home; drift.clouds.position.x = land.x; sorted.x = 1e9;
 }
 
 await part(.82, 'Waking the monsters…');
@@ -987,7 +1009,7 @@ $('gear').addEventListener('click', e => { if (e.detail) e.currentTarget.blur();
 addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear')) settings(false); }, true);
 addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
-const customizer = makeCustomizer({ $, renderer, sky: () => scene.environment, onPick(l) { hero.look(l); if (saves[kind]) { saves[kind].look = l; keep(); } else drafts[kind] = l; } });
+const customizer = makeCustomizer({ $, renderer, sky: () => NOON, onPick(l) { hero.look(l); if (saves[kind]) { saves[kind].look = l; keep(); } else drafts[kind] = l; } });
 // the other two characters stand faded behind the chosen one. They are made one at a time, once the screen is quiet, and not at all on Low
 let ghosts = [], ghostTimer; const clearGhosts = () => { clearTimeout(ghostTimer); for (const g of ghosts) g.free(); ghosts = []; };
 function haunt() {
@@ -1184,7 +1206,7 @@ function frame(ms) {
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1206,5 +1228,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { account, get saves() { return saves; }, canopy, palace, tundra, lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { festa, sun, account, get saves() { return saves; }, canopy, palace, tundra, lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

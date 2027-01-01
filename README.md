@@ -244,6 +244,7 @@ Players can go on with the same characters on every device by logging in with Go
 - `armor.js`: the armor of all three characters, and fitting it to the body
 - `rarity.js`: the six rarities and their colors
 - `quests.js`: the festival quests and their rules, without any drawing
+- `festa.js`: the lantern strings, sky lanterns, thatched stores, flower arch and flower crates of Lantern Village
 - `fiesta.js`: the boards, parols and baskets, and the quest window
 - `lair.js`: Hikbi Thicket, the lair of King Tiyanak: the stone floor, the hollow balete tree and the misty light
 - `grove.js`: Balete Grove, the home of King Tikbalang: the golden signs, the carved stones and the root throne

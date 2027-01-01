@@ -10,6 +10,8 @@ Lanternvale is a stylized, hand-painted 3D fantasy with Philippine folklore. Eve
 - **Skill effects:** the plain version of a skill must read clearly on its own. Extra layers go in `flourish.js`, are drawn on High only, and never change damage or timing.
 - **Vehicles and signs:** steel body, one bright main colour, hand lettering in Filipino and original artwork. No real brands, logos or number plates.
 - **Light:** one warm sun, a soft blue sky light and light haze. Do not add lights to single objects.
+- **Evening in Lanternvale:** the home map is always at sunset, so that the lanterns stand out: low golden sun behind the castle, peach to violet sky, lavender sky light. The other maps and the homes of the bosses keep their own light (`WEATHER` in `game.js`, `AIR` in `gloom.js`).
+- **Lanterns** glow by themselves: lit paper, a soft halo (left out on Low) and a pool of warm light painted on the ground (`festa.js`). Colours: `#ff4a2b #ff8a2e #ffc24a #ffe08a #35c9c4 #ff6fb0 #b06cf0`.
 
 ## Colours
 

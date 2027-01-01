@@ -147,6 +147,7 @@ export function landscape(map, splat, sand = false) {
       vec2 f=xz*.34+vec2(b.r,a.r)*.5,n=floor(f);float near1=9.,near2=9.;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=n+vec2(i,j);vec2 o=fract(sin(vec2(dot(q,vec2(127.1,311.7)),dot(q,vec2(269.5,183.3))))*43758.5);float e=length(q+o-f);if(e<near1){near2=near1;near1=e;}else near2=min(near2,e);}
       float crack=1.-smoothstep(.015,.07,near2-near1),deep=smoothstep(.35,.65,b.r);vec3 ice=mix(vec3(.30,.66,.86),vec3(.16,.47,.75),deep);ice=mix(ice,vec3(.78,.93,1.),crack*.8+smoothstep(.62,.8,a.r)*.3);
       diffuseColor.rgb=mix(diffuseColor.rgb,ice,pave);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.96,1.),pave*(1.-smoothstep(.5,.72,sp.b))*.8);` : ''}`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.55,.18)*(1.-sp.a)*.9;') // lamplight, kept in the alpha of the splat
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=tilted(normal,xz,tx.gb*2.-1.,mix(.55,.9,stone));')
       .replace('#include <lights_physical_pars_fragment>', SOFT);
   };
