@@ -25,7 +25,7 @@ export function strap(points, w, t = .009) {
 export const plate = (points, depth, bevel = .004) => { const s = new THREE.Shape(); points.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); return new THREE.ExtrudeGeometry(s, { depth, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1 }).translate(0, 0, -depth / 2); };
 const CREST = [[0, -.05], [-.016, -.028], [-.04, -.012], [-.03, .006], [-.042, .05], [-.014, .026], [0, .03], [.014, .026], [.042, .05], [.03, .006], [.04, -.012], [.016, -.028]]; // a wolf's head, his emblem
 
-export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: ball, wearFace, hips, chest }) {
+export function makeSwordsman({ tag, grp, part, turned: smooth, lock, join, soft, S: ball, wearFace, hips, chest }) {
   // lighter shapes than the wizard's, because there are far more of them
   const S = new THREE.SphereGeometry(1, 10, 7), ring = (r, t) => new THREE.TorusGeometry(r, t, 5, 18), turned = (p, sx, sz, from, sweep) => smooth(p, sx, sz, from, sweep, 2, 20);
   // fur has no ink outline, so it stays soft
@@ -34,8 +34,8 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   // ── body: green tunic, laced leather front, crossed straps, broad belts
   const bust = [[.132, .02], [.138, .1], [.172, .24], [.196, .35], [.18, .43], [.1, .488], [.064, .54]], WX = 1.36, WZ = .94, big = k => bust.map(([r, y]) => [r + k, y]);
   const on = (a, y, k = .01) => { let i = 1; while (i < bust.length - 1 && bust[i][1] < y) i++; const [r0, y0] = bust[i - 1], [r1, y1] = bust[i], r = r0 + (r1 - r0) * (y - y0) / (y1 - y0) + k; return [Math.sin(a) * r * WX, y, Math.cos(a) * r * WZ]; };
-  part(hips, turned([[.02, -.14], [.13, -.12], [.168, -.02], [.15, .07]], 1.2, .92), PANTS);
-  part(chest, turned(bust, WX, WZ), GREEN); part(chest, turned(big(.006).slice(0, 6), WX, WZ, -.5, 1), HIDE); part(chest, turned(big(.006).slice(0, 6), WX, WZ, PI - .55, 1.1), HIDE);
+  tag('bottom'); part(hips, turned([[.02, -.14], [.13, -.12], [.168, -.02], [.15, .07]], 1.2, .92), PANTS);
+  tag('top'); part(chest, turned(bust, WX, WZ), GREEN); part(chest, turned(big(.006).slice(0, 6), WX, WZ, -.5, 1), HIDE); part(chest, turned(big(.006).slice(0, 6), WX, WZ, PI - .55, 1.1), HIDE);
   for (const y of [.15, .2, .36, .41]) for (const s of [-1, 1]) part(chest, strap([on(-.14 * s, y - .018, .012), on(0, y, .014), on(.14 * s, y + .018, .012)], .005, .004), CREAM);
   for (const s of [-1, 1]) {
     const line = f => [0, .2, .4, .6, .8, 1].map(t => on(f + s * (1.02 - t * 2.04) * (f ? -1 : 1), .435 - t * .32, .016));
@@ -54,7 +54,7 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   part(chest, turned([[.075, .5], [.13, .492], [.158, .462], [.14, .43]], 1.2, 1), CREAM); fluff(chest, [...fringe(22, .17, .14, .458, .032, .1, 2.2), ...fringe(18, .13, .1, .492, .03, .085, 1.75)], CREAM);
 
   // the kilt hangs in a front and a back half that follow the legs
-  const skirts = [1, -1].map(f => {
+  tag('bottom'); const skirts = [1, -1].map(f => {
     const h = grp(hips, 0, .02, 0), from = f > 0 ? .24 : PI / 2 - .02, sweep = f > 0 ? PI / 2 - .2 : PI + .04, sides = f > 0 ? [from, -from - sweep] : [from], form = [[.232, -.31], [.214, -.2], [.186, -.07], [.156, .04]];
     for (const a of sides) { part(h, turned(form, 1.27, 1.02, a, sweep), GREEN); part(h, turned([[.234, -.312], [.24, -.3], [.232, -.285]], 1.27, 1.02, a, sweep), RUST); fluff(h, fringe(f > 0 ? 9 : 20, .232 * 1.27, .232 * 1.02, -.3, .034, .085, 2.95, a, sweep), CREAM); }
     if (f > 0) {
@@ -65,7 +65,7 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   });
 
   // ── head: a broad, friendly face
-  const head = grp(chest, 0, .5, 0); part(head, turned([[.094, -.05], [.082, .03], [.08, .09]]), SKIN);
+  tag(''); const head = grp(chest, 0, .5, 0); part(head, turned([[.094, -.05], [.082, .03], [.08, .09]]), SKIN);
   const skull = new THREE.SphereGeometry(1, 32, 22), P = skull.attributes.position;
   for (let i = 0; i < P.count; i++) { let x = P.getX(i) * .174, y = P.getY(i) * .194, z = P.getZ(i) * .172; const t = Math.max(0, -y / .194); x *= 1 + .05 * Math.sin(Math.min(1, t * 1.25) * Math.PI) - .1 * t ** 3; z *= z < 0 ? 1 - .34 * t : 1 - .1 * t ** 2.4; P.setXYZ(i, x, y, z); }
   skull.computeVertexNormals(); part(head, skull, SKIN, 0, .2, 0); const mood = wearFace(head, skull);
@@ -73,7 +73,7 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   part(head, join(nose), SKIN).children[0].visible = false;
   for (const s of [-1, 1]) { part(head, ball, SKIN, s * .176, .19, -.012, 0, s * .35, -s * .12, .021, .044, .031); part(head, S, LIP, s * .188, .192, -.004, 0, s * .35, -s * .12, .011, .026, .016).children[0].visible = false; }
   // hair: close at the sides, short springy curls on top
-  part(head, new THREE.SphereGeometry(1, 28, 18, 0, 6.2832, 0, 1.68).rotateX(-.82).scale(.181, .2, .181).translate(0, .212, -.012), HAIR);
+  tag('helmet'); part(head, new THREE.SphereGeometry(1, 28, 18, 0, 6.2832, 0, 1.68).rotateX(-.82).scale(.181, .2, .181).translate(0, .212, -.012), HAIR);
   const curls = []; for (let i = 0; i < 150; i++) {
     const y = 1 - i / 149 * .8, a = i * 2.39996, r = Math.sqrt(1 - y * y), x = Math.sin(a) * r, z = Math.cos(a) * r; if (y < .36 + z * .4 || (Math.abs(x) > .7 && y < .56)) continue; // the hairline is higher in front
     curls.push(new THREE.IcosahedronGeometry(.023 + (i * 7 % 5) * .0024, 1).scale(1, .85, 1).translate(x * .172, .212 + y * .198, z * .172 - .012));
@@ -83,28 +83,28 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   // ── arms: bronze shoulder plates with a wolf crest, bracers, bare hands
   const arm = s => {
     const a = grp(chest, s * .292, .392, 0), b = grp(a, 0, -.25, 0); a.rotation.order = 'YXZ';
-    part(a, turned([[.05, -.265], [.056, -.2], [.068, -.13], [.066, -.05], [.03, .035]]), SKIN); part(a, turned([[.069, -.17], [.075, -.16], [.075, -.12], [.069, -.11]]), DARK);
-    const g = grp(a, s * .022, .012, 0); g.rotation.z = -s * .3;
+    tag(''); part(a, turned([[.05, -.265], [.056, -.2], [.068, -.13], [.066, -.05], [.03, .035]]), SKIN); tag('top'); part(a, turned([[.069, -.17], [.075, -.16], [.075, -.12], [.069, -.11]]), DARK);
+    const g = grp(a, s * .022, .012, 0); g.rotation.z = -s * .3; g.userData.still = true;
     part(g, turned([[.128, -.05], [.13, -.02], [.112, .045], [.066, .09], [.002, .104]], .98, 1.06), BRONZE); part(g, turned([[.118, -.112], [.125, -.1], [.118, -.05], [.1, -.03]], .98, 1.06), BRONZE);
     for (const [r, y] of [[.13, -.046], [.121, -.108]]) part(g, ring(r, .0075), GOLD, 0, y, 0, PI / 2, 0, 0, .98, 1.06, 1);
     part(g, new THREE.TorusGeometry(.105, .011, 8, 20, PI), GOLD, -s * .055, .0, 0, 0, PI / 2, 0, 1.05, 1.12, 1); // raised edge by the neck
     part(g, plate(CREST, .006, .003), GOLD, s * .117, .022, 0, -.0, s * PI / 2, 0).rotation.order = 'YXZ';
     for (const z of [-1, 1]) for (const q of [0, 1]) part(g, new THREE.TorusGeometry(.017 - q * .005, .0035, 6, 14, 4.4), GOLD, s * (.066 + q * .022), .04 - q * .04, z * (.098 + q * .012), -z * .5, z > 0 ? s * .55 : PI - s * .55, q * 2);
     fluff(g, fringe(18, .104, .11, -.1, .03, .085, 2.95), CREAM);
-    part(b, turned([[.034, -.26], [.042, -.2], [.06, -.08], [.056, -.01], [.026, .035]]), SKIN);
-    part(b, turned([[.048, -.245], [.052, -.21], [.066, -.12], [.078, -.05], [.07, -.045]]), HIDE); part(b, S, BRONZE, s * .03, -.135, .012, 0, 0, s * .13, .05, .088, .056);
+    tag(''); part(b, turned([[.034, -.26], [.042, -.2], [.06, -.08], [.056, -.01], [.026, .035]]), SKIN);
+    tag('gloves'); part(b, turned([[.048, -.245], [.052, -.21], [.066, -.12], [.078, -.05], [.07, -.045]]), HIDE); part(b, S, BRONZE, s * .03, -.135, .012, 0, 0, s * .13, .05, .088, .056);
     for (const [r, y] of [[.05, -.238], [.078, -.052]]) part(b, ring(r, .008), GOLD, 0, y, 0, PI / 2); part(b, ring(.058, .007), DARK, 0, -.185, 0, PI / 2);
     fluff(b, fringe(15, .064, .064, -.05, .026, .068, .55), CREAM); part(b, ring(.044, .01), DARK, 0, -.258, 0, PI / 2);
-    const h = grp(b, 0, -.29, 0); part(h, S, SKIN, 0, .002, 0, 0, 0, 0, .031, .046, .044);
+    tag(''); const h = grp(b, 0, -.29, 0); part(h, S, SKIN, 0, .002, 0, 0, 0, 0, .031, .046, .044);
     for (let i = 0; i < 4; i++) { const y = -.03 - (i === 1 || i === 2 ? .005 : 0), z = -.03 + i * .02; part(h, S, SKIN, -s * .017, y, z, 0, 0, -s * .4, .022, .031, .012); }
     part(h, S, SKIN, -s * .012, .002, .048, .5, 0, 0, .014, .032, .014); return [a, b, h];
   };
   // ── legs: iron knee guards, fur cuffs, strapped boots
   const leg = s => {
     const a = grp(hips, s * .112, -.03, 0), b = grp(a, 0, -.41, 0);
-    part(a, turned([[.07, -.45], [.09, -.36], [.106, -.2], [.108, -.06], [.06, .04]]), PANTS); part(a, ring(.093, .01), DARK, 0, -.33, 0, PI / 2); part(b, turned([[.06, -.2], [.085, -.07], [.078, .03]]), PANTS);
+    tag('bottom'); part(a, turned([[.07, -.45], [.09, -.36], [.106, -.2], [.108, -.06], [.06, .04]]), PANTS); part(a, ring(.093, .01), DARK, 0, -.33, 0, PI / 2); part(b, turned([[.06, -.2], [.085, -.07], [.078, .03]]), PANTS);
     part(b, new THREE.SphereGeometry(1, 6, 5), IRON, 0, .005, .052, 0, 0, 0, .066, .088, .052); part(b, ring(.086, .009), DARK, 0, -.03, 0, PI / 2);
-    part(b, turned([[.084, -.135], [.1, -.115], [.1, -.075], [.084, -.058]]), CREAM); fluff(b, [...fringe(18, .092, .092, -.1, .032, .1, 2.9), ...fringe(14, .084, .084, -.075, .026, .05, .7)], CREAM);
+    tag('shoes'); part(b, turned([[.084, -.135], [.1, -.115], [.1, -.075], [.084, -.058]]), CREAM); fluff(b, [...fringe(18, .092, .092, -.1, .032, .1, 2.9), ...fringe(14, .084, .084, -.075, .026, .05, .7)], CREAM);
     part(b, turned([[.066, -.42], [.064, -.34], [.074, -.24], [.082, -.13]]), HIDE); for (const [y, r] of [[-.215, .079], [-.275, .073], [-.345, .068]]) { part(b, ring(r, .01), DARK, 0, y, 0, PI / 2); part(b, soft(.026, .028, .012), GOLD, s * r, y, .02, 0, s * 1.3, 0); }
     const f = new THREE.SphereGeometry(1, 14, 10), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (.074 + .008 * z), Math.max(-.036, p.getY(i) * (.066 - .016 * z)), z * .125); } f.computeVertexNormals();
     part(b, f, HIDE, 0, -.395, .035); part(b, turned([[.078, 0], [.08, .012], [.076, .022]], 1, 1.62), DARK, 0, -.44, .035);
@@ -113,7 +113,7 @@ export function makeSwordsman({ grp, part, turned: smooth, lock, join, soft, S: 
   const A = [arm(-1), arm(1)], L = [leg(-1), leg(1)];
 
   // ── the longsword rests in a leather loop at the left hip until it is needed; +y runs from the grip to the tip
-  const hip = grp(hips, .27, .1, .1), blade = new THREE.Group(); hip.rotation.set(-2.3, 0, -.12); hip.add(blade);
+  tag(''); const hip = grp(hips, .27, .1, .1), blade = new THREE.Group(); hip.rotation.set(-2.3, 0, -.12); hip.add(blade);
   part(hip, soft(.085, .15, .045), DARK, 0, .29, 0); part(hip, soft(.092, .02, .052), GOLD, 0, .355, 0); part(hip, soft(.092, .02, .052), GOLD, 0, .225, 0);
   const long = (w, d, tip) => plate([[-w, .165], [w, .165], [w * .82, .9], [0, tip], [-w * .82, .9]], d, .005);
   return { head, mood, skirts, A, L, hip, blade, shine: long(.036, .016, 1.05) };

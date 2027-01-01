@@ -4,11 +4,9 @@ import * as THREE from 'three';
 import { KIND, painted } from './paint.js';
 import { ink } from './figure.js';
 import { snapshots } from './portraits.js';
+import { makeTailor } from './armor.js';
+import { RARITY } from './rarity.js';
 
-export const RARITY = [
-  { name: 'Common', color: '#c4beb0', back: '#3b3933' }, { name: 'Uncommon', color: '#6bdc74', back: '#1f4a2b' }, { name: 'Rare', color: '#62bcff', back: '#1b3f68' },
-  { name: 'Epic', color: '#c585ff', back: '#3d2264' }, { name: 'Legendary', color: '#ffc13d', back: '#54370f' }, { name: 'Mythical', color: '#ff6a8f', back: '#4c1129' },
-];
 // light: the glow; deep: where it fades to; swing: the two colours of the sweep behind a sword
 const LIGHT = [null, ['#7dff8a', '#1fae55'], ['#9be0ff', '#2a7dff'], ['#dca6ff', '#7a2cff'], ['#ffe39a', '#ff8a1e'], ['#ffb3d9', '#ff3a4e']];
 const SWING = [['#ff6b14', '#ffcc66'], ['#1fae55', '#a8ffb0'], ['#2a7dff', '#b8ecff'], ['#7a2cff', '#e6b8ff'], ['#ff8a1e', '#ffefa8'], ['#ff2a5e', '#ffb37a']];
@@ -16,7 +14,7 @@ const PI = Math.PI, V = p => new THREE.Vector3(...p), loose = g => { const n = g
 const BALL = loose(new THREE.IcosahedronGeometry(1, 2)), GEM = loose(new THREE.OctahedronGeometry(1, 0)), HOOP = loose(new THREE.TorusGeometry(1, .09, 5, 28)), SPIKE = loose(new THREE.ConeGeometry(1, 1, 6));
 const WOOD = '#8a5a34', DARKWOOD = '#4a3340', HIDE = '#7d4b2b', IRON = '#8f9196', SILVER = '#dce6ee', GOLD = '#ffc53d', BRONZE = '#c98a54', NIGHT = '#3b2f40';
 
-function pen(b) {
+export function pen(b) {
   const put = (g, c, kind, ...at) => { b.as = kind; b.add(g, c, ...at); return k; };
   const k = { b,
     ball: (c, x, y, z, a, e = a, f = a, kind = 0) => put(BALL, c, kind, x, y, z, a, e, f), gem: (c, x, y, z, w, h = w, d = w, rx = 0, ry = 0, rz = 0) => put(GEM, c, 0, x, y, z, w, h, d, rx, ry, rz),
@@ -171,5 +169,5 @@ export function makeArmory({ Batch, sky = () => null, time, rich = () => true })
     if (kind === 'archer') { const cord = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, 1.32, 5), new THREE.MeshBasicMaterial({ color: LIGHT[tier]?.[0] ?? '#e8dcc0' })); cord.position.z = -.13; root.add(cord); }
     return { id: tier, object: turn, back: r.back, from: [.25, .25, 1].map(v => v * { sword: 2.75, archer: 2.9, wizard: 2.2 }[kind]), at: [0, 0, 0] };
   }), { sky: sky() });
-  return { make, pictures, high, glow: tier => LIGHT[tier]?.[0] ?? '#e8dcc0', swing: tier => SWING[tier] };
+  return { make, pictures, tailor: makeTailor({ Batch, solid, bright, light: LOOK, rich, sky }), high, glow: tier => LIGHT[tier]?.[0] ?? '#e8dcc0', swing: tier => SWING[tier] };
 }

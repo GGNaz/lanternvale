@@ -73,7 +73,8 @@ export function makeFlourish({ scene, surface, rich, hero }) {
   // a fading copy of the hero left behind
   function ghost(color) {
     const s = ghosts.reduce((a, b) => a.life <= b.life ? a : b); let n = 0; s.life = 1; s.mat.uniforms.tone.value.set(color);
-    hero().traverseVisible(o => { if (!o.isMesh || o.material.side === THREE.BackSide || o.material.transparent) return; const m = s.g.children[n] || new THREE.Mesh(o.geometry, s.mat); if (!s.g.children[n]) { m.matrixAutoUpdate = false; m.frustumCulled = false; s.g.add(m); } n++; m.visible = true; m.geometry = o.geometry; m.matrix.copy(o.matrixWorld); }); s.g.children.forEach((m, i) => { if (i >= n) m.visible = false; });
+    hero().traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !(o.visible || o.userData.slot) || o.material.side === THREE.BackSide || o.material.transparent) return; // the copy wears plain clothes, also under armour
+      const m = s.g.children[n] || new THREE.Mesh(o.geometry, s.mat); if (!s.g.children[n]) { m.matrixAutoUpdate = false; m.frustumCulled = false; s.g.add(m); } n++; m.visible = true; m.geometry = o.geometry; m.matrix.copy(o.matrixWorld); }); s.g.children.forEach((m, i) => { if (i >= n) m.visible = false; });
   }
 
   const flatRing = (x, y, z, tone, size, life, late = 0) => put('hoop', x, y + .12, z, { tone, size, from: .1, life, late });

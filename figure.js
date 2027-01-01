@@ -69,10 +69,10 @@ function face(mood, look, size) {
 
 // look: { skin, fur, cloth, metal, brow, eyes }. Build with part(), then call fuse() once.
 export function makeFigure(look) {
-  learn(look);
+  learn(look); let slot = ''; const tag = s => { slot = s; }; // tag: the armour slot whose piece replaces the parts built from here on, '' for parts that always show
   const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
   const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); p.add(m); return m;
+    const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); m.userData.slot = slot; p.add(m); return m;
   };
   const S = new THREE.SphereGeometry(1, 20, 14), ring = (r, t) => new THREE.TorusGeometry(r, t, 8, 24), soft = (w, h, d) => { const s = new THREE.Shape(), r = Math.min(w, h) * .28; s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); return new THREE.ExtrudeGeometry(s, { depth: d * .5, bevelSize: d * .2, bevelThickness: d * .25, bevelSegments: 2 }).translate(0, 0, -d * .25); };
   const hips = grp(root, 0, .88, 0), chest = grp(hips, 0, .04, 0);
@@ -88,17 +88,18 @@ export function makeFigure(look) {
   };
   function fuse() {
   // pieces that move together and share a material become one mesh, which phones draw far faster
-  const groups = []; root.traverse(o => { if (o.isGroup) groups.push(o); });
-  for (const o of groups) {
-    const by = new Map(); for (const m of o.children) if (m.isMesh && m.children[0]?.material === ink) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
+  const groups = [], still = []; root.traverse(o => { if (o.isGroup) (o.userData.still ? still : groups).push(o); });
+  for (const o of still) { o.updateMatrix(); for (const m of [...o.children]) if (m.userData.slot !== undefined && m.children[0]?.material === ink) { m.updateMatrix(); m.userData.baked = m.matrix.clone().premultiply(o.matrix); o.parent.add(m); } } // a group that never turns on its own joins its parent
+  for (const o of groups) for (const slot of ['', 'helmet', 'gloves', 'top', 'bottom', 'shoes']) {
+    const by = new Map(); for (const m of o.children) if (m.isMesh && m.userData.slot === slot && m.children[0]?.material === ink) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
     const lined = [];
     for (const [material, list] of by) {
-      const baked = list.map(m => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(m.matrix); });
+      const baked = list.map(m => { m.updateMatrix(); const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(m.userData.baked ?? m.matrix); });
       lined.push(...baked.filter((_, i) => list[i].children[0].visible)); o.remove(...list);
-      const one = new THREE.Mesh(join(baked), material); one.castShadow = one.receiveShadow = true; o.add(one);
+      const one = new THREE.Mesh(join(baked), material); one.castShadow = one.receiveShadow = true; one.userData.slot = slot; o.add(one);
     }
-    if (lined.length) o.add(new THREE.Mesh(join(lined), ink));
+    if (lined.length) { const line = new THREE.Mesh(join(lined), ink); line.userData.slot = slot; o.add(line); }
   }
   }
-  return { root, grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest, fuse };
+  return { root, tag, grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest, fuse };
 }

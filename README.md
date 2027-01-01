@@ -70,11 +70,11 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 ## Loot, bag and shop
 
-Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. Any monster may also drop a weapon made for the character you are playing: normal monsters Uncommon or Rare, bosses Epic, Legendary or Mythical. A boss that drops no weapon leaves a pile of pesos worth ten times as much as a normal monster's.
+Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. Any monster may also drop a weapon made for the character you are playing: normal monsters Uncommon or Rare, bosses Epic, Legendary or Mythical. Armor drops in the same way, with its own roll of the dice and the same chances. A boss that drops neither leaves a pile of pesos worth ten times as much as a normal monster's.
 
-Weapons go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and takes no slot. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
+Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and take no slot. When the bag is full you cannot pick up more until you sell or throw something away. The **Equipment** column on its left shows the five pieces of armor you wear: helmet, gloves, top, bottom and shoes. Worn armor takes no bag slot. Something stronger than what you use is put on at once.
 
-**7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
+**7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons and armor (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
 | Rarity | Weapon | Damage | Dropped by | 7 Evelyn |
 |---|---|---|---|---|
@@ -103,6 +103,21 @@ These chances are 20% higher than planned for the beta test: `BETA` in `loot.js`
 Every rarity has its own model for each character. Uncommon and up glow; Epic crackles with lightning; Legendary and Mythical have ribbons of light and sparks. On Low graphics the lightning, ribbons and sparks are left out.
 
 Each comes as a blade, bow or staff. Pesos and the bag are saved for each character.
+
+## Armor
+
+Every slot has one piece of each rarity, and each character has their own designs: plate for the swordsman, light leaf-shaped armor for the archer, hats and robes for the wizard. Defense is taken off all damage you receive.
+
+| Rarity | Set | Helmet | Gloves | Top | Bottom | Shoes | Full set |
+|---|---|---|---|---|---|---|---|
+| Common | Worn | 1% | 1% | 2% | 1% | 1% | 6% |
+| Uncommon | Forest | 2% | 2% | 4% | 2% | 2% | 12% |
+| Rare | Moonlit | 3% | 3% | 6% | 4% | 3% | 19% |
+| Epic | Starfall | 5% | 4% | 8% | 5% | 4% | 26% |
+| Legendary | Sunforged | 6% | 5% | 11% | 7% | 5% | 34% |
+| Mythical | Bakunawa | 9% | 7% | 14% | 10% | 7% | 47% |
+
+7 Evelyn sells Common to Epic, from ₱40 to ₱3,080 a piece. Legendary comes from bosses only, and so does Mythical.
 
 ## Companion pets
 
@@ -163,6 +178,8 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
 - `arms.js`: the 18 weapon models, their glow and their pictures
+- `armor.js`: the armor of all three characters, and fitting it to the body
+- `rarity.js`: the six rarities and their colors
 - `portraits.js`: small pictures of 3D models for the bag and the shops
 - `loot.js`: pesos, weapons and picking them up
 - `bag.js`: the bag, and buying and selling

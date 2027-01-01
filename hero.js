@@ -10,11 +10,11 @@ const LOOKS = {
   wizard: { fur: ['#d3c9ee'], cloth: ['#6a3a94', '#4650a3'], skin: SKIN, HAIR: '#d3c9ee', LINEN: '#4650a3', TEAL: '#6a3a94', PLUM: '#38304f', HIDE: '#6d4733', DARK: '#40281f', brow: '#8f7fbd', eyes: ['#4a1f5e', '#a04fc0', '#ffc6ee'] },
 };
 
-function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }) {
+function makeWizard({ tag, grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest }) {
   const { HAIR, LINEN, TEAL, PLUM, HIDE, DARK } = LOOKS.wizard;
   // body: linen tunic, open teal waistcoat, wide belt, pouches
-  part(hips, turned([[.02, -.13], [.12, -.11], [.158, -.02], [.14, .07]], 1.06, .84), PLUM);
-  part(chest, turned([[.135, .02], [.132, .1], [.162, .24], [.186, .35], [.165, .43], [.075, .485], [.055, .52]], 1.12, .74), LINEN);
+  tag('bottom'); part(hips, turned([[.02, -.13], [.12, -.11], [.158, -.02], [.14, .07]], 1.06, .84), PLUM);
+  tag('top'); part(chest, turned([[.135, .02], [.132, .1], [.162, .24], [.186, .35], [.165, .43], [.075, .485], [.055, .52]], 1.12, .74), LINEN);
   part(chest, turned([[.196, -.1], [.178, -.04], [.142, .05]], 1.08, .88, .42, 5.44), TEAL);
   part(chest, turned([[.146, .07], [.146, .12], [.174, .24], [.197, .35], [.172, .435], [.11, .47]], 1.12, .77, .5, 5.28), TEAL);
   part(chest, ring(.05, .008), GOLD, 0, .36, .128, 0, 0, 0, 1, 1, .6);
@@ -23,7 +23,7 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
   for (const [x, z, a, s] of [[.165, .06, 1.15, 1], [-.17, .035, -1.3, .85], [.13, -.12, 2.5, .8]]) { part(chest, soft(.1 * s, .12 * s, .06), HIDE, x, -.03, z, 0, a, 0); part(chest, soft(.106 * s, .055 * s, .068), DARK, x, .01, z, 0, a, 0); part(chest, S, GOLD, x + Math.sin(a) * .04, -.012, z + Math.cos(a) * .04, 0, 0, 0, .011, .011, .011); }
 
   // head
-  const head = grp(chest, 0, .5, 0); part(head, turned([[.062, -.03], [.052, .03], [.056, .08]]), SKIN);
+  tag(''); const head = grp(chest, 0, .5, 0); part(head, turned([[.062, -.03], [.052, .03], [.056, .08]]), SKIN);
   const skull = new THREE.SphereGeometry(1, 40, 28), P = skull.attributes.position;
   for (let i = 0; i < P.count; i++) { let x = P.getX(i) * .176, y = P.getY(i) * .198, z = P.getZ(i) * .176; const t = Math.max(0, -y / .198); x *= 1 - .31 * t ** 2.1; z *= z < 0 ? 1 - .4 * t : 1 - .16 * t ** 2.4; P.setXYZ(i, x, y, z); }
   skull.computeVertexNormals(); part(head, skull, SKIN, 0, .2, 0);
@@ -47,15 +47,16 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
   const skirts = [];
   {
     // a tall hat that has seen some weather: the cone leans back and folds over at the tip
-    const hat = grp(head, 0, .305, -.02), cone = turned([[.226, 0], [.214, .06], [.17, .19], [.115, .34], [.062, .48], [.004, .62]]), q = cone.attributes.position; hat.rotation.set(-.2, 0, .05);
+    tag('helmet'); const hat = grp(head, 0, .305, -.02), cone = turned([[.226, 0], [.214, .06], [.17, .19], [.115, .34], [.062, .48], [.004, .62]]), q = cone.attributes.position; hat.rotation.set(-.2, 0, .05); hat.userData.still = true;
     for (let i = 0; i < q.count; i++) { const y = q.getY(i), k = Math.max(0, y - .2) / .42; q.setXYZ(i, q.getX(i) + k * k * .13, y - k * k * k * .16, q.getZ(i) - k * k * .24); } cone.computeVertexNormals();
     part(hat, cone, TEAL); const brim = turned([[.2, .02], [.3, .004], [.385, .012], [.392, .024], [.3, .02], [.2, .04]]), r = brim.attributes.position; for (let i = 0; i < r.count; i++) { const x = r.getX(i), z = r.getZ(i); r.setY(i, r.getY(i) - Math.abs(x) * .16 + Math.sin(Math.atan2(z, x) * 3) * .012); } brim.computeVertexNormals(); part(hat, brim, TEAL);
     part(hat, turned([[.224, .025], [.232, .035], [.224, .085], [.214, .09]]), GOLD); part(hat, soft(.085, .085, .03), LINEN, 0, .06, .232, -.1, 0, .785); part(hat, S, GOLD, 0, .06, .252, 0, 0, 0, .02, .02, .012);
     // the robe hangs in a front and a back half that follow the legs
-    for (const s of [1, -1]) { const h = grp(hips, 0, .0, 0); part(h, turned([[.3, -.6], [.262, -.4], [.2, -.16], [.15, .03]], 1.02, .86, s > 0 ? -1.62 : 1.52, 3.24), LINEN); part(h, turned([[.301, -.61], [.31, -.6], [.297, -.55]], 1.02, .86, s > 0 ? -1.62 : 1.52, 3.24), GOLD); skirts.push(h); }
+    tag('bottom'); for (const s of [1, -1]) { const h = grp(hips, 0, .0, 0); part(h, turned([[.3, -.6], [.262, -.4], [.2, -.16], [.15, .03]], 1.02, .86, s > 0 ? -1.62 : 1.52, 3.24), LINEN); part(h, turned([[.301, -.61], [.31, -.6], [.297, -.55]], 1.02, .86, s > 0 ? -1.62 : 1.52, 3.24), GOLD); skirts.push(h); }
   }
 
   // scarf
+  tag('');
   part(chest, ring(.108, .046), TEAL, 0, .475, .004, Math.PI / 2 + .16, 0, 0, 1.08, 1.02, 1.1); part(chest, ring(.1, .034), TEAL, 0, .52, -.002, Math.PI / 2 + .1, .1);
   const scarf = [];
   for (const s of [-1, 1]) { let p = grp(chest, s * .082, .47, -.185); for (let i = 0; i < 6; i++) { p = grp(p, 0, i ? -.125 : 0, 0); part(p, new THREE.BoxGeometry(.15 + i * .022, .135, .016, 2, 1, 1), i === 5 ? GOLD : TEAL, 0, -.0625, 0); scarf.push([p, i, s]); } }
@@ -63,19 +64,19 @@ function makeWizard({ grp, part, turned, lock, join, ring, soft, S, wearFace, hi
   // arms and legs, turned with some muscle in them
   const arm = s => {
     const a = grp(chest, s * .232, .405, 0), b = grp(a, 0, -.25, 0); a.rotation.order = 'YXZ';
-    part(a, turned([[.04, -.262], [.046, -.2], [.053, -.13], [.056, -.05], [.03, .035]]), SKIN);
-    part(a, turned([[.074, -.125], [.068, -.1], [.074, -.02], [.05, .052], [.004, .066]]), LINEN); part(a, turned([[.073, -.128], [.079, -.118], [.073, -.106]]), TEAL);
-    part(b, turned([[.03, -.25], [.036, -.2], [.05, -.08], [.046, -.01], [.02, .035]]), SKIN);
-    part(b, turned([[.038, -.235], [.044, -.2], [.056, -.1], [.056, -.07]]), HIDE); for (const y of [-.075, -.225]) part(b, ring(y < -.1 ? .04 : .056, .007), GOLD, 0, y, 0, Math.PI / 2);
+    tag(''); part(a, turned([[.04, -.262], [.046, -.2], [.053, -.13], [.056, -.05], [.03, .035]]), SKIN);
+    tag('top'); part(a, turned([[.074, -.125], [.068, -.1], [.074, -.02], [.05, .052], [.004, .066]]), LINEN); part(a, turned([[.073, -.128], [.079, -.118], [.073, -.106]]), TEAL);
+    tag(''); part(b, turned([[.03, -.25], [.036, -.2], [.05, -.08], [.046, -.01], [.02, .035]]), SKIN);
+    tag('gloves'); part(b, turned([[.038, -.235], [.044, -.2], [.056, -.1], [.056, -.07]]), HIDE); for (const y of [-.075, -.225]) part(b, ring(y < -.1 ? .04 : .056, .007), GOLD, 0, y, 0, Math.PI / 2);
     { part(b, turned([[.105, -.235], [.088, -.16], [.062, -.03], [.03, .05]], .9, 1.15), LINEN); part(b, turned([[.104, -.24], [.111, -.232], [.102, -.205]], .9, 1.15), GOLD); }
-    const h = grp(b, 0, -.29, 0); part(h, S, SKIN, 0, .005, 0, 0, 0, 0, .026, .042, .038);
+    tag(''); const h = grp(b, 0, -.29, 0); part(h, S, SKIN, 0, .005, 0, 0, 0, 0, .026, .042, .038);
     for (let i = 0; i < 4; i++) part(h, S, SKIN, -s * .016, -.026 - (i === 1 || i === 2 ? .004 : 0), -.026 + i * .0175, 0, 0, -s * .4, .02, .027, .0105);
     part(h, S, SKIN, -s * .012, .004, .042, .5, 0, 0, .012, .028, .012); return [a, b, h];
   };
   const leg = s => {
     const a = grp(hips, s * .088, -.03, 0), b = grp(a, 0, -.41, 0);
-    part(a, turned([[.06, -.45], [.078, -.36], [.09, -.2], [.094, -.06], [.05, .04]]), PLUM); part(b, turned([[.05, -.2], [.074, -.07], [.066, .03]]), PLUM);
-    part(b, turned([[.052, -.4], [.053, -.33], [.07, -.2], [.077, -.09], [.082, -.045]]), HIDE); part(b, turned([[.079, -.115], [.092, -.095], [.096, -.045], [.086, -.03]]), DARK);
+    tag('bottom'); part(a, turned([[.06, -.45], [.078, -.36], [.09, -.2], [.094, -.06], [.05, .04]]), PLUM); part(b, turned([[.05, -.2], [.074, -.07], [.066, .03]]), PLUM);
+    tag('shoes'); part(b, turned([[.052, -.4], [.053, -.33], [.07, -.2], [.077, -.09], [.082, -.045]]), HIDE); part(b, turned([[.079, -.115], [.092, -.095], [.096, -.045], [.086, -.03]]), DARK);
     for (const y of [-.2, -.31]) part(b, ring(y < -.25 ? .056 : .072, .009), DARK, 0, y, 0, Math.PI / 2); part(b, S, GOLD, s * .07, -.2, .02, 0, 0, 0, .013, .015, .013);
     const f = new THREE.SphereGeometry(1, 20, 14), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); p.setXYZ(i, p.getX(i) * (.062 + .006 * z), Math.max(-.034, p.getY(i) * (.062 - .018 * z)), z * .138); } f.computeVertexNormals();
     part(b, f, HIDE, 0, -.395, .05); part(b, turned([[.066, 0], [.068, .012], [.064, .022]], 1, 2.12), DARK, 0, -.44, .05); return [a, b];
@@ -99,7 +100,7 @@ export function makeHero(scene, type, armory) {
     fragmentShader: `varying vec2 p;uniform float u,dir,fade;uniform vec3 c1,c2;void main(){float a=atan(p.x,p.y)*dir,r=length(p)/.86;float lead=mix(-1.9,1.7,u),t=(a-lead+1.9)/1.9;if(t<0.||t>1.)discard;
       float edge=smoothstep(.75,2.,r)*smoothstep(2.35,2.2,r);float k=t*t*smoothstep(1.,.94,t)*edge*fade;gl_FragColor=vec4(mix(c1,c2,k)*1.15,min(1.,k*1.5));}` });
   const arc = new THREE.Mesh(new THREE.RingGeometry(.7, 2.4, 48, 1).scale(.86, .86, 1), arcMat); arc.visible = false; root.add(arc);
-  kit.fuse(); scene.add(root);
+  kit.fuse(); scene.add(root); const suit = armory.tailor.fit(type, root, [hips, chest, head, ...[0, 1, 2].flatMap(j => [A[0][j], A[1][j]]), ...[0, 1].flatMap(j => [L[0][j], L[1][j]]), ...skirts]);
 
   let drawn = 0, blink = 2;
   // tier: how rare the weapon in hand is, 0 to 5; see arms.js
@@ -173,5 +174,5 @@ export function makeHero(scene, type, armory) {
   function express(busy, t, dt) {
     blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const feel = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; mood(feel);
   }
-  return { root, hips, chest, head, L, A, scarf, act, rest, wear };
+  return { root, hips, chest, head, L, A, scarf, act, rest, wear, dress: suit.dress };
 }

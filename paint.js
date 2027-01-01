@@ -101,7 +101,7 @@ const ONE_SIDED = 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 no
 /* mode: 'batch' reads its surface from the geometry, 'part' is one surface using the shape's own uv */
 export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strength = 1, shine = .75 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, ...o });
-  m.customProgramCacheKey = () => 'painted' + mode + !!wind;
+  m.customProgramCacheKey = () => 'painted' + mode + !!wind + shine;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { art: { value: art }, partKind: { value: kind }, strength: { value: strength } }); if (wind) s.uniforms.time = wind;
     s.vertexShader = (mode === 'batch' ? 'attribute vec3 skin;attribute vec2 edge;' : 'uniform float partKind;') + 'varying vec3 vSkin;varying vec2 vEdge;' + (wind ? 'uniform float time;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

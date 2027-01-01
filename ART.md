@@ -36,9 +36,15 @@ Bright red names and crowns belong to monsters. Yellow is for buttons and reward
 
 ## Weapons
 
-- Six rarities, each with its own colour: Common grey, Uncommon green, Rare blue, Epic violet, Legendary gold, Mythical crimson. `RARITY` in `arms.js` holds them.
+- Six rarities, each with its own colour: Common grey, Uncommon green, Rare blue, Epic violet, Legendary gold, Mythical crimson. `RARITY` in `rarity.js` holds them.
 - A new weapon is one more function in `SWORDS`, `BOWS` or `STAVES` in `arms.js`. The higher the rarity, the bolder the outline and the more it glows; Common never glows.
 - Limits: 9,000 triangles and eight draws with everything on. Movement happens in shaders, never by changing geometry each frame.
+
+## Armor
+
+- One function for each slot in `armor.js`, with the differences between characters and rarities inside. Colors come from `STYLE`, body measures from `BODY`.
+- Shapes are built around the joints (`at(HEAD)`, `at(FORE + i)`) and become one skinned mesh: at most 9,000 triangles a piece and five draws for a whole suit.
+- Body parts that a piece replaces are marked with `tag('helmet')` and so on where the body is built. Skin, faces and long hair are never marked.
 
 ## Monsters
 
