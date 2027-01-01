@@ -191,6 +191,15 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 
 Frozen Tundra has falling snow, glaciers, snowy pines, a frozen river to walk on, snow hares and Hamog Village. King Frost Kapre lives to the northwest, King Pugot to the northeast; the light, the sky and the air change as you walk into their homes. From either far map the jeepney also goes on to the other.
 
+## Online accounts
+
+Players can go on with the same characters on every device by logging in with Google or with a username and password. It is off until the Supabase project in `account-config.js` is filled in; `accounts/SETUP.md` has the steps.
+
+- The game saves in the browser first and online a few seconds later. Without internet it keeps playing and catches up afterwards.
+- Characters made before logging in move into the account. If the account already has one of that kind, or if one character was played on two devices at once, the game shows both and asks which to keep.
+- Logging out clears the account's characters from that browser once they are safely online.
+- Playing without an account works as before.
+
 ## Files
 
 - `index.html`, `style.css`: page, loading screen and on-screen controls
@@ -205,6 +214,12 @@ Frozen Tundra has falling snow, glaciers, snowy pines, a frozen river to walk on
 - `route.js`: stops, roads and fares, with no drawing in it
 - `desert.js`: Sunfall Wastes: its layout, dunes, mesas and plants
 - `tests/desert.test.mjs`: desert checks, run with `node --test tests/desert.test.mjs`
+- `account.js`: logging in and out, the account window, and sending and fetching characters
+- `account-config.js`: the address and public key of the Supabase project
+- `vendor/supabase.js`: the Supabase client 2.121.0, unchanged from npm and loaded only when someone logs in
+- `sync.js`: decides what to do when this device and the account differ
+- `accounts/setup.sql`, `accounts/SETUP.md`: the database with its privacy rules, and how to set it up
+- `tests/sync.test.mjs`: checks for it, run with `node --test tests/sync.test.mjs`
 - `lands.js`: the list of maps (level, fare, place in the world), the jeepney stop and where a beaten hero wakes up
 - `tundra.js`: Frozen Tundra: its layout, glaciers, river, village, pines and snowfall
 - `frost.js`: Kapre Heights and the Silent Palace, the homes of its two kings

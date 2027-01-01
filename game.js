@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
 import { FRESH, lookFrom, makeGhost } from './looks.js';
+import { makeAccount } from './account.js';
 import { makeCustomizer } from './customize.js';
 import { makePerson } from './folk.js';
 import { LAIR, GROVE, HOLLOW, DEEP, buildLair, level as levelled, lift as dais } from './lair.js';
@@ -775,7 +776,7 @@ function showPet(dt, k, t) {
 const atlas = makeChart({ $, size: SIZE, me, onToggle(open) { letGo(); hud.inert = open; },
   land: () => ({ name: there.name, img: charts[there.id], x: there.x, goal: questGoal(), places: PLACES.filter(p => landOf(p[1]) === there).map(([name, x, z, , kind]) => { const b = kind === true && BOSSES.find(b => Math.hypot(b.x - x, b.z - z) < 20); return b ? { name: b.name, level: b.level, x, z, kind } : { name, x, z, kind }; }).sort((a, b) => (a.level ?? 0) - (b.level ?? 0)) }) });
 $('chart').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(false); atlas.show(); });
-const paused = () => bag.mode || ride.open || petBoard.open || atlas.open || questBoard.open;
+const paused = () => account.open || bag.mode || ride.open || petBoard.open || atlas.open || questBoard.open;
 // ───────── town festivals: quests from the boards (rules in quests.js) ─────────
 const quests = makeQuests({ fight, me, monsters, needed: () => expNeeded(), riding: () => ride.riding, on: {
   step(q, text) { sound.spark(); spells.fx.burst(me.p.x, me.p.y + 1.6, me.p.z, FIESTAS[q.fiesta].color, 3); if (text) say(text, 2600); save(); },
@@ -821,7 +822,7 @@ function gainExp(n) {
   if (fight.level > old) { fight.hp = maxHp(); fight.mana = 100; showHealth(); sound.levelUp(); spells.celebrate(me); say(`Level ${fight.level}!`); }
   showExp(); save();
 }
-// one saved character of each kind, kept in this browser
+// one saved character of each kind, kept in this browser and, for players who log in, online
 let heroName = '', saves = {}; const drafts = {}, lookOf = k => saves[k]?.look ?? (drafts[k] ??= { ...FRESH[k] }); // drafts: looks chosen for characters that do not exist yet
 const save = () => { saves[kind] = { name: heroName, look: lookOf(kind), level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], worn: { ...fight.worn }, pets: [...fight.pets], pet: fight.pet, quests: { ...fight.quests, done: [...fight.quests.done] } }; keep(); };
 const OLD = ['mosscap', 'wailing', 'tidebreaker', 'stormhoof'];
@@ -830,12 +831,11 @@ const packed = s => { // before the weapon slot, the weapon in hand lay in the b
   if (!worn.weapon) { const held = list[s.held]; if (held && !ITEMS[held].slot) [worn.weapon] = list.splice(s.held, 1); else if (!Array.isArray(s.bag) && OLD[s.weapon - 1]) worn.weapon = OLD[s.weapon - 1]; }
   return { bag: list, worn };
 };
-const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
-try {
-  const all = JSON.parse(localStorage.getItem('lanternvale-heroes')) || {}, old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old && !all.sword) all.sword = { ...old, name: '' }; // progress from before characters had names
-  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), look: lookFrom(s.look, k), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s), ...petsFrom(s), quests: questsFrom(s) }; }
-  if (saves[all.last]) saves.last = all.last;
-} catch {}
+const heroFrom = (k, s) => s?.level >= 1 && s.exp >= 0 ? { name: String(s.name || '').slice(0, 14), look: lookFrom(s.look, k), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s), ...petsFrom(s), quests: questsFrom(s) } : null;
+const redraw = k => { for (const q in drafts) delete drafts[q]; if (!playing) choose(k); };
+const account = makeAccount({ $, kinds: Object.keys(CLASSES), titles: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.title])), heroOf: heroFrom, heroes: () => saves, busy: () => playing && kind, leave: () => leave(),
+  put(k, hero) { if (hero) saves[k] = hero; else { delete saves[k]; if (saves.last === k) delete saves.last; } redraw(kind); }, swap(all) { saves = all; redraw(saves.last || kind); }, onToggle(open) { letGo(); hud.inert = $('title').inert = open; } });
+const keep = () => account.keep(); saves = account.first();
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   if (!playing) return; // something still in flight when the player left
@@ -948,6 +948,7 @@ stage.addEventListener('contextmenu', e => e.preventDefault());
 const GAME = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyJ', 'Digit1', 'Digit2', 'Digit3', 'Digit4']);
 addEventListener('keydown', e => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (account.open) { if (e.code === 'Escape') account.close(); return; }
   if (bag.mode) { if (['Escape', 'KeyB', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); bag.close(); } return; }
   if (ride.open) { if (['Escape', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); ride.hide(); } return; }
   if (petBoard.open) { if (['Escape', 'KeyP', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); petBoard.close(); } return; }
@@ -969,7 +970,7 @@ press('run', () => { input.sprint = !input.sprint; $('run').setAttribute('aria-p
 let sayTimer; const say = (t, ms = 2600) => { $('place').textContent = t; $('place').classList.add('on'); clearTimeout(sayTimer); sayTimer = setTimeout(() => $('place').classList.remove('on'), ms); };
 // iPhones have no full screen for web pages, so the button explains the Home Screen instead; the game started from there already fills the screen
 const goFull = document.documentElement.requestFullscreen ?? document.documentElement.webkitRequestFullscreen, showHome = on => { $('home').hidden = !on; hud.inert = on || !!paused(); if (on) { letGo(); $('homeClose').focus(); } };
-$('homeOpen').hidden = window.top === window; $('full').hidden = navigator.standalone === true;
+$('homeOpen').hidden = window.top === window; if (account.on) $('homeNote').textContent = 'Log in there to go on with the same characters. Without an account, the Home Screen game starts with new ones.'; $('full').hidden = navigator.standalone === true;
 $('homeClose').addEventListener('click', () => showHome(false)); $('home').addEventListener('click', e => { if (e.target === $('home')) showHome(false); }); addEventListener('keydown', e => { if (e.code === 'Escape') showHome(false); });
 async function fullscreen(quiet) {
   if (!goFull) { if (!quiet) showHome(true); return; }
@@ -1201,9 +1202,9 @@ function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; ride.waitAt(landOf(me.p.x)); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
   hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); // so the first glowing weapon or armour does not make a phone stutter
-  window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
+  window.lanternReady = true; account.begin(); $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { canopy, palace, tundra, lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { account, get saves() { return saves; }, canopy, palace, tundra, lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);
