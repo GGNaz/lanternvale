@@ -1,38 +1,45 @@
-// What monsters leave behind: peso coins, and from bosses sometimes a weapon for the character who beat them.
+// What monsters leave behind: peso coins, and sometimes a weapon for the character who beat them.
 import * as THREE from 'three';
 import { between } from './physics.js';
 import { RARITY } from './arms.js';
 
-// weapons: the bonus is added to all damage; `from` names the boss who drops it, the others are sold at 7 Evelyn
-// tier: 0 common, 1 uncommon, 2 rare, 3 epic, 4 legendary, 5 mythical; chance: how often its boss drops it
+// weapons: the bonus is added to all damage; shop: also sold at 7 Evelyn
+// tier: 0 common, only from the shop; 1 uncommon and 2 rare, from normal monsters; 3 epic, 4 legendary and 5 mythical, from bosses
 export const ITEMS = {
-  mosscap: { name: 'Mosscap', tier: 0, bonus: .1, price: 500, from: 'duwende', chance: .5 },
-  wailing: { name: 'Wailing', tier: 1, bonus: .2, price: 900, from: 'tiyanak', chance: .4 },
-  tidebreaker: { name: 'Tidebreaker', tier: 2, bonus: .3, price: 1300, from: 'shokoy', chance: .3 },
-  stormhoof: { name: 'Stormhoof', tier: 4, bonus: .45, price: 2600, from: 'tikbalang', chance: .15 },
-  bamboo: { name: 'Worn', tier: 0, bonus: .05, price: 60 },
-  steel: { name: 'Forest', tier: 1, bonus: .15, price: 450 },
-  moonlit: { name: 'Moonlit', tier: 2, bonus: .25, price: 1300 },
-  starfall: { name: 'Starfall', tier: 3, bonus: .38, price: 3000 },
-  bakunawa: { name: 'Bakunawa', tier: 5, bonus: .65, price: 9000, from: 'any' }, // named after the dragon that swallows the moon; every boss may hold it
+  bamboo: { name: 'Worn', tier: 0, bonus: .05, price: 60, shop: true },
+  mosscap: { name: 'Mosscap', tier: 0, bonus: .1, price: 200, shop: true },
+  steel: { name: 'Forest', tier: 1, bonus: .15, price: 450, shop: true },
+  wailing: { name: 'Wailing', tier: 1, bonus: .2, price: 900 },
+  moonlit: { name: 'Moonlit', tier: 2, bonus: .25, price: 1300, shop: true },
+  tidebreaker: { name: 'Tidebreaker', tier: 2, bonus: .3, price: 1300 },
+  starfall: { name: 'Starfall', tier: 3, bonus: .38, price: 3000, shop: true },
+  stormhoof: { name: 'Stormhoof', tier: 4, bonus: .45, price: 2600 },
+  bakunawa: { name: 'Bakunawa', tier: 5, bonus: .65, price: 9000 }, // named after the dragon that swallows the moon
 };
 for (const o of Object.values(ITEMS)) Object.assign(o, { rarity: RARITY[o.tier].name, color: RARITY[o.tier].color });
-const MYTH = { duwende: .01, tiyanak: .02, shokoy: .03, tikbalang: .05 };
-export const SLOTS = 10, STOCK = Object.keys(ITEMS).filter(id => !ITEMS[id].from), PRIZES = Object.keys(ITEMS).filter(id => ITEMS[id].from);
+export const SLOTS = 10, STOCK = Object.keys(ITEMS).filter(id => ITEMS[id].shop), PRIZES = Object.keys(ITEMS).filter(id => ITEMS[id].tier);
+// how often each boss drops an epic, a legendary and a mythical weapon
+const BOSS = { duwende: [.3, .05, .01], tiyanak: [.35, .08, .02], shokoy: [.4, .12, .03], tikbalang: [.45, .18, .05] };
+// a normal monster: uncommon 3% and rare 0.6% at level 1, 6% and 2.5% at level 20
+export const oddsFor = (type, level, boss) => { const l = Math.min(level, 30); return boss ? [0, 0, 0, ...BOSS[type]] : [0, .03 + .0015 * l, .005 + .001 * l]; };
 const NOUN = { sword: 'Blade', archer: 'Bow', wizard: 'Staff' };
 export const itemName = (kind, id) => `${ITEMS[id].name} ${NOUN[kind]}`, sellPrice = id => Math.round(ITEMS[id].price * .4);
 const rand = (a, b) => a + Math.random() * (b - a);
 // level 1 is worth about 6 pesos, level 10 about 26, level 20 about 48; a boss's pile is ten times that
 export const goldFor = (level, boss) => Math.round((4 + 2.2 * level) * rand(.9, 1.1) * (boss ? 10 : 1));
-// what a boss drops: now and then the mythical weapon, more often its own, otherwise nothing here and a pile of pesos instead
-export const prizeFor = (type, luck = Math.random()) => { const id = PRIZES.find(id => ITEMS[id].from === type); return luck < MYTH[type] ? 'bakunawa' : luck < MYTH[type] + ITEMS[id].chance ? id : null; };
+// the weapon a defeated monster leaves, or null; the rarest is tried first. free: weapons that are not lying on the ground already
+export function prizeFor({ type, level, boss }, free = () => true, luck = Math.random(), which = Math.random()) {
+  const odds = oddsFor(type, level, boss);
+  for (let tier = odds.length - 1; tier > 0; tier--) { if (luck < odds[tier]) { const list = PRIZES.filter(id => ITEMS[id].tier === tier && free(id)); return list[Math.floor(which * list.length)] ?? null; } luck -= odds[tier]; }
+  return null;
+}
 
 export function makeLoot({ armory, scene, surface, blocked, sound, fx, onGold, onWeapon, onFull }) {
   const N = 140, REACH = 3.6, LIFE = 90, coins = Array.from({ length: N }, () => ({ value: 0 })), O = new THREE.Object3D(), at = new THREE.Vector3(); let next = 0, purse = 0, quiet = 0, time = 0;
   const disc = new THREE.LatheGeometry([[.001, .03], [.1, .03], [.115, .045], [.15, .045], [.16, .03], [.16, -.03], [.15, -.045], [.115, -.045], [.1, -.03], [.001, -.03]].map(p => new THREE.Vector2(...p)), 14).rotateX(Math.PI / 2);
   const heap = new THREE.InstancedMesh(disc, new THREE.MeshStandardMaterial({ color: '#ffc531', emissive: '#c97a10', emissiveIntensity: .55, metalness: .35, roughness: .35 }), N); heap.frustumCulled = false; heap.castShadow = true; heap.count = 0; scene.add(heap);
 
-  // ── weapons: each floats and turns in a shaft of light until it is picked up; every boss has its own
+  // ── weapons: each floats and turns in a shaft of light until it is picked up
   const stands = Object.fromEntries(PRIZES.map(id => [id, makeStand(id)])); let told = false;
   function makeStand(id) {
     const root = new THREE.Group(), light = new THREE.MeshBasicMaterial({ transparent: true, opacity: .26, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), float = new THREE.Group(); root.visible = false; scene.add(root); root.add(float);
@@ -49,7 +56,7 @@ export function makeLoot({ armory, scene, surface, blocked, sound, fx, onGold, o
 
   // h: the defeated monster, as told by monsters.hurt
   function drop(h, kind, plenty = 1) { // plenty: more pesos, thanks to a pet
-    const y = surface(h.x, h.z), prize = h.boss ? prizeFor(h.type) : null;
+    const y = surface(h.x, h.z), prize = prizeFor(h, id => !stands[id].on || stands[id].age > LIFE); // one that was left behind for long may appear again elsewhere
     if (prize) { const s = stands[prize]; Object.assign(s, { on: true, age: 0, x: h.x, y, z: h.z }); s.root.position.set(h.x, y, h.z); if (s.kind !== kind) { s.gear?.root.removeFromParent(); s.kind = kind; s.gear = armory.make(kind, ITEMS[prize].tier); s.gear.root.position.y = { sword: -.44, archer: 0, wizard: -.1 }[kind]; s.float.add(s.gear.root); } s.root.visible = true; sound.prize(); }
     let left = Math.round(goldFor(h.level, h.boss && !prize) * plenty), n = Math.min(left, h.boss && !prize ? 30 : 3 + Math.floor(h.level / 3));
     for (; n > 0; n--) {

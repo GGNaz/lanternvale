@@ -70,23 +70,33 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 
 ## Loot, bag and shop
 
-Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. A boss may drop its weapon, made for the character you are playing. Otherwise it drops a pile of pesos worth ten times as much as a normal monster's.
+Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. Any monster may also drop a weapon made for the character you are playing: normal monsters Uncommon or Rare, bosses Epic, Legendary or Mythical. A boss that drops no weapon leaves a pile of pesos worth ten times as much as a normal monster's.
 
 Weapons go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and takes no slot. When the bag is full you cannot pick up more weapons until you sell or throw something away. The bag is also where you choose which weapon to use.
 
 **7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
-| Rarity | Weapon | Damage | Where | Price |
+| Rarity | Weapon | Damage | Dropped by | 7 Evelyn |
 |---|---|---|---|---|
-| Common | Worn | +5% | 7 Evelyn | ₱60 |
-| Common | Mosscap | +10% | King Duwende, 50% | |
-| Uncommon | Forest | +15% | 7 Evelyn | ₱450 |
-| Uncommon | Wailing | +20% | King Tiyanak, 40% | |
-| Rare | Moonlit | +25% | 7 Evelyn | ₱1,300 |
-| Rare | Tidebreaker | +30% | King Shokoy, 30% | |
-| Epic | Starfall | +38% | 7 Evelyn | ₱3,000 |
-| Legendary | Stormhoof | +45% | King Tikbalang, 15% | |
-| Mythical | Bakunawa | +65% | Any boss: Duwende 1%, Tiyanak 2%, Shokoy 3%, Tikbalang 5% | |
+| Common | Worn | +5% | | ₱60 |
+| Common | Mosscap | +10% | | ₱200 |
+| Uncommon | Forest | +15% | Normal monsters | ₱450 |
+| Uncommon | Wailing | +20% | Normal monsters | |
+| Rare | Moonlit | +25% | Normal monsters | ₱1,300 |
+| Rare | Tidebreaker | +30% | Normal monsters | |
+| Epic | Starfall | +38% | Bosses | ₱3,000 |
+| Legendary | Stormhoof | +45% | Bosses | |
+| Mythical | Bakunawa | +65% | Bosses | |
+
+| Chance | Uncommon | Rare | Epic | Legendary | Mythical |
+|---|---|---|---|---|---|
+| Normal monster, level 1 | 3% | 0.6% | | | |
+| Normal monster, level 10 | 4.5% | 1.5% | | | |
+| Normal monster, level 20 | 6% | 2.5% | | | |
+| King Duwende | | | 30% | 5% | 1% |
+| King Tiyanak | | | 35% | 8% | 2% |
+| King Shokoy | | | 40% | 12% | 3% |
+| King Tikbalang | | | 45% | 18% | 5% |
 
 Every rarity has its own model for each character. Uncommon and up glow; Epic crackles with lightning; Legendary and Mythical have ribbons of light and sparks. On Low graphics the lightning, ribbons and sparks are left out.
 

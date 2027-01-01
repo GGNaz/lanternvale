@@ -6,7 +6,7 @@ import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeTutorial } from './tutorial.js';
-import { makeLoot, ITEMS, SLOTS, PRIZES, itemName } from './loot.js';
+import { makeLoot, ITEMS, SLOTS, itemName } from './loot.js';
 import { makeBag } from './bag.js';
 import { makeArmory } from './arms.js';
 import { buildShop } from './shop.js';
@@ -754,8 +754,9 @@ function gainExp(n) {
 // one saved character of each kind, kept in this browser
 let heroName = '', saves = {};
 const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], held: fight.held, pets: [...fight.pets], pet: fight.pet }; keep(); };
+const OLD = ['mosscap', 'wailing', 'tidebreaker', 'stormhoof'];
 const packed = s => { // before the bag, a save only held the number of its one weapon
-  const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : PRIZES[s.weapon - 1] ? [PRIZES[s.weapon - 1]] : [], held = Array.isArray(s.bag) ? s.held : list.length - 1; return { bag: list, held: Number.isInteger(held) && list[held] ? held : -1 };
+  const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : OLD[s.weapon - 1] ? [OLD[s.weapon - 1]] : [], held = Array.isArray(s.bag) ? s.held : list.length - 1; return { bag: list, held: Number.isInteger(held) && list[held] ? held : -1 };
 };
 const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
 try {
