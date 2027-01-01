@@ -75,5 +75,5 @@ Triangles, counted on the detailed model:
 
 - Anything placed more than a few times is instanced (`scatter()` or `InstancedMesh`). Buildings are merged with `Batch`.
 - Every plant type over 200 triangles has a distant model.
-- No image files in the world: textures share one set of painted layers, so a new material costs no download. Only the loading screen uses pictures (`loading/`): one painted scene, and the monsters drawn from their own models. Keep them under 300 KB together.
+- No image files in the world: textures share one set of painted layers, so a new material costs no download. Only the loading screen uses pictures (`loading/`): one painted scene and the logo, which the login page uses too. Keep them under 300 KB together.
 - Check new work on **Low**, **Medium** and **High**, and on a phone-sized screen.

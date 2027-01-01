@@ -203,7 +203,7 @@ Players can go on with the same characters on every device by logging in with Go
 ## Files
 
 - `index.html`, `style.css`: page, loading screen and on-screen controls
-- `loading/`: the pictures of the loading screen
+- `loading/`: the painted scene of the loading screen, and the logo
 - `manifest.json`, `icon-*.png`: name and icon for the Home Screen
 - `game.js`: world, input, camera, combat and main loop
 - `physics.js`: fixed-step physics (collisions, gravity, friction, bounce, mass, stacking), with no drawing or game rules in it

@@ -10,36 +10,30 @@
 body{margin:0;background:#2c3a22}
 #load{--at:.02;position:fixed;inset:0;z-index:9;overflow:hidden;font:500 17px/1.25 "Alegreya Sans",system-ui,sans-serif;color:#fff3d6;text-align:center;background:linear-gradient(#5b628f,#b98f7a 42%,#46552f 64%,#2c3a22);transition:opacity .45s;touch-action:none;user-select:none;-webkit-user-select:none;container-type:size}
 #load.gone{opacity:0;pointer-events:none}#load p{margin:0}#load i{font-style:normal}
-#scene{--k:max(100vw/1344,100vh/756);--k:max(100cqw/1344,100cqh/756);position:absolute;left:50%;top:50%;width:calc(var(--k)*1344);height:calc(var(--k)*756);transform:translate(-50%,-50%);background:url(data:image/webp;base64,UklGRroAAABXRUJQVlA4IK4AAACQBQCdASogABIAPrVInkmnJCKhMAgA4BaJQBOl+shMhKOnttR7E079M4y64k8yBO95JfP4AAD+daw36wD6F08v/3MulREQobG0jQ5UMd8BszJ2+NF9bRMOU4vQPMk/SR0jLrEE++OqdCyyMdn81jnZR32nulSth2ACuV1H/bZhnv5t/8vAve8tKUIkdMUoc6/TjN24Rk//RR//59dEQJvGL+OjocXYYn3jlFrUcAA=) 0 0/100% 100%}
-#scene>img{position:absolute;inset:0;width:100%;height:100%}
-.halo{position:absolute;left:calc(var(--k)*452);top:calc(var(--k)*20);width:calc(var(--k)*440);height:calc(var(--k)*440);background:radial-gradient(#ffb84a55 0,#ffb04a66 30%,#ff9a3000 68%);mix-blend-mode:screen;animation:halo 1.5s ease-in-out infinite alternate}
-/* they start further out and come closer as the bar fills, stretching for the light */
-.beast{position:absolute;left:calc(var(--k)*(var(--x) - var(--w)*var(--s)/2));top:calc(var(--k)*(var(--y) - var(--h)*var(--s)));width:calc(var(--k)*var(--w)*var(--s));height:calc(var(--k)*var(--h)*var(--s));transform:translateX(calc(var(--k)*var(--from)*(1 - var(--at))));transition:transform .9s ease-out}
-.beast::before{content:"";position:absolute;left:8%;right:8%;bottom:-3%;height:calc(var(--k)*16);border-radius:50%;background:radial-gradient(#101a08b0,#101a0800 70%)}
-.beast img{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 100%;animation:hop .75s cubic-bezier(.3,.1,.4,1) var(--wait,0s) infinite alternate}
-.beast.big img{animation:reach 1.3s ease-in-out var(--wait,0s) infinite alternate}
-#loadBar{position:absolute;left:calc(var(--k)*402);top:calc(var(--k)*516);width:calc(var(--k)*540);height:calc(var(--k)*68);filter:drop-shadow(0 3px 5px #0008)}
+#scene,#loadFoot{--k:max(100vw/1344,100vh/756);--k:max(100cqw/1344,100cqh/756)}
+/* on wide screens the picture is cut at the bottom, so the logo always shows */
+#scene{position:absolute;left:50%;top:max(var(--k)*-22,50% - var(--k)*378);width:calc(var(--k)*1344);height:calc(var(--k)*756);transform:translateX(-50%);background:url(data:image/webp;base64,UklGRroAAABXRUJQVlA4IK4AAACQBQCdASogABIAPrVInkmnJCKhMAgA4BaJQBOl+shMhKOnttR7E079M4y64k8yBO95JfP4AAD+daw36wD6F08v/3MulREQobG0jQ5UMd8BszJ2+NF9bRMOU4vQPMk/SR0jLrEE++OqdCyyMdn81jnZR32nulSth2ACuV1H/bZhnv5t/8vAve8tKUIkdMUoc6/TjN24Rk//RR//59dEQJvGL+OjocXYYn3jlFrUcAA=) 0 0/100% 100%}
+#scene img{position:absolute;inset:0;width:100%;height:100%}#scene #loadLogo{inset:auto;left:calc(var(--k)*449);top:calc(var(--k)*31);width:calc(var(--k)*446);height:calc(var(--k)*263)}
+.halo{position:absolute;left:calc(var(--k)*(var(--x) - 110));top:calc(var(--k)*(var(--y) - 110));width:calc(var(--k)*220);height:calc(var(--k)*220);background:radial-gradient(#ffcf7a90 0,#ffb04a50 30%,#ff9a3000 68%);mix-blend-mode:screen;animation:halo 1.5s ease-in-out var(--wait,0s) infinite alternate}
+#loadFoot{position:absolute;left:0;right:0;bottom:max(var(--k)*16,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center}
+#loadSay{font-size:max(16px,var(--k)*23);text-shadow:0 1px 2px #000,0 0 7px #000c;max-width:min(36em,92%)}
+#loadBar{position:relative;width:calc(var(--k)*540);height:calc(var(--k)*68);margin-top:calc(var(--k)*-10);filter:drop-shadow(0 3px 5px #0008)}
 #loadBar span{position:absolute;left:6.6%;right:6.6%;top:33%;height:48%;border-radius:calc(var(--k)*11);overflow:hidden;background:linear-gradient(#24120b,#44261a)}
 #loadBar span i{position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse calc(var(--k)*26) 90% at 100% 50%,#fffbe0 0,#ffe89a 45%,#ffd86a00),linear-gradient(#ffdf8a,#f7a53a 45%,#d9761c);transform:translateX(calc((var(--at) - 1)*100%));transition:transform .3s}
 #loadBar svg{position:absolute;inset:0;width:100%;height:100%}
-#loadText{position:absolute;left:0;right:0;top:calc(50% + var(--k)*212);display:flex;flex-direction:column;align-items:center;gap:calc(var(--k)*14);--k:max(100vw/1344,100vh/756);--k:max(100cqw/1344,100cqh/756)}
-#loadSay{font-size:max(16px,var(--k)*23);text-shadow:0 1px 3px #000c,0 0 8px #0009;max-width:min(36em,92%)}
-#loadSpin{width:calc(var(--k)*46);animation:spin 1.6s linear infinite}
-#loadTip{position:absolute;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:fit-content;max-width:calc(100% - 32px);margin:0 auto!important;box-sizing:border-box;padding:5px 18px 6px;font-size:max(14px,min(1.45cqw,20px));color:#3a2413;background:linear-gradient(90deg,#b99a68,#e6d0a0 4%,#ecd9ae 50%,#e6d0a0 96%,#b99a68);border:1px solid #6d4c28;border-radius:3px 7px 4px 8px/7px 3px 8px 4px;box-shadow:0 2px 6px #0007}
-#loadTurn{display:none;position:absolute;left:0;right:0;bottom:calc(46px + env(safe-area-inset-bottom,0px));color:#ffe27a;font-weight:700;text-shadow:0 1px 3px #000c}
+/* a strip of parchment, rolled up at both ends */
+#loadTip{position:relative;text-wrap:balance;max-width:calc(100% - 48px);margin:calc(var(--k)*8) 0 0!important;box-sizing:border-box;padding:5px 20px 6px;font-size:max(14px,min(1.3cqw,20px));color:#3a2413;background:linear-gradient(#f0dfb6,#e3cb98);border:solid #6d4c28;border-width:1px 0;box-shadow:0 2px 6px #0007}
+#loadTip::before,#loadTip::after{content:"";position:absolute;top:-5px;bottom:-5px;left:-7px;width:12px;border:1px solid #6d4c28;border-radius:6px;background:linear-gradient(90deg,#b08d58,#f4e6c2 45%,#a07b48)}#loadTip::after{left:auto;right:-7px}
+#loadTurn{display:none;margin-top:calc(var(--k)*-4)!important;color:#ffe27a;font-weight:700;text-shadow:0 1px 3px #000c}
 #load button{font:700 17px/1 "Alegreya Sans",system-ui,sans-serif;min-height:44px;padding:0 22px;border:2px solid #1d2b3a;border-radius:12px;background:#ffc53d;color:#1d2b3a}#load button[hidden]{display:none}
-#load.bad #loadBar,#load.bad #loadTurn,#load.bad #loadTip,#load.bad #loadSpin{display:none}#load.bad #loadText{top:auto;bottom:max(16px,8%);gap:10px}#load.bad #loadSay{padding:8px 14px;border-radius:12px;background:#24160ee0}
-@container (max-height:480px){#loadSpin{display:none}#loadSay{font-size:15px}#loadTip{padding:2px 14px 3px;bottom:max(5px,env(safe-area-inset-bottom,0px))}#loadTurn{bottom:34px}}
-@container (min-aspect-ratio:236/100){#loadTip{display:none}}
+#load.bad :is(#loadBar,#loadTurn,#loadTip){display:none}#load.bad #loadFoot{bottom:max(16px,8%);gap:10px}#load.bad #loadSay{padding:8px 14px;border-radius:12px;background:#24160ee0}
+@container (max-height:480px){#loadSay{font-size:15px}#loadTip{padding:2px 16px 3px}#loadFoot{bottom:max(9px,env(safe-area-inset-bottom,0px))}}
 /* tall windows: the middle of the picture, fading out above and below */
-@container (max-aspect-ratio:8/9){#scene{--k:calc(180cqw/1344);-webkit-mask:linear-gradient(#0000,#000 12% 88%,#0000);mask:linear-gradient(#0000,#000 12% 88%,#0000)}#loadText{--k:calc(180cqw/1344)}}
+@container (max-aspect-ratio:8/9){#scene{--k:calc(180cqw/1344);-webkit-mask:linear-gradient(#0000,#000 12% 88%,#0000);mask:linear-gradient(#0000,#000 12% 88%,#0000)}#loadFoot{--k:calc(180cqw/1344)}}
 /* a phone held upright: turned on its side, like the game itself */
-@media(orientation:portrait) and (pointer:coarse){#load{inset:0 auto auto 0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}#loadTurn{display:block}#loadSpin{display:none}}
+@media(orientation:portrait) and (pointer:coarse){#load{inset:0 auto auto 0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}#loadTurn{display:block}}
 @keyframes halo{from{opacity:.25;transform:scale(.94)}to{opacity:.7;transform:scale(1.05)}}
-@keyframes hop{from{transform:scale(1.04,.95)}to{transform:translateY(-9%) scale(.97,1.05)}}
-@keyframes reach{from{transform:scaleY(.985)}to{transform:translateY(-1%) scaleY(1.04)}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.halo,.beast img,#loadSpin{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.halo{animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -54,19 +48,14 @@ body{margin:0;background:#2c3a22}
 <body>
 <div id="load">
   <div id="scene">
-    <img src="loading/scene.webp" alt="Lanternvale" fetchpriority="high"><i class="halo"></i>
-    <i class="beast big" style="--x:425;--y:537;--w:303;--h:560;--s:.518;--from:-46"><img src="loading/tikbalang.webp" alt=""></i>
-    <i class="beast big" style="--x:925;--y:537;--w:316;--h:540;--s:.5;--from:46;--wait:-.9s"><img src="loading/shokoy.webp" alt=""></i>
-    <i class="beast" style="--x:560;--y:529;--w:278;--h:320;--s:.375;--from:-60;--wait:-.5s"><img src="loading/duwende.webp" alt=""></i>
-    <i class="beast" style="--x:788;--y:529;--w:250;--h:320;--s:.375;--from:60;--wait:-1.2s"><img src="loading/tiyanak.webp" alt=""></i>
+    <img src="loading/scene.webp" alt="" fetchpriority="high"><img id="loadLogo" src="loading/logo.webp" alt="Lanternvale" fetchpriority="high"><i class="halo" style="--x:673;--y:76"></i><i class="halo" style="--x:534;--y:161;--wait:-.8s"></i>
+  </div>
+  <div id="loadFoot"><p id="loadSay" role="status">Lighting the lanterns…</p><button id="loadAgain" type="button" hidden>Try again</button>
     <div id="loadBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="2"><span><i></i></span>
       <svg viewBox="0 0 540 68" aria-hidden="true"><defs><linearGradient id="loadRim" x2="0" y2="1"><stop offset="0" stop-color="#d9a868"/><stop offset=".5" stop-color="#94633a"/><stop offset="1" stop-color="#5f3a20"/></linearGradient></defs><g fill="none" stroke-linejoin="round"><rect x="33" y="21" width="474" height="36" rx="14" stroke="#2b170c" stroke-width="12"/><rect x="33" y="21" width="474" height="36" rx="14" stroke="url(#loadRim)" stroke-width="8"/><rect x="37" y="25" width="466" height="28" rx="10" stroke="#3a2010" stroke-width="1.500"/></g>
         <g fill="url(#loadRim)" stroke="#2b170c" stroke-width="2.500" stroke-linejoin="round"><path id="loadEnd" d="M2 39Q12 35 17 26Q12 14 24 12Q36 11 36 22Q35 29 28 28Q32 34 32 39Q32 44 28 50Q35 49 36 56Q36 67 24 66Q12 64 17 52Q12 43 2 39ZM17 39l7 7 5-7-5-7z"/><use href="#loadEnd" transform="matrix(-1 0 0 1 540 0)"/><path d="M206 17Q226 17 236 10Q246 17 254 9Q262 8 270 1Q278 8 286 9Q294 17 304 10Q314 17 334 17Z"/><path d="M270 5l6 7-6 6-6-6z" fill="#ffd88a"/></g></svg></div>
-  </div>
-  <div id="loadText"><p id="loadSay" role="status">Lighting the lantern…</p><button id="loadAgain" type="button" hidden>Try again</button>
-    <svg id="loadSpin" viewBox="0 0 48 48" aria-hidden="true"><g id="loadArrow"><path d="M7 21A17.500 17.500 0 0 1 36 11.500" fill="none" stroke="#f3d27a" stroke-width="4.500"/><path d="M41 6v14l-13-3z" fill="#f3d27a"/></g><use href="#loadArrow" transform="rotate(180 24 24)"/></svg></div>
-  <p id="loadTurn">Turn your phone sideways to play</p>
-  <p id="loadTip"><b>TIP:</b> <span>Explore the paths around the village to find Duwendes hiding near the trees.</span></p>
+    <p id="loadTurn">Turn your phone sideways to play</p>
+    <p id="loadTip"><b>TIP:</b> <span></span></p></div>
 </div>
 <script>
 // loading(part, text) moves the bar, loading(1) takes the screen away. Files arriving fill the first 40%, building the world the rest (game.js).
@@ -202,7 +191,7 @@ body{margin:0;background:#2c3a22}
     <p id="hint" role="status"></p>
   </div>
   <div id="account" role="dialog" aria-modal="true" aria-labelledby="accountTitle" hidden>
-    <svg id="brand" viewBox="0 0 460 120" role="img" aria-label="Lanternvale"><defs><linearGradient id="brandGold" x2="0" y2="1"><stop stop-color="#fff3a0"/><stop offset=".45" stop-color="#ffc53d"/><stop offset="1" stop-color="#ef7a1a"/></linearGradient></defs><g font-family="'Alegreya Sans',system-ui,sans-serif" font-weight="700" text-anchor="middle" stroke-linejoin="round"><text x="230" y="92" font-size="66" textLength="404" lengthAdjust="spacingAndGlyphs" fill="#4a2613" stroke="#2a1208" stroke-width="30"><tspan font-size="84">L</tspan>ANTERNVALE</text><text x="230" y="92" font-size="66" textLength="404" lengthAdjust="spacingAndGlyphs" fill="#4a2613" stroke="#7a4423" stroke-width="22"><tspan font-size="84">L</tspan>ANTERNVALE</text><text x="230" y="94" font-size="66" textLength="404" lengthAdjust="spacingAndGlyphs" fill="#2a1208" stroke="#2a1208" stroke-width="9"><tspan font-size="84">L</tspan>ANTERNVALE</text><text x="230" y="92" font-size="66" textLength="404" lengthAdjust="spacingAndGlyphs" fill="url(#brandGold)" stroke="url(#brandGold)" stroke-width="3.500"><tspan font-size="84">L</tspan>ANTERNVALE</text></g><path d="M322 46c-2-14 8-24 30-27-1 17-12 27-30 27zM322 46c7-9 14-15 22-20" fill="#9bb83c" stroke="#3c4a12" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <img id="brand" src="loading/logo.webp" alt="Lanternvale" width="720" height="425">
     <div class="sheet">
       <header><h2 id="accountTitle">Log in</h2><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><button id="accountClose" type="button" aria-label="Close">✕</button></header>
       <div class="v-out v-again doors">
