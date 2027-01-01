@@ -80,6 +80,9 @@ export const sound = {
   heal: go(t => [62, 66, 69, 74, 78, 81].forEach((n, i) => { note('sine', hz(n + 12), t + i * .075, 1, .12, .02, fx); note('triangle', hz(n), t + i * .075, .7, .07, .02, fx); })),
   levelUp: go(t => [62, 66, 69, 74, 69, 74, 78].forEach((n, i) => { const at = t + [0, .1, .2, .3, .5, .6, .7][i], l = i === 6 ? 1.3 : .35; note('triangle', hz(n), at, l, .2, .01, fx); note('sine', hz(n + 12), at, l, .09, .01, fx); })),
   whimper: go((t, big) => { for (let i = 0; i < 2; i++) { const f = jitter(big ? 330 : 520), at = t + i * .2; note('triangle', f, at, .18, .2, .03, fx, 1.28); note('sawtooth', f, at, .18, .035, .03, fx, 1.28); } }),
+  puff: go(t => { hiss(t, .5, .1, 900, 2600, 'bandpass', 1.2); hiss(t + .45, .7, .26, 2200, 500, 'bandpass', .8); }),
+  grunt: go((t, big) => { for (const f of big ? [58, 61, 87] : [84, 88, 126]) note('sawtooth', f, t, .34, .15, .03, fx, .62); hiss(t, .3, .16, 600, 200, 'lowpass'); }),
+  moan: go((t, big) => { const f = big ? 130 : 196; for (let i = 0; i < 9; i++) { const k = i / 8; note('triangle', f * (1 + .5 * Math.sin(k * 3.1)), t + i * .07, .13, .15 * (1 - k * .6), .03, fx, .97); } hiss(t, .8, .09, 1800, 600, 'bandpass', 3); }),
   wail: go(t => { for (let i = 0; i < 16; i++) { const k = i / 15, f = (380 + Math.sin(k * 3.1) * 330) * (i % 2 ? 1.05 : .97); note('triangle', f, t + i * .075, .1, .24 * (1.05 - k * .7), .012, fx, .98); note('sawtooth', f, t + i * .075, .1, .05 * (1.05 - k * .7), .012, fx, .98); } }),
   lullaby: go(t => [76, 72, 74, 67, 72, 76, 72].forEach((n, i) => { note('sine', hz(n + 12), t + i * .2, .6, .1, .01, fx, .985); note('triangle', hz(n), t + i * .2, .4, .05, .02, fx, .97); })),
   gurgle: go((t, big) => { for (let i = 0; i < 6; i++) note('sine', jitter(big ? 95 : 165) * (1 + (i % 3) * .28), t + i * .065, .09, .26, .008, fx, 1.7); note('sawtooth', big ? 62 : 98, t, .4, .07, .05, fx, .8); }),
@@ -102,7 +105,7 @@ export const sound = {
   brake: go(t => { hiss(t, .5, .16, 3200, 900, 'bandpass', 2.5); note('sine', 1250, t, .3, .03, .04, fx, .8); }),
   jump: go(t => { note('sine', 270, t, .16, .16, .008, fx, 1.8); hiss(t, .12, .1, 700, 1600); }),
   land: go(t => { note('sine', 110, t, .12, .3, .003, fx, .5); hiss(t, .1, .16, 700, 250, 'lowpass'); }),
-  step: go((t, ground) => { if (ground === 'water') hiss(t, .2, .16, jitter(900), 1700, 'bandpass', 1); else if (ground === 'stone') { hiss(t, .045, .2, jitter(2100), 1300, 'bandpass', 2); note('sine', 150, t, .05, .12, .002, fx, .6, false); } else hiss(t, ground === 'grass' ? .1 : .07, .13, jitter(ground === 'grass' ? 2600 : 900), 500, 'bandpass', .8); }),
+  step: go((t, ground) => { if (ground === 'water') hiss(t, .2, .16, jitter(900), 1700, 'bandpass', 1); else if (ground === 'stone') { hiss(t, .045, .2, jitter(2100), 1300, 'bandpass', 2); note('sine', 150, t, .05, .12, .002, fx, .6, false); } else if (ground === 'snow') { hiss(t, .13, .17, jitter(1500), 700, 'bandpass', 1.4); hiss(t + .05, .07, .1, jitter(3200), 1400, 'bandpass', 2); } else hiss(t, ground === 'grass' ? .1 : .07, .13, jitter(ground === 'grass' ? 2600 : 900), 500, 'bandpass', .8); }),
   giggle: go((t, big) => [0, 3, 1, 5].forEach((n, i) => note('triangle', jitter(big ? 210 : 560) * 2 ** (n / 12), t + i * .075, .07, big ? .22 : .13, .006, fx, 1.12))),
   // called every frame: danger 0..1, distance to falling water
   tick(dt, danger, water) {

@@ -30,7 +30,10 @@ import { makeRide, farePlan } from './ride.js';
 import { makeChart, drawSign, drawHero, drawGoal } from './map.js';
 import { QUESTS, FIESTAS, questsFrom, makeQuests, total } from './quests.js';
 import { BOARDS, buildBoards, makeMarks, makeQuestBoard } from './fiesta.js';
-import { DESERT, SPAWN, SIGHTS, MESAS, inDesert, road, dunes, buildDesert } from './desert.js';
+import { LANDS, landOf, spawnOf } from './lands.js';
+import { DESERT, SIGHTS, MESAS, road, dunes, buildDesert } from './desert.js';
+import { buildCanopy, buildPalace } from './frost.js';
+import { TUNDRA, CANOPY, PALACE, SIGHTS as COLD, GLACIERS, HOUSES, road as trail, river as iceWay, drifts, buildTundra } from './tundra.js';
 import { ICONS } from './icons.js';
 import { makeTuner } from './tuner.js';
 import { cutLarge } from './cull.js';
@@ -67,7 +70,7 @@ const PLACES = [
   ['Lantern Village', 22, 58, 42], ['Terrace Fields', TERRACE.x, TERRACE.z, 56], ['Windmill Hill', MILL.x, MILL.z, 28],
   ['Shokoy Deep', 99, -65, 14, true], ['Mirror Lake', LAKE.x, LAKE.z, 38], ['Highspire Castle', CASTLE.x, CASTLE.z, 44], ['The Elder Tree', ELDER.x, ELDER.z, 34],
   ['Kabute Hollow', 90, -130, 20, true], ['Hikbi Thicket', 152, 112, 24, true], ['Balete Grove', -96, 162, 24, true], ['Tiyanak Fields', 122, 86, 30], ['Tikbalang Woods', -146, 98, 38],
-  ...SIGHTS,
+  ...COLD, ...SIGHTS,
 ];
 // bosses fight on cleared ground
 const arena = (x, z) => Math.min(...BOSSES.filter(b => b.type !== 'shokoy').map(b => Math.hypot(x - b.x, z - b.z)));
@@ -75,7 +78,7 @@ const yard = (x, z) => Math.hypot(Math.max(0, Math.abs(x - TERMINAL.x) - TERMINA
 const wayDist = (x, z) => Math.min(pathDist(x, z), arena(x, z) - 8.5, yard(x, z) + 1.6);
 const riverZ = x => -48 + 10 * Math.sin(x * .03);
 function pathDist(x, z) {
-  if (inDesert(x)) return road(x - DESERT.x, z);
+  const away = landOf(x); if (away === DESERT) return road(x - DESERT.x, z); if (away === TUNDRA) return trail(x - TUNDRA.x, z);
   let best = 1e9;
   for (const p of PATHS) for (let i = 1; i < p.length; i++) {
     const [ax, az] = p[i - 1], dx = p[i][0] - ax, dz = p[i][1] - az;
@@ -103,12 +106,12 @@ function shape(x, z) {
   h = mix(h, -4.2, Math.max(1 - smooth(4, 11, river), 1 - smooth(19, 30, Math.hypot(x - LAKE.x, z - LAKE.z))));
   return h;
 }
-const heights = new Float32Array(N * N), sands = new Float32Array(N * N); // the ground of Lanternvale and of the desert
-for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { heights[j * N + i] = shape(i * CELL - HALF, j * CELL - HALF); sands[j * N + i] = dunes(i * CELL - HALF, j * CELL - HALF); }
+const heights = new Float32Array(N * N), sands = new Float32Array(N * N), snows = new Float32Array(N * N), RELIEF = { home: heights, desert: sands, tundra: snows }; // the ground of every map
+for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { heights[j * N + i] = shape(i * CELL - HALF, j * CELL - HALF); sands[j * N + i] = dunes(i * CELL - HALF, j * CELL - HALF); snows[j * N + i] = drifts(i * CELL - HALF, j * CELL - HALF); }
 // Height of the drawn ground, using the same triangles as the mesh, and the dais in the lair of King Tiyanak.
 function ground(x, z) { return shoal(x, z, land(x, z) + dais(x, z)); }
 function land(x, z) {
-  const far = inDesert(x), H = far ? sands : heights; if (far) x -= DESERT.x;
+  const on = landOf(x), H = RELIEF[on.id]; x -= on.x;
   const u = clamp((x + HALF) / CELL, 0, N - 1.001), v = clamp((z + HALF) / CELL, 0, N - 1.001);
   const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * N + i;
   const h00 = H[o], h10 = H[o + 1], h01 = H[o + N], h11 = H[o + N + 1];
@@ -241,7 +244,7 @@ class LiteBatch extends Batch {
 
 // ───────── things you bump into (the rules of motion are in physics.js) ─────────
 const floor = (x, z, y) => { const g = ground(x, z); if (Math.abs(x) < 3.3 && Math.abs(z + 48) < 15.5) { const d = deck(z); if (y > d - 1) return Math.max(g, d); } return g; };
-const world = makeWorld({ floor, water: (x, z) => waterAt(x, z), edge: EDGE, far: DESERT.x }), { solids, post, block } = world;
+const world = makeWorld({ floor, water: (x, z) => waterAt(x, z), edge: EDGE, far: [DESERT.x, TUNDRA.x] }), { solids, post, block } = world;
 const nearSolid = (x, z, m) => solids.some(o => Math.hypot(x - o.x, z - o.z) < (o.r || Math.hypot(o.w, o.d)) + m);
 
 await part(.42, 'Rolling out the hills…');
@@ -317,7 +320,7 @@ const waterMat = new THREE.ShaderMaterial({
 for (const [x, y, z, s] of [[0, WATER, 0, SIZE], [POND.x, POND.y, POND.z, 24]]) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s).rotateX(-Math.PI / 2), waterMat); m.position.set(x, y, z); scene.add(m);
 }
-const waterAt = (x, z) => inDesert(x) ? -60 : Math.hypot(x - POND.x, z - POND.z) < 12 ? POND.y : WATER;
+const waterAt = (x, z) => landOf(x).x ? -60 : Math.hypot(x - POND.x, z - POND.z) < 12 ? POND.y : WATER;
 
 // ───────── grass that follows the player ─────────
 const grass = (() => {
@@ -673,8 +676,12 @@ const props = (() => {
 
 await part(.75, 'Warming the desert sand…');
 
-// ───────── Sunfall Wastes, the second map ─────────
+// ───────── Sunfall Wastes ─────────
 const desert = buildDesert({ THREE, KIND, painted, leafy, landscape, Batch, LiteBatch, scene, ground, world, scatter, beast, makePerson, buildStop, size: SIZE, half: HALF, cell: CELL, n: N, heights: sands, tex: 512 }); folk.push(desert.guide);
+await part(.78, 'Waiting for the snow to settle…');
+// ───────── Frozen Tundra ─────────
+const tundra = buildTundra({ THREE, KIND, painted, leafy, landscape, Batch, LiteBatch, scene, ground, world, scatter, beast, makePerson, buildStop, glowing, small: touch, size: SIZE, half: HALF, cell: CELL, n: N, heights: snows, tex: 512 }); folk.push(...tundra.folk);
+const canopy = buildCanopy({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch }), palace = buildPalace({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch });
 // the lair of King Tiyanak; the stump that stood before the hollow gives its place to the great tree
 const lair = buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch, posts: Array.from({ length: 13 }, (_, i) => [i * .483, .8 + (i % 3) * .25]) });
 { const o = solids.find(o => Math.hypot(o.x - LAIR.x - 14, o.z - LAIR.z) < .01); o.x = LAIR.x + LAIR.tree; o.r = 5.4; }
@@ -691,17 +698,18 @@ settle(GROVE, Array.from({ length: 11 }, (_, i) => [i * .57, 14]), STANDS, 22.5,
 const hollow = buildHollow({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch }), deep = buildDeep({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch, above: drift.fall });
 settle(HOLLOW, Array.from({ length: 12 }, (_, i) => [i * .52, 14 + (i % 3)]), ROUND, 26.5, { tree: .72, kabute: .42, stump: 1.05 });
 // inside the home of a boss the light fades and the mist comes in
-const HOMES = [[LAIR, AIR.lair, lair], [GROVE, AIR.grove, grove], [HOLLOW, AIR.hollow, hollow], [DEEP, AIR.deep, deep]], DAY = { ...AIR.day, haze: AIR.day.haze.clone() }; let dim = [null, 0];
+const HOMES = [[LAIR, AIR.lair, lair], [GROVE, AIR.grove, grove], [HOLLOW, AIR.hollow, hollow], [DEEP, AIR.deep, deep], [CANOPY, AIR.canopy, canopy], [PALACE, AIR.palace, palace]], DAY = { ...AIR.day, haze: AIR.day.haze.clone() }; let dim = [null, 0];
 function shade(air, k) {
   if (air === dim[0] && Math.abs(k - dim[1]) < .002) return; dim = [air, k]; const a = air ?? DAY;
   HAZE.copy(DAY.haze).lerp(a.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(DAY.near, a.near, k); scene.fog.far = mix(DAY.far, a.far, Math.sqrt(k));
   sun.intensity = mix(DAY.sun, a.sun, k); skylight.intensity = mix(DAY.light, a.light, k); skylight.color.copy(DAY.sky).lerp(a.sky, k); scene.environmentIntensity = mix(DAY.glow, a.glow, k);
 }
-function breathe(t) { renderer.toneMappingExposure = 1 - .5 * monsters.night; let air = null, most = 0; for (const [place, a, home] of HOMES) { const k = there ? 0 : gloom(shown.p.x, shown.p.z, place); if (k > most) { most = k; air = a; } home.update(t, k, level !== 'low', renderer.domElement.height); } shade(air, most); }
+function breathe(t) { renderer.toneMappingExposure = 1 - .5 * monsters.night; let air = null, most = 0; for (const [place, a, home] of HOMES) { const k = gloom(shown.p.x, shown.p.z, place); if (k > most) { most = k; air = a; } home.update(t, k, level !== 'low', renderer.domElement.height); } shade(air, most); }
 // the light and the air of the map the player is in
 let there = null;
-function setMap(far) {
-  there = far; DAY.haze.set(far ? '#dde6e2' : '#cfe5e6'); dim = [0, 0]; shade(null, 0); skylight.groundColor.set(far ? '#d9a866' : '#a9a36a'); grass.visible = !far; drift.clouds.position.x = far ? DESERT.x : 0; sorted.x = 1e9;
+const WEATHER = { home: ['#cfe5e6', '#a9a36a', AIR.day.sun, AIR.day.far], desert: ['#dde6e2', '#d9a866', AIR.day.sun, AIR.day.far], tundra: ['#c3d4e3', '#9fbbd6', AIR.day.sun * .8, 470] }; // haze, light from the ground, sun, how far one can see
+function setMap(land) {
+  there = land; const [haze, low, bright, far] = WEATHER[land.id]; DAY.haze.set(haze); DAY.sun = bright; DAY.far = far; dim = [0, 0]; shade(null, 0); skylight.groundColor.set(low); grass.visible = land === LANDS.home; drift.clouds.position.x = land.x; sorted.x = 1e9;
 }
 
 await part(.82, 'Waking the monsters…');
@@ -765,7 +773,7 @@ function showPet(dt, k, t) {
   if (petNew && !paused()) { petNew = false; const q = p.root.position; spells.fx.burst(q.x, q.y + .6, q.z, PETS[fight.pet].color, 3); spells.fx.ring(q.x, q.y, q.z, PETS[fight.pet].color, 4); say(PETS[fight.pet].text, 4000); }
 }
 const atlas = makeChart({ $, size: SIZE, me, onToggle(open) { letGo(); hud.inert = open; },
-  land: () => ({ name: there ? DESERT.name : 'Lanternvale', img: there ? sandImg : mapImg, x: there ? DESERT.x : 0, goal: questGoal(), places: PLACES.filter(p => inDesert(p[1]) === there).map(([name, x, z, , kind]) => { const b = kind === true && BOSSES.find(b => Math.hypot(b.x - x, b.z - z) < 20); return b ? { name: b.name, level: b.level, x, z, kind } : { name, x, z, kind }; }).sort((a, b) => (a.level ?? 0) - (b.level ?? 0)) }) });
+  land: () => ({ name: there.name, img: charts[there.id], x: there.x, goal: questGoal(), places: PLACES.filter(p => landOf(p[1]) === there).map(([name, x, z, , kind]) => { const b = kind === true && BOSSES.find(b => Math.hypot(b.x - x, b.z - z) < 20); return b ? { name: b.name, level: b.level, x, z, kind } : { name, x, z, kind }; }).sort((a, b) => (a.level ?? 0) - (b.level ?? 0)) }) });
 $('chart').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(false); atlas.show(); });
 const paused = () => bag.mode || ride.open || petBoard.open || atlas.open || questBoard.open;
 // ───────── town festivals: quests from the boards (rules in quests.js) ─────────
@@ -779,7 +787,7 @@ const quests = makeQuests({ fight, me, monsters, needed: () => expNeeded(), ridi
 const marks = makeMarks({ Batch, solid, glowing, scene, ground }), nearBoard = () => ride.riding ? null : boards.find(b => Math.hypot(me.p.x - b.feet.x, me.p.z - b.feet.z) < 3) ?? null;
 const questBoard = makeQuestBoard({ $, fight, quests, needed: () => expNeeded(), sound, near: nearBoard, onToggle(open) { letGo(); hud.inert = open; }, onChange(id) { save(); drawn.quest = ''; if (id) say(QUESTS[id].name, 2600); } });
 $('quest').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(false); questBoard.show(); });
-const questGoal = () => { const g = quests.goal(); return g && inDesert(g[0]) === there ? g : null; };
+const questGoal = () => { const g = quests.goal(); return g && landOf(g[0]) === there ? g : null; };
 let rockets = 0, fuse = 0; // fireworks over the hero when a whole festival is done
 function showQuests(dt, t) {
   const now = playing ? quests.now : ''; marks.show(now, fight.quests.n, now ? quests.goal() : null, t); for (const b of boards) b.sign.visible = Math.hypot(b.x - camera.position.x, b.z - camera.position.z) < 90;
@@ -788,7 +796,7 @@ function showQuests(dt, t) {
 // the note under the bars: what to do, how far, and the seconds left
 function questNote() {
   const id = quests.now, q = QUESTS[id]; if (!q) { if (drawn.quest !== 'none') { drawn.quest = 'none'; $('quest').hidden = true; } return; }
-  const g = questGoal(), away = there && !q.hunt, left = quests.left, dx = g ? g[0] - me.p.x : 0, dz = g ? g[1] - me.p.z : 0, sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), turn = Math.round(Math.atan2(dx * cs - dz * sn, -dx * sn - dz * cs) * 57.3 / 4) * 4;
+  const g = questGoal(), away = there.x && !q.hunt, left = quests.left, dx = g ? g[0] - me.p.x : 0, dz = g ? g[1] - me.p.z : 0, sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), turn = Math.round(Math.atan2(dx * cs - dz * sn, -dx * sn - dz * cs) * 57.3 / 4) * 4;
   const info = [`${quests.count()}/${total(id)}`, left !== null ? `${Math.ceil(left)} s left` : '', g ? `${Math.round(Math.hypot(dx, dz))} m` : away ? 'Back in Lanternvale' : 'They will return soon'].filter(Boolean).join(' · '), key = `${id} ${info} ${g ? turn : '-'}`;
   if (key === drawn.quest) return; drawn.quest = key; $('quest').hidden = false; $('questName').textContent = q.name; $('questInfo').textContent = info; $('quest').classList.toggle('hurry', left !== null && left < 5); $('questArrow').style.visibility = g ? '' : 'hidden'; $('questArrow').style.transform = `rotate(${turn}deg)`;
 }
@@ -884,7 +892,7 @@ function bumped(x, z, level, mult = 1, { push = 7, woe, drip } = {}) {
   if (fight.safe > 0 && !drip || fight.cast?.guard || !playing || ride.riding) return false;
   for (const [what, t, k = 1] of woe ?? []) { const w = fight.woes[what]; if (w) w.t = Math.max(w.t, t); else { fight.woes[what] = { t, k, x, z }; if (!drip) pop(me.p.x, me.p.y + 2.5, me.p.z, WOES[what].split(':')[0], 'miss'); } }
   if (!mult) return true; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult * (1 - buff('guard')) * (1 - defense())); fight.hp = Math.max(0, fight.hp - dmg); fight.rest = 0; if (drip) fight.shake = Math.max(fight.shake, .25); else { fight.safe = 1.5; fight.shake = 1; me.vx = x * push; me.vz = z * push; me.vy = 3.6; me.ground = false; me.late = 0; } sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
-  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.woes = {}; fight.safe = 3; fight.t = -1; fight.cast = null; { const far = inDesert(me.p.x), x = far ? SPAWN.x : 0, z = far ? SPAWN.z : 146; me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
+  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.woes = {}; fight.safe = 3; fight.t = -1; fight.cast = null; { const { x, z } = spawnOf(landOf(me.p.x)); me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   me.weak = fight.hp < maxHp() * .35; showHealth(); return fight.safe < 3; // false when the hero fell
 }
 const ways = [...document.querySelectorAll('.way')];
@@ -1079,7 +1087,7 @@ function walk(dt) {
 function show(dt, k) {
   between(me, k, shown.p); let turn = me.face - me.was; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); shown.face = me.face - turn * (1 - k);
   const pace = clamp(me.speed / 10.5, 0, 1), stride = Math.floor(me.phase / Math.PI); me.phase += me.speed * dt * mix(2.5, 1.35, pace);
-  if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : there || pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
+  if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : there === TUNDRA ? iceWay(me.p.x - TUNDRA.x, me.p.z) < 3.4 ? 'stone' : 'snow' : there.x || pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
   hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.42 - Math.atan(aside() / 4.4) * .7; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
   hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
   ride.display(k, time.value); if (ride.riding) { ride.sit(hero); hero.seated = true; } else if (hero.seated) { hero.seated = false; hero.root.scale.setScalar(1); }
@@ -1133,28 +1141,32 @@ function roam(dt) { // chickens, sheep and the buffalo
 }
 
 // ───────── minimap ─────────
-const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canvas'), sandImg = document.createElement('canvas'), MAP = touch ? 1536 : 2048; mapImg.width = mapImg.height = MAP;
+const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canvas'), charts = { home: mapImg }, MAP = touch ? 1536 : 2048; mapImg.width = mapImg.height = MAP;
 { const raw = document.createElement('canvas'), im = new ImageData(new Uint8ClampedArray(paint), TEX, TEX), px = im.data, c = mapImg.getContext('2d'); raw.width = raw.height = TEX;
   for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) { const x = (i + .5) / TEX * SIZE - HALF, z = (j + .5) / TEX * SIZE - HALF, deep = waterAt(x, z) - ground(x, z); if (deep > 0) px.set(deep < .5 ? [122, 205, 226] : [58, 150, 200], (j * TEX + i) * 4); }
   raw.getContext('2d').putImageData(im, 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.lineWidth = .8; c.strokeStyle = '#33241a'; c.lineJoin = 'round';
   const spot = (color, x, z, r) => { c.fillStyle = color; c.beginPath(); c.arc(x, z, r, 0, 7); c.fill(); };
-  for (const o of [...solids.filter(o => !inDesert(o.x)), { ...terminal.roof, w: terminal.roof.w / 2, d: terminal.roof.d / 2, c: 1, s: 0, top: 9 }]) if (!o.r && o.w > 1 && o.top > -50) { // roofs seen from above, with a lit side and a ridge
+  for (const o of [...solids.filter(o => !landOf(o.x).x), { ...terminal.roof, w: terminal.roof.w / 2, d: terminal.roof.d / 2, c: 1, s: 0, top: 9 }]) if (!o.r && o.w > 1 && o.top > -50) { // roofs seen from above, with a lit side and a ridge
     const castle = Math.abs(o.x) < 40 && o.z < -100; c.save(); c.translate(o.x, o.z); c.fillStyle = '#1d2b3a55'; c.rotate(-Math.atan2(o.s, o.c)); c.fillRect(-o.w + .8, -o.d + .8, o.w * 2, o.d * 2); c.fillStyle = castle ? '#fff6df' : '#c8553d'; c.fillRect(-o.w, -o.d, o.w * 2, o.d * 2);
     if (!castle) { c.fillStyle = '#e88058'; if (o.w > o.d) c.fillRect(-o.w, -o.d, o.w * 2, o.d); else c.fillRect(-o.w, -o.d, o.w, o.d * 2); } c.strokeRect(-o.w, -o.d, o.w * 2, o.d * 2); c.restore();
   }
   for (const [x, z, s, color] of [...TREES, [ELDER.x, ELDER.z, 4.5, '#4f9c3c']].sort((a, b) => a[1] - b[1])) { const r = 2.9 * s; spot('#1d2b3a55', x + r * .3, z + r * .4, r * 1.1); spot('#24502a', x, z, r * 1.12); spot(color, x, z, r * .94); spot('#ffffff30', x - r * .28, z - r * .3, r * .5); }
 }
-{ // the desert's map: sand, mesas, cactus and boulders
-  const raw = document.createElement('canvas'), c = sandImg.getContext('2d'), n = 512; sandImg.width = sandImg.height = MAP; raw.width = raw.height = n; raw.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(desert.chart), n, n), 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.strokeStyle = '#4a2a1a'; c.lineWidth = .9; c.lineJoin = 'round';
+// the maps of the other lands: painted ground, then big stones and plants; tones: [shadow, line, edge, top] of the stones, then [big edge, big top, small edge, small top, metres] of each kind of plant
+function chartOf(land, paint, stones, [shadow, line, edge, top], plants, kinds, more) {
+  const raw = document.createElement('canvas'), img = charts[land.id] = document.createElement('canvas'), c = img.getContext('2d'), n = 512; img.width = img.height = MAP; raw.width = raw.height = n; raw.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(paint), n, n), 0, 0); c.drawImage(raw, 0, 0, MAP, MAP); c.scale(MAP / SIZE, MAP / SIZE); c.translate(HALF, HALF); c.strokeStyle = line; c.lineWidth = .9; c.lineJoin = 'round';
   const crag = (x, z, r, color) => { c.fillStyle = color; c.beginPath(); for (let i = 0; i < 11; i++) { const a = i * .571, k = r * (.9 + .16 * Math.sin(i * 2.6 + x)); c.lineTo(x + Math.cos(a) * k, z + Math.sin(a) * k); } c.closePath(); c.fill(); };
-  for (const [u, v, r] of [...MESAS, [-109.8, 25.2, 3], [-98.2, 18.8, 3]]) { crag(u + 1.6, v + 2, r * 1.08, '#5a2f1a55'); crag(u, v, r * 1.06, '#96603f'); c.stroke(); crag(u - r * .06, v - r * .08, r * .8, '#c08a62'); }
-  for (const [x, z, s, color] of [...desert.plants].sort((a, b) => a[1] - b[1])) { const rock = color === '#ab714c', r = (rock ? 2.3 : 1.7) * s, u = x - DESERT.x; crag(u + .5, z + .6, r * 1.1, '#5a2f1a55'); crag(u, z, r * 1.15, rock ? '#6f4530' : '#2f5f2a'); crag(u, z, r * .85, color); }
+  for (const [u, v, r] of stones) { crag(u + 1.6, v + 2, r * 1.08, shadow); crag(u, v, r * 1.06, edge); c.stroke(); crag(u - r * .06, v - r * .08, r * .8, top); }
+  for (const [x, z, s, tone] of [...plants].sort((a, b) => a[1] - b[1])) { const [low, high, size] = kinds(tone), r = size * s, u = x - land.x; crag(u + .5, z + .6, r * 1.1, shadow); crag(u, z, r * 1.15, low); crag(u, z, r * .85, high); }
+  more?.(c);
 }
+chartOf(DESERT, desert.chart, [...MESAS, [-109.8, 25.2, 3], [-98.2, 18.8, 3]], ['#5a2f1a55', '#4a2a1a', '#96603f', '#c08a62'], desert.plants, tone => tone === '#ab714c' ? ['#6f4530', tone, 2.3] : ['#2f5f2a', tone, 1.7]);
+chartOf(TUNDRA, tundra.chart, GLACIERS, ['#2c4a7055', '#2f5f8a', '#6fb9e0', '#f2f8ff'], tundra.plants, tone => tone === 'rock' ? ['#6f7c8a', '#e6eef7', 1.9] : ['#2b6147', '#e6f0fa', 2], c => { for (const [u, v, ry, s] of HOUSES) { c.save(); c.translate(u, v); c.rotate(-ry); c.fillStyle = '#c99f4a'; c.fillRect(-3.2 * s, -3 * s, 6.4 * s, 6 * s); c.fillStyle = '#f2f8ff'; c.fillRect(-3.2 * s, -3 * s, 2.9 * s, 6 * s); c.strokeStyle = '#4c2e1d'; c.strokeRect(-3.2 * s, -3 * s, 6.4 * s, 6 * s); c.restore(); } });
 function drawMap() {
   const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
-  const span = s / z; c.drawImage(there ? sandImg : mapImg, (me.p.x - (there ? DESERT.x : 0) + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
+  const span = s / z; c.drawImage(charts[there.id], (me.p.x - there.x + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
   for (const [, x, y, , kind] of PLACES) { // far ones wait at the rim
-    if (inDesert(x) !== there) continue; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; } drawSign(c, mid + dx, mid + dy, 1.3, kind);
+    if (landOf(x) !== there) continue; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; } drawSign(c, mid + dx, mid + dy, 1.3, kind);
   }
   const goal = questGoal(); if (goal) { let dx = (goal[0] - me.p.x) * z, dy = (goal[1] - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; } drawGoal(c, mid + dx, mid + dy, 1.5); }
   drawHero(c, mid, mid, 1, me.face);
@@ -1167,11 +1179,11 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
-  const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1187,11 +1199,11 @@ ride.park(); cutLarge(scene);
 globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
-  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (inDesert(me.p.x)) ride.waitInDesert(); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
+  if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; ride.waitAt(landOf(me.p.x)); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
   hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); // so the first glowing weapon or armour does not make a phone stutter
   window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { canopy, palace, tundra, lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

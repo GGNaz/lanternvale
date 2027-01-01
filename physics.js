@@ -17,12 +17,12 @@ export function between(b, k, out) {
   out.x = b.x - dx * j; out.y = b.y - dy * j; out.z = b.z - dz * j; return out;
 }
 
-export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 264, far = 0 }) { // far: x of the middle of a second map, or 0
+export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 264, far = [] }) { // far: x of the middle of every further map
   const solids = [], actors = [], props = [], world = { solids, actors, props, onHit: null };
 
   // ── fixed things live in a grid, so a body only looks at its own neighbourhood
   const side = Math.ceil(half * 2 / CELL), cell = v => Math.max(0, Math.min(side - 1, Math.floor((v + half) / CELL)));
-  const second = x => far && x > far / 2, col = x => second(x) ? side + cell(x - far) : cell(x), wide = far ? side * 2 : side, squares = wide * side; // the second map has its own half of the grid
+  const mids = [0].concat(far), which = x => { let k = 0; for (let i = 1; i < mids.length; i++) if (Math.abs(x - mids[i]) < Math.abs(x - mids[k])) k = i; return k; }, col = x => { const k = which(x); return k * side + cell(x - mids[k]); }, wide = side * mids.length, squares = wide * side; // every map has its own part of the grid
   let start = null, list = null, seen = null, built = -1, stamp = 0, found = null, count = 0;
   function build() {
     const spread = visit => solids.forEach((o, n) => { const x = o.r || Math.abs(o.c) * o.w + Math.abs(o.s) * o.d, z = o.r || Math.abs(o.s) * o.w + Math.abs(o.c) * o.d; for (let j = cell(o.z - z); j <= cell(o.z + z); j++) for (let i = col(o.x - x); i <= col(o.x + x); i++) visit(j * wide + i, n); });
@@ -76,7 +76,7 @@ export function makeWorld({ floor, water = () => -Infinity, edge = 1e9, half = 2
       for (let i = 0; i < count; i++) { const o = found[i]; if (b.y >= o.top - .02 || !touches(b, o, b.r)) continue; b.x += nx * deep; b.z += nz * deep; bounce(b); if (deep > 1e-4) clean = false; }
       if (clean) break;
     }
-    const mid = second(b.x) ? far : 0, ex = b.x - mid, d = Math.hypot(ex, b.z); if (d > edge) { nx = -ex / d; nz = -b.z / d; b.x = mid + ex * edge / d; b.z *= edge / d; bounce(b); }
+    const mid = mids[which(b.x)], ex = b.x - mid, d = Math.hypot(ex, b.z); if (d > edge) { nx = -ex / d; nz = -b.z / d; b.x = mid + ex * edge / d; b.z *= edge / d; bounce(b); }
   }
   // moves a body in hops no longer than half its radius, so it cannot skip over even a paper-thin wall
   function move(b, dx, dz) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (b.r * .5))); for (let i = 0; i < n; i++) { b.x += dx / n; b.z += dz / n; resolve(b); } }

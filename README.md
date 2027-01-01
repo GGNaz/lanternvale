@@ -65,9 +65,13 @@ Defeated monsters give experience, and higher-level monsters give more. When the
 | Tiyanaks, wailing red-eyed imps | 10 to 11 | |
 | Tikbalangs, horse-headed forest spirits | 20 to 21 | |
 | Shokoys, finned folk of the deep who stay in the lake and river | 13 to 16 | |
+| Frost Kapres, giants of bark and rime in Frozen Tundra who blow slowing frost clouds from a pipe of ice | 10 to 18 | |
+| Pugots, headless wraiths of Frozen Tundra, unseen until you are near, then they lunge along a marked lane and slow or frighten | 11 to 19 | |
 | King Duwende, duwende boss | 10 | Earth Spikes, Mischief Curse, Burrow, Forest Blessing |
 | King Tiyanak, tiyanak boss | 16 | Blood Scream, Lullaby Trap, Shadow Pounce, Blood Feast |
 | King Shokoy, shokoy boss in Mirror Lake | 20 | Water Spear, Tidal Wave, Whirlpool, Aqua Shield |
+| King Frost Kapre, boss of Kapre Heights, who waits on a branch of the tallest tree | 18 | Frost Pipe, Falling Icicles, Giant's Leap, Rime Armor |
+| King Pugot, boss of the Silent Palace | 22 | Blizzard Lunge, Headless Howl, Hands of Ice, Whiteout |
 | King Tikbalang, tikbalang boss | 25 | Thunder Charge, Hoofquake, Wind Dash, Bewildering Path |
 
 Each boss also has an ultimate, used below half health, and a gift that always works:
@@ -78,6 +82,8 @@ Each boss also has an ultimate, used below half health, and a gift that always w
 | King Tiyanak | Midnight Cry: the sky darkens and you flee in fear | Predator's Instinct: hits harder when your health is low |
 | King Tikbalang | Wild Stampede: three herds of ghost horses cross the floor | Untamed Spirit: runs faster after he dodges |
 | King Shokoy | Wrath of the Deep: three great waves that hurt and slow | Oceanborn: faster and tougher in the water, so lure him onto the stones |
+| King Frost Kapre | Endless Winter: a ring of cold that slows and hurts while icicles fall | Frozen Hide: 15% less harm above half health; out of reach on his branch |
+| King Pugot | March of the Headless: three rows of ghosts cross the floor in the dark | Bodiless: 15% of blows pass through him |
 
 Every power shows on the ground before it lands. Its name, and what to do about it, stands under the boss's health bar. Jump over Hoofquake, Tidal Wave and Wrath of the Deep.
 
@@ -111,6 +117,8 @@ Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted
 | King Duwende | | | 36% | 6% | 1.2% |
 | King Tiyanak | | | 42% | 9.6% | 2.4% |
 | King Shokoy | | | 48% | 14.4% | 3.6% |
+| King Frost Kapre | | | 45.6% | 12% | 3% |
+| King Pugot | | | 50.4% | 16.8% | 4.8% |
 | King Tikbalang | | | 54% | 21.6% | 6% |
 
 These chances are 20% higher than planned for the beta test: `BETA` in `loot.js`.
@@ -171,14 +179,17 @@ The **Jeepney Public Terminal** stands beside the first road (the blue house on 
 
 Click or tap the round map to open the large one. It shows where you are, every place and boss, and how far away each is. Choose a place in the list to find it on the map. The game waits while it is open.
 
-The jeepney also travels between two maps. Choose one at the top of the fare board.
+The jeepney also travels between three maps. Choose one at the top of the fare board.
 
 | Map | Needs | Fare | Monsters |
 |---|---|---|---|
 | Lanternvale | nothing | free ride back | level 1 to 25 |
+| Frozen Tundra | level 10 | ₱40 | frost kapres and pugots, level 10 to 19, and two kings |
 | Sunfall Wastes | level 20 | ₱60 | tiyanaks and tikbalangs, level 22 to 30 |
 
 Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to the west, the Cactus Garden to the east and Red Canyon to the north. If you are beaten there, you wake at its jeepney stop. Every new visit to the game starts in Lanternvale.
+
+Frozen Tundra has falling snow, glaciers, snowy pines, a frozen river to walk on, snow hares and Hamog Village. King Frost Kapre lives to the northwest, King Pugot to the northeast; the light, the sky and the air change as you walk into their homes. From either far map the jeepney also goes on to the other.
 
 ## Files
 
@@ -194,6 +205,11 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `route.js`: stops, roads and fares, with no drawing in it
 - `desert.js`: Sunfall Wastes: its layout, dunes, mesas and plants
 - `tests/desert.test.mjs`: desert checks, run with `node --test tests/desert.test.mjs`
+- `lands.js`: the list of maps (level, fare, place in the world), the jeepney stop and where a beaten hero wakes up
+- `tundra.js`: Frozen Tundra: its layout, glaciers, river, village, pines and snowfall
+- `frost.js`: Kapre Heights and the Silent Palace, the homes of its two kings
+- `winter.js`: the models of the frost kapre, the pugot and their kings
+- `tests/tundra.test.mjs`: tundra checks, run with `node --test tests/tundra.test.mjs`
 - `ride.js`: paying, driving, getting on and off
 - `tests/route.test.mjs`: route and fare checks, run with `node --test tests/route.test.mjs`
 - `tuner.js`: watches the frame rate and softens or sharpens the 3D picture to keep it smooth
@@ -217,7 +233,7 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `grove.js`: Balete Grove, the home of King Tikbalang: the golden signs, the carved stones and the root throne
 - `hollow.js`: Kabute Hollow, the home of King Duwende: the lit mushrooms, the springs and the stump houses
 - `deep.js`: Shokoy Deep, the home of King Shokoy: the ring of stones, the stepping stones, the cliffs and the waterfall
-- `powers.js`: the powers of the four bosses
+- `powers.js`: the powers of the six bosses
 - `gloom.js`: the change of light and the painted forest that closes in when you enter the home of any boss
 - `map.js`: the large map window, and the signs both maps share
 - `portraits.js`: small pictures of 3D models for the bag and the shops

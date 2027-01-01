@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { between } from './physics.js';
 import { STOPS, BAY, TERMINAL, plan, along, edgeAt, canStop, fare, smooth } from './route.js';
-import { DESERT, STOP, ARRIVE, DEPART, inDesert } from './desert.js';
+import { ARRIVE, DEPART, LANDS, landOf, stopOf } from './lands.js';
 
 const FAST = 15, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), peso = n => `₱${n.toLocaleString('en-US')}`;
-export const farePlan = () => STOPS.slice(1).map(s => [s.name, fare(plan({ ...BAY, nodes: ['terminal'] }, s.id))]);
+export const farePlan = () => STOPS.slice(1).map(s => [s.name, fare(plan({ ...BAY, nodes: ['terminal'] }, s.id))]).concat(Object.values(LANDS).filter(l => l.fare).map(l => [l.name, l.fare, l.level]));
 
 export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, say, onPay, onToggle, onFade }) {
   const at = { x: BAY.x, z: BAY.z, y: 0, px: 0, py: 0, pz: 0, face: BAY.face, was: BAY.face, pitch: 0, nodes: ['terminal'] }, seat = new THREE.Vector3(), menu = $('ride'); let way = null, s = 0, v = 0, roll = 0, away = false, open = false, back = null, wait = 0, zoom = 0, steer = 0, hum = 0;
@@ -14,7 +14,7 @@ export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, s
   const settle = () => { at.px = at.x; at.py = at.y; at.pz = at.z; at.was = at.face; };
   function park() { Object.assign(solid, { x: at.x, z: at.z, c: Math.cos(at.face), s: Math.sin(at.face), top: at.y + 2.8 }); world.moved(); settle(); v = 0; }
   function home() { Object.assign(at, { x: BAY.x, z: BAY.z, face: BAY.face, nodes: ['terminal'] }); away = false; way = null; level(); park(); }
-  function waitInDesert() { Object.assign(at, STOP, { nodes: ['desert'] }); away = false; way = null; level(); park(); }
+  function waitAt(land) { if (!land.x) return home(); Object.assign(at, stopOf(land), { nodes: [land.id] }); away = false; way = null; level(); park(); }
   // how far a spot is from the parked jeepney's sides
   const gap = p => { const dx = p.x - at.x, dz = p.z - at.z, f = Math.abs(dx * Math.sin(at.face) + dz * Math.cos(at.face)), r = Math.abs(dx * Math.cos(at.face) - dz * Math.sin(at.face)); return Math.hypot(Math.max(0, f - 3.6), Math.max(0, r - 1.05)); };
   const near = () => !way && gap(me.p) < 2.2 && Math.abs(me.p.y - at.y) < 2.5;
@@ -23,12 +23,12 @@ export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, s
   // ── the board of stops and fares
   const trips = () => STOPS.filter(q => at.nodes.length > 1 || at.nodes[0] !== q.id).map(q => ({ ...q, way: plan(at, q.id, free) }));
   const tell = t => { $('rideSay').textContent = t; };
-  let map = 'home'; const here = () => inDesert(at.x) ? 'desert' : 'home', able = () => fight.level >= DESERT.level;
+  let map = 'home'; const here = () => landOf(at.x).id, able = land => fight.level >= land.level;
   function draw() {
-    const cross = map !== here(), price = map === 'desert' ? DESERT.fare : 0; $('ridePurse').textContent = peso(fight.gold); tell(cross && map === 'desert' ? (able() ? 'Dunes, red mesas and monsters of level 22 to 30.' : `Opens at level ${DESERT.level}. You are level ${fight.level}.`) : cross ? 'The ride home is free.' : map === 'desert' ? 'You are here. Follow the road to explore.' : '');
-    $('maps').innerHTML = [['home', 'Lanternvale'], ['desert', DESERT.name]].map(([id, name]) => `<button type="button" data-map="${id}" aria-pressed="${id === map}"><i class="${id}"></i><span>${name}<small>${id === here() ? 'You are here' : id === 'desert' ? `Level ${DESERT.level}${able() ? '+' : ' needed'}` : 'Free ride'}</small></span></button>`).join('');
-    if (cross) { $('stops').innerHTML = `<button type="button" data-go="${map}" class="wide ${price > fight.gold || map === 'desert' && !able() ? 'poor' : ''}"><span>${map === 'desert' ? `Ride to ${DESERT.name}` : 'Ride back to Lanternvale'}</span><b>${price ? peso(price) : 'Free'}</b></button>`; return; }
-    $('stops').innerHTML = map === 'desert' ? '' : trips().map(q => { const f = fare(q.way), poor = f > fight.gold; return `<button type="button" data-stop="${q.id}" class="${poor ? 'poor' : ''}" aria-label="${q.name}, fare ${f} pesos"><span>${q.name}</span><b>${peso(f)}</b></button>`; }).join('');
+    const land = LANDS[map], cross = map !== here(), closed = !able(land); $('ridePurse').textContent = peso(fight.gold); tell(!cross ? (map === 'home' ? '' : 'You are here. Follow the road to explore.') : closed ? `Opens at level ${land.level}. You are level ${fight.level}.` : land.about);
+    $('maps').innerHTML = Object.values(LANDS).map(l => `<button type="button" data-map="${l.id}" aria-pressed="${l.id === map}"><i class="${l.id}"></i><span>${l.name}<small>${l.id === here() ? 'You are here' : l.fare ? `Level ${l.level}${able(l) ? '+' : ' needed'}` : 'Free ride'}</small></span></button>`).join('');
+    if (cross) { $('stops').innerHTML = `<button type="button" data-go="${map}" class="wide ${land.fare > fight.gold || closed ? 'poor' : ''}"><span>${land.fare ? `Ride to ${land.name}` : `Ride back to ${land.name}`}</span><b>${land.fare ? peso(land.fare) : 'Free'}</b></button>`; return; }
+    $('stops').innerHTML = map !== 'home' ? '' : trips().map(q => { const f = fare(q.way), poor = f > fight.gold; return `<button type="button" data-stop="${q.id}" class="${poor ? 'poor' : ''}" aria-label="${q.name}, fare ${f} pesos"><span>${q.name}</span><b>${peso(f)}</b></button>`; }).join('');
   }
   function show() { if (way || open) return; open = true; map = 'home'; back = document.activeElement; draw(); menu.hidden = false; onToggle(true); $('stops').querySelector('button').focus(); }
   $('maps').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (!b) return; map = b.dataset.map; draw(); $('maps').querySelector(`[data-map=${map}]`).focus(); });
@@ -37,8 +37,8 @@ export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, s
   $('stops').addEventListener('click', e => {
     const go = e.target.closest('[data-go]')?.dataset.go;
     if (go) {
-      const f = go === 'desert' ? DESERT.fare : 0; if (go === 'desert' && !able()) { sound.fizzle(); tell(`Reach level ${DESERT.level} first. You are level ${fight.level}.`); return; } if (fight.gold < f) return short(f);
-      if (f) onPay(f); const out = go === 'desert' ? plan(at, 'south', free) : lane(DEPART); hide(); board({ name: go === 'desert' ? DESERT.name : 'Lanternvale', way: Object.assign(out, { trip: go, time: 0 }) }); return;
+      const land = LANDS[go], f = land.fare, now = landOf(at.x); if (!able(land)) { sound.fizzle(); tell(`Reach level ${land.level} first. You are level ${fight.level}.`); return; } if (fight.gold < f) return short(f);
+      if (f) onPay(f); const out = now.x ? lane(DEPART, now) : plan(at, 'south', free); hide(); board({ name: land.name, way: Object.assign(out, { trip: go, time: 0 }) }); return;
     }
     const b = e.target.closest('[data-stop]'); if (!b) return; const q = trips().find(q => q.id === b.dataset.stop), f = fare(q.way); if (fight.gold < f) return short(f);
     onPay(f); hide(); board(q);
@@ -47,9 +47,9 @@ export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, s
   menu.addEventListener('keydown', e => { if (e.key !== 'Tab') return; const all = [...menu.querySelectorAll('button')], a = all[0], z = all.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } });
 
   // ── from one map to the other: the jeepney drives off, the screen goes dark, and it comes in by the other map's road
-  const lane = pts => ({ ...smooth(pts.map(([u, v]) => [DESERT.x + u, v])), marks: [], to: 'desert' });
+  const lane = (pts, land) => ({ ...smooth(pts.map(([u, v]) => [land.x + u, v])), marks: [], to: land.id });
   function cross() {
-    const { trip, name } = way; way = trip === 'desert' ? lane(ARRIVE) : plan({ x: 0, z: 176, face: Math.PI, nodes: ['south'] }, 'terminal'); way.name = name; way.arriving = true; s = 0; v = 9; steer = 0;
+    const { trip, name } = way; way = trip !== 'home' ? lane(ARRIVE, LANDS[trip]) : plan({ x: 0, z: 176, face: Math.PI, nodes: ['south'] }, 'terminal'); way.name = name; way.arriving = true; s = 0; v = 9; steer = 0;
     [at.x, at.z] = along(way, 0); at.face = Math.PI; level(); settle(); follow(); me.px = me.p.x; me.py = me.p.y; me.pz = me.p.z; cam.yaw = at.face + Math.PI + .75; cam.pitch = .2; onFade(false); say(name, 3500);
   }
 
@@ -60,7 +60,7 @@ export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, s
   }
   function follow() { me.p.set(at.x, at.y + .3, at.z); me.face = at.face; }
   function alight(early) {
-    at.nodes = early ? edgeAt(way, s) : [way.to]; if (way.to === 'terminal' && !early) { at.x = BAY.x; at.z = BAY.z; at.face = BAY.face; away = false; } if (way.to === 'desert') { Object.assign(at, STOP); away = false; } const name = way.name; way = null; level(); park();
+    at.nodes = early ? edgeAt(way, s) : [way.to]; if (way.to === 'terminal' && !early) { at.x = BAY.x; at.z = BAY.z; at.face = BAY.face; away = false; } if (LANDS[way.to]?.x) { Object.assign(at, stopOf(LANDS[way.to])); away = false; } const name = way.name; way = null; level(); park();
     const [rx, rz] = right(at.face); let best = null; for (const [side, along] of [[1.75, 1], [1.75, -1], [-1.75, 1], [-1.75, -1]]) { const x = at.x + rx * side + Math.sin(at.face) * along, z = at.z + rz * side + Math.cos(at.face) * along; if (!best || (!free(best[0], best[1]) && free(x, z))) best = [x, z]; }
     me.p.set(best[0], road(best[0], best[1], 99) + .1, best[1]); me.px = me.p.x; me.py = me.p.y; me.pz = me.p.z; me.active = true; me.vx = me.vz = me.vy = 0; world.move(me, 0, 0); cam.dist = zoom; sound.brake(); say(early ? 'Salamat po! You hop off here' : `${name}! Salamat po!`, 3500);
   }
@@ -93,5 +93,5 @@ export function makeRide({ $, jeep, me, cam, fight, world, solid, road, sound, s
     p.chest.rotation.set(-.04, 0, 0); p.hips.rotation.set(0, 0, 0); p.head.rotation.set(0, 0, 0); for (const i of [0, 1]) { const q = i ? 1 : -1; p.L[i][0].rotation.set(-1.45, 0, q * .06); p.L[i][1].rotation.set(1.35, 0, 0); p.A[i][0].rotation.set(driver ? -1.05 : -.5, 0, driver ? -q * .12 : q * .08); p.A[i][1].rotation.set(driver ? -.5 : -.75, 0, 0); }
   }
   level(); settle();
-  return { step, display, sit, pose, near, show, hide, para, park, home, waitInDesert, cancel, at, get riding() { return !!way; }, get open() { return open; }, get canStop() { return may(); }, get speed() { return v; } };
+  return { step, display, sit, pose, near, show, hide, para, park, home, waitAt, cancel, at, get riding() { return !!way; }, get open() { return open; }, get canStop() { return may(); }, get speed() { return v; } };
 }

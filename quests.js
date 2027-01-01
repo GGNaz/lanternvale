@@ -1,5 +1,6 @@
 // Side quests of the three town festivals: what they ask, what they pay, and how they go forward. No drawing here, so it also runs under Node (see tests/).
 // relay: light the lanterns at these points in order, against the clock; fetch: collect from these points in any order, then bring it to `to`; hunt: defeat `many` of one monster
+import { landOf } from './lands.js';
 export const FIESTAS = {
   watch: { name: 'Barangay Watch', color: '#d0483c', about: 'Rumors from the outlying fields. Someone brave should take a look.' },
   lights: { name: 'Lantern Fiesta', color: '#8d5a97', about: 'Carry the flame from parol to parol before it goes out.' },
@@ -56,7 +57,7 @@ export function makeQuests({ fight, me, monsters, needed, riding = () => false, 
   // where to go next
   function goal() {
     const s = Q(), q = QUESTS[s.now]; if (!q) return null; let list = q.relay ? [q.relay[s.n]] : q.fetch ? s.n === 7 ? [q.to] : q.fetch.filter((_, i) => !(s.n >> i & 1)) : [];
-    if (q.hunt) { const near = x => x > 1500 === me.p.x > 1500; list = monsters.all.filter(m => !m.dead && !m.boss && m.type === q.hunt && near(m.x)).map(m => [m.x, m.z]); }
+    if (q.hunt) { const near = x => landOf(x) === landOf(me.p.x); list = monsters.all.filter(m => !m.dead && !m.boss && m.type === q.hunt && near(m.x)).map(m => [m.x, m.z]); }
     return list.reduce((a, p) => !a || far(me.p, p) < far(me.p, a) ? p : a, null);
   }
   const count = () => { const s = Q(); return QUESTS[s.now]?.fetch ? bits(s.n) : s.n; };

@@ -1,8 +1,11 @@
-// Monsters: duwendes (little forest folk under mushroom caps), tiyanaks (wailing red-eyed imps), tikbalangs (tall horse-headed forest spirits), shokoys (finned folk of the deep who never leave the water) and the four boss kings, whose skills are in powers.js.
+// Monsters: duwendes (little forest folk under mushroom caps), tiyanaks (wailing red-eyed imps), tikbalangs (tall horse-headed forest spirits), shokoys (finned folk of the deep who never leave the water), the frost kapres and pugots of winter.js, and the six boss kings, whose skills are in powers.js.
 import * as THREE from 'three';
 import { POWERS, makePowers } from './powers.js';
 import { between } from './physics.js';
-import { DESERT, inDesert } from './desert.js';
+import { DESERT } from './desert.js';
+import { landOf } from './lands.js';
+import { CANOPY, PALACE, PERCH, TUNDRA } from './tundra.js';
+import { kapreParts, pugotParts } from './winter.js';
 
 const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
   { ...FOLK, look: 'brown', body: '#a9683a', cloth: '#7d4a3c', size: .95, hp: 30 },
@@ -14,19 +17,24 @@ const CAMPS = [[-26, 160, 3, 1], [-34, 128, 4, 1], [-44, 98, 3, 2], [30, -20, 3,
   [112, 96, 4, 10, 'tiyanak'], [146, 66, 3, 11, 'tiyanak'], [-132, 118, 3, 20, 'tikbalang'], [-165, 70, 3, 21, 'tikbalang'],
   [62, -38, 3, 13, 'shokoy'], [92, -50, 3, 14, 'shokoy'], [-70, -57, 3, 15, 'shokoy'], [152, -58, 3, 16, 'shokoy'],
   ...[[-42, 26, 3, 22, 'tiyanak'], [44, 32, 3, 22, 'tiyanak'], [-104, 98, 3, 23, 'tiyanak'], [-92, -8, 4, 24, 'tiyanak'], [92, 14, 3, 24, 'tikbalang'], [-34, -66, 3, 25, 'tikbalang'], [34, -84, 3, 26, 'tiyanak'],
-    [112, -66, 4, 27, 'tikbalang'], [-100, -92, 3, 28, 'tikbalang'], [8, -172, 3, 30, 'tikbalang']].map(([u, v, ...o]) => [DESERT.x + u, v, ...o])]; // Sunfall Wastes, for heroes from level 20
+    [112, -66, 4, 27, 'tikbalang'], [-100, -92, 3, 28, 'tikbalang'], [8, -172, 3, 30, 'tikbalang']].map(([u, v, ...o]) => [DESERT.x + u, v, ...o]), // Sunfall Wastes, for heroes from level 20
+  ...[[-42, 100, 3, 10, 'kapre'], [52, 62, 3, 11, 'pugot'], [-62, 28, 3, 12, 'kapre'], [58, 8, 3, 13, 'pugot'], [-44, -20, 3, 14, 'kapre'], [-84, -24, 3, 15, 'pugot'], [56, -84, 3, 16, 'kapre'], [-14, -84, 4, 16, 'pugot'], [112, -42, 3, 17, 'pugot'], [-150, -40, 3, 17, 'kapre'], [118, 62, 3, 18, 'kapre'], [-16, -184, 3, 19, 'pugot']].map(([u, v, ...o]) => [TUNDRA.x + u, v, ...o])]; // Frozen Tundra, for heroes from level 10
 const TIYANAK = { body: '#b9b3c0', core: '#ff5a3c', size: 1.15, hp: 36, top: 1.45, speed: 4.3, sight: 10, reach: 1.9 }, TIKBALANG = { body: '#4d4c58', core: '#8db545', size: 1.25, hp: 42, top: 2.2, speed: 6.6, sight: 13, reach: 3.6 };
 // sink: how deep the feet hang below the surface while swimming
 const SHOKOY = { body: '#2fa866', core: '#bdf5e6', size: 1.4, hp: 40, top: 2.05, sink: .8, speed: 3, sight: 11, reach: 2.2 };
+// puff: how far he blows his cold smoke; hides: how near one must come before it shows itself
+const KAPRE = { body: '#b9d2e4', core: '#8ff8ff', size: 1.5, hp: 46, top: 2.5, speed: 3.2, sight: 11, reach: 2.7, puff: 7.5 }, PUGOT = { body: '#8ea9cb', core: '#aef6ff', size: 1.4, hp: 36, top: 2.05, speed: 4.6, sight: 9.5, reach: 5.6, hides: 9 };
 export const BOSSES = [
   { name: 'King Duwende', type: 'duwende', x: 90, z: -130, level: 10, aura: '#8dff5a', kind: { ...FOLK, look: 'elder', body: '#a8642f', cloth: '#8a3b34', size: 2.45, hp: 130, top: 4.5, speed: 3.4, sight: 16, reach: 3.2 } },
   { name: 'King Tiyanak', type: 'tiyanak', x: 152, z: 112, level: 16, aura: '#ff3b2e', kind: { ...TIYANAK, body: '#a39bb0', size: 2.75, hp: 170, top: 4.5, speed: 3.9, sight: 16, reach: 3.3 } },
   { name: 'King Tikbalang', type: 'tikbalang', x: -96, z: 162, level: 25, aura: '#ffc53d', kind: { ...TIKBALANG, body: '#34343f', core: '#a6d64f', size: 2.65, hp: 200, top: 5.6, speed: 6.2, sight: 16, reach: 4.6 } },
   { name: 'King Shokoy', type: 'shokoy', x: 99, z: -65, level: 20, aura: '#35e0d0', kind: { ...SHOKOY, body: '#167f78', size: 2.8, hp: 190, top: 4.6, sink: 1.4, speed: 3.1, sight: 16, reach: 3.7 } },
+  { name: 'King Frost Kapre', type: 'kapre', x: CANOPY.x, z: CANOPY.z, level: 18, aura: '#7fe6ff', kind: { ...KAPRE, size: 2.75, hp: 200, top: 5.4, speed: 3.3, sight: 16, reach: 4, puff: 0 } },
+  { name: 'King Pugot', type: 'pugot', x: PALACE.x, z: PALACE.z, level: 22, aura: '#9a8bff', kind: { ...PUGOT, body: '#5f5bb0', size: 2.8, hp: 190, top: 5.4, speed: 4.2, sight: 16, reach: 3.7, hides: 0 } },
 ];
 // experience grows faster than level, and tougher kinds give a little more
 const expFor = (level, kind) => Math.round(8 * level ** 1.45 * kind.hp / 30);
-const NAMES = { duwende: 'Duwende', tiyanak: 'Tiyanak', tikbalang: 'Tikbalang', shokoy: 'Shokoy' };
+const NAMES = { duwende: 'Duwende', tiyanak: 'Tiyanak', tikbalang: 'Tikbalang', shokoy: 'Shokoy', kapre: 'Frost Kapre', pugot: 'Pugot' };
 // the name and level that float above a monster; names are red, and bosses get a larger one
 function nameTag(name, level, boss) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), font = '700 34px "Alegreya Sans",system-ui,sans-serif', lv = ` Lv ${level}`; g.font = font; const a = g.measureText(name).width, w = a + g.measureText(lv).width; c.width = Math.ceil(w) + 20; c.height = 48;
@@ -393,14 +401,14 @@ function shokoyParts(Batch, king) {
 export function makeMonsters({ scene, surface, ground, open, world, sound, Batch, LiteBatch, detail, painted, tell, blind }) {
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
   const all = [];
-  const forms = {}, form = (type, boss, kind, B = Batch) => forms[type + boss + (kind.look || '') + (B === LiteBatch)] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, tiyanak: tiyanakParts, tikbalang: tikbalangParts, shokoy: shokoyParts }[type](B, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
+  const forms = {}, form = (type, boss, kind, B = Batch) => forms[type + boss + (kind.look || '') + (B === LiteBatch)] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, tiyanak: tiyanakParts, tikbalang: tikbalangParts, shokoy: shokoyParts, kapre: kapreParts, pugot: pugotParts }[type](B, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
   // where a monster's feet are: on the ground, or hanging in the water for one that swims
   const stand = (kind, x, z) => kind.sink ? Math.max(ground(x, z), surface(x, z) - kind.sink) : ground(x, z), ripples = new THREE.RingGeometry(.86, 1, 30).rotateX(-Math.PI / 2);
   const spawn = (type, kind, x, z, level, i, tagMat, boss = null) => {
     const { root, body, mat, joints } = jointedBody(type, !!boss, kind), models = [Batch, LiteBatch].map(B => form(type, !!boss, kind, B)); /* seen from afar it wears the simpler model */ scene.add(root); let wake; if (kind.sink) { mat.roughness = .38; wake = [0, 1].map(() => { const m = new THREE.Mesh(ripples, new THREE.MeshBasicMaterial({ color: '#eafffb', transparent: true, depthWrite: false })); m.renderOrder = 2; root.add(m); return m; }); } const ring = boss && aura(root, boss.aura, 2.5, type === 'tiyanak');
     const bar = new THREE.Group(); mesh(bar, new THREE.PlaneGeometry(1, .13), new THREE.MeshBasicMaterial({ color: '#1d2b3a' }), 0, 0, 0, 1); const fill = mesh(bar, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffc53d' }), 0, 0, .01, .94, .07); bar.visible = false; scene.add(bar);
     const tag = new THREE.Sprite(tagMat), max = Math.round(kind.hp * (1 + .35 * (level - 1))), size = kind.size * (type === 'duwende' && !boss ? 1 + .05 * (level - 1) : 1); const tall = boss ? .62 : .34; tag.scale.set(tall * tagMat.userData.wide, tall, 1); tag.visible = false; scene.add(tag);
-    all.push(world.actor({ r: .32 * size, h: kind.top ?? 1.3 * size, mass: ({ tikbalang: 160, shokoy: 65 }[type] ?? 40) * size ** 2, speed: 0, active: false, type, boss, x, z, y: stand(kind, x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, models, far: false, wake, ring, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 }));
+    all.push(world.actor({ r: .32 * size, h: kind.top ?? 1.3 * size, mass: ({ tikbalang: 160, shokoy: 65, kapre: 130, pugot: 30 }[type] ?? 40) * size ** 2, speed: 0, active: false, type, boss, x, z, y: stand(kind, x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, models, far: false, wake, ring, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 }));
   };
   function jointedBody(type, boss, kind) {
     const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body);
@@ -408,6 +416,9 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     if (joints.shinL) { joints.legL.add(joints.shinL); joints.legR.add(joints.shinR); if (boss) for (const x of [-1, 1]) mesh(joints.head, ball, new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending }), x * .088, .347, .18, .04); } // the king's burning eyes
     if (joints.staff) { joints.armR.add(joints.staff); if (boss) for (const [q, o] of [[.24, .22], [.12, .4]]) mesh(joints.staff, ball, new THREE.MeshBasicMaterial({ color: type === 'shokoy' ? '#4fc8ff' : '#8dff5a', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), 0, type === 'shokoy' ? .95 : .72, 0, q * (type === 'shokoy' ? .5 : 1.25), q * (type === 'shokoy' ? .62 : 1.25), q * .4).renderOrder = 2; } // the elder's staff glows
     if (type === 'tiyanak' && boss) for (const x of [-1, 1]) mesh(joints.head, ball, new THREE.MeshBasicMaterial({ color: '#ff3a1e', transparent: true, opacity: .38, depthWrite: false, blending: THREE.AdditiveBlending }), x * .11, .186, .255, .1, .075, .05);
+    const gleam = (o, c, a, ...q) => { const m = mesh(o, ball, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, blending: THREE.AdditiveBlending }), ...q); m.renderOrder = 2; return m; };
+    if (type === 'kapre') { const k = boss ? 1.35 : 1; for (const x of [-1, 1]) gleam(joints.head, '#4fe8ff', .5, x * .078, .118, .18, .062, .05, .035); joints.bowl = gleam(joints.head, '#9ff4ff', .55, .115, .035 * k, .4 * k, .055 * k); } // eyes of cold fire, and the bowl of the pipe
+    if (type === 'pugot') { mat.transparent = true; joints.mist = [gleam(body, '#6fe9ff', .5, 0, 1.3, 0, .1, .13, .1), gleam(body, '#a8f6ff', .32, 0, 1.38, -.01, .065, .2, .065), gleam(body, '#5fe0ff', .4, 0, 1, .12, .12, .13, .08)]; }
     return { root, body, mat, joints };
   }
   // every boss stands in a turning ring of light with embers rising round it
@@ -425,7 +436,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   }
   CAMPS.forEach(([cx, cz, n, level, type = 'duwende'], c) => { const tagMat = nameTag(NAMES[type], level); for (let i = 0; i < n; i++) {
     let x = cx, z = cz; for (let t = 0; t < 40; t++) { const a = i * 2.4 + t, d = 2 + i * 1.6 + t * .3; x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; if (type === 'shokoy' ? ground(x, z) < -2.7 : open(x, z)) break; }
-    spawn(type, type === 'duwende' ? KINDS[(c + i) % 3] : { tiyanak: TIYANAK, tikbalang: TIKBALANG, shokoy: SHOKOY }[type], x, z, level, i, tagMat);
+    spawn(type, type === 'duwende' ? KINDS[(c + i) % 3] : { tiyanak: TIYANAK, tikbalang: TIKBALANG, shokoy: SHOKOY, kapre: KAPRE, pugot: PUGOT }[type], x, z, level, i, tagMat);
   } });
   for (const b of BOSSES) spawn(b.type, b.kind, b.x, b.z, b.level, 0, nameTag(b.name, b.level, true), b);
 
@@ -473,24 +484,28 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     }
     return hits;
   }
-  function nearest(p, r) { let best, near = r; for (const s of all) if (!s.dead) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < near) { near = d; best = s; } } return best; }
+  function nearest(p, r) { let best, near = r; for (const s of all) if (!s.dead && !(s.fade < .3) && !(s.up > .5)) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < near) { near = d; best = s; } } return best; }
 
   // run in, wind up, then swing or lunge
   function prowl(s, dt, me, dx, dz, d, hunt, away, onBump) {
     s.st += dt; const k = s.kind, fast = k.speed * (s.boss ? powers.pace(s) : 1); let run = 0;
     if (s.state === 'idle') {
-      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = fast; if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; sound[{ duwende: 'giggle', tiyanak: 'whimper', tikbalang: 'snort', shokoy: 'gurgle' }[s.type]](s.boss); } }
+      if (hunt) { s.a = Math.atan2(dx, dz); if (d > k.reach * .8) run = fast; if (d > k.reach && d < k.puff && (s.wait -= dt) < 0) { s.state = 'puff'; s.st = 0; puff(s, me); } if (s.state === 'puff') return 0;
+        if (d < k.reach && (s.wait -= dt) < 0) { s.state = 'wind'; s.st = 0; if (s.type === 'pugot' && !s.boss) zone(s, s.x + Math.sin(s.a) * 3.4, s.z + Math.cos(s.a) * 3.4, .9, .62, { harm: false, quiet: true, long: 3.6, a: s.a, color: '#6fe9ff', color2: '#dff6ff', splash: '#ffffff' }); sound[{ duwende: 'giggle', tiyanak: 'whimper', tikbalang: 'snort', shokoy: 'gurgle', kapre: 'grunt', pugot: 'moan' }[s.type]](s.boss); } }
       else if (away > 4) { s.a = Math.atan2(s.hx - s.x, s.hz - s.z); run = fast * .6; }
       else { s.wait -= dt; if (s.wait < 0) { s.wait = 2 + Math.random() * 3; s.a = Math.random() * 6.28; } if (s.wait > 2.4) run = 1.3; }
-    } else if (s.state === 'wind') { s.a = Math.atan2(dx, dz); if (s.st > (s.boss ? .6 : .48)) { s.state = 'swing'; s.st = 0; s.done = false; if (s.type === 'tikbalang') { s.vx = Math.sin(s.a) * 10; s.vz = Math.cos(s.a) * 10; } } }
+    } else if (s.state === 'puff') { if (s.st > 1.15) { s.state = 'idle'; s.wait = 1.1 + Math.random() * .8; } }
+    else if (s.state === 'wind') { const ambush = s.type === 'pugot' && !s.boss; /* it shows where it will fly, then flies there */ if (!ambush) s.a = Math.atan2(dx, dz); if (s.st > (s.boss || ambush ? .6 : .48)) { s.state = 'swing'; s.st = 0; s.done = false; if (s.type === 'tikbalang') { s.vx = Math.sin(s.a) * 10; s.vz = Math.cos(s.a) * 10; } if (ambush) { s.vx = Math.sin(s.a) * 17; s.vz = Math.cos(s.a) * 17; } } }
     else if (s.state === 'swing') {
       const facing = (dx * Math.sin(s.a) + dz * Math.cos(s.a)) / (d || 1);
-      if (!s.done && Math.abs(s.y - me.y) < 1.6 + (k.sink ?? 0) && (s.type !== 'tikbalang' ? s.st > .1 && d < k.reach + .25 && facing > .3 : d < .5 * s.size + .55)) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1); }
+      if (!s.done && Math.abs(s.y - me.y) < 1.6 + (k.sink ?? 0) && (s.type !== 'tikbalang' && (s.type !== 'pugot' || s.boss) ? s.st > .1 && d < k.reach + .25 && facing > .3 : d < .5 * s.size + .55)) { s.done = true; onBump(dx / (d || 1), dz / (d || 1), s.level, 1, s.type === 'pugot' ? { woe: s.turn++ % 2 ? [['fear', .8]] : [['slow', 1.8, .6]] } : s.type === 'kapre' ? { woe: [['slow', 1.2, .7]] } : undefined); }
       if (s.st > .38) { s.state = 'idle'; s.wait = s.boss ? .7 : .8 + Math.random() * .7; }
     }
     return run;
   }
   // the kings use their powers in turn; below half health these come faster and stronger
+  // a frost kapre fills his pipe, then a cloud of cold lands where you stood
+  const puff = (s, me) => { const a = Math.atan2(me.x - s.x, me.z - s.z); zone(s, me.x, me.z, 1.9, .95, { from: { x: s.x + Math.sin(a) * .8, y: s.y + s.top * .7, z: s.z + Math.cos(a) * .8 }, lob: .34, mult: .9, color: '#58c8f0', color2: '#dff6ff', splash: '#ffffff', woe: [['slow', 2.2, .55]], land: q => powers.cloud(s, q.x, q.z, 1.9, 1.3) }); sound.puff(); };
   const powers = makePowers({ scene, surface, ground, sound, zone, splash, all, tell, painted, Batch });
   function bossTurn(s, dt, me, hunt, d, hit) {
     if (s.state === 'skill') { if (!powers.run(s, dt, me, d, hit)) s.skill = s.hp < s.max / 2 ? 2.2 : 3.6; return true; }
@@ -502,6 +517,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   function animate(s, dt, speed) {
     e = 1 - Math.exp(-16 * dt); const j = s.joints, horse = s.type === 'tikbalang', busy = s.state === 'skill'; s.phase += Math.max(speed, 0) * dt * (horse ? 1.9 : 3.4) / Math.sqrt(s.size);
     const sw = Math.sin(s.phase), amp = Math.min(1, speed / 3.5) * .85;
+    if (s.type === 'kapre') return stride(s, j, sw, amp, busy); if (s.type === 'pugot') return float(s, j, amp, busy);
     if (horse) {
       const paw = busy && s.pose === 'charge' && !s.rush, wind = s.state === 'wind' || paw, hit = s.state === 'swing', cry = busy && s.pose === 'stomp', gallop = busy && s.rush;
       to(j.legL, hit ? -.95 : sw * amp - (wind ? .35 : 0)); to(j.legR, cry ? Math.min(0, Math.sin(s.st * 11)) * 1.2 : paw ? Math.sin(s.st * 13) * .45 : hit ? .6 : -sw * amp); // stamps while crying out, paws before a charge
@@ -515,6 +531,21 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     }
   }
 
+  // the giant walks heavily; on his branch he sits and smokes
+  function stride(s, j, sw, amp, busy) {
+    const sit = s.up ?? 0, puffing = s.state === 'puff' || busy && s.pose === 'blow', wind = s.state === 'wind' || busy && s.pose === 'slam' && s.st < .9, hit = s.state === 'swing' || busy && s.pose === 'slam' && s.st >= .9, call = busy && s.pose === 'call', draw = puffing && s.st < .5;
+    to(j.legL, sit > .6 ? -1.45 : sw * amp * .8); to(j.legR, sit > .6 ? -1.25 : -sw * amp * .8); to(j.armR, call ? -2.7 : wind ? -2.6 : hit ? -.7 : puffing ? -1.25 : sit > .6 ? -.5 : sw * amp * .6 - .12); to(j.armL, call ? -2.7 : wind ? -2.4 : hit ? -.6 : puffing ? .25 : sit > .6 ? .1 : -sw * amp * .6 - .12);
+    to(j.armR, call ? -.5 + Math.sin(s.st * 17) * .12 : puffing ? .45 : -.14, 'z'); to(j.armL, call ? .5 - Math.sin(s.st * 17) * .12 : .14, 'z'); to(j.head, draw ? -.35 : puffing ? .22 : wind || call ? -.3 : hit ? .25 : sit > .6 ? .2 : 0); to(s.body, draw ? -.14 : puffing ? .16 : wind ? -.16 : hit ? .36 : amp * .12); s.body.position.y = Math.abs(sw) * .07 * amp * s.size - (sit > .6 ? .47 * s.size : 0); s.body.rotation.z = sw * .05 * amp;
+    j.bowl.material.opacity = (puffing ? .85 : .5) + .12 * Math.sin(performance.now() / 260 + s.hx);
+  }
+  // the wraith hangs in the air with its rags trailing behind
+  function float(s, j, amp, busy) {
+    const now = performance.now() / 1000 + s.hx, wind = s.state === 'wind' || busy && !s.rush && s.st < .9, hit = s.state === 'swing' || busy && (s.rush || s.st >= .9), wide = busy && s.pose === 'wail';
+    to(j.armR, hit ? -1.75 : wind ? -2.3 : -.45 + Math.sin(now * 1.7) * .12 - amp * .5); to(j.armL, hit ? -1.55 : wind ? -2.1 : -.4 - Math.sin(now * 1.5) * .12 - amp * .5); to(j.armR, wide ? -1.15 : wind ? -.45 : -.16, 'z'); to(j.armL, wide ? 1.15 : wind ? .45 : .16, 'z');
+    to(s.body, wind ? -.22 : hit ? .5 : .05 + amp * .28); to(j.tail, (wind ? -.1 : hit ? .75 : .12 + amp * .6) + Math.sin(now * 2.3) * .05); j.tail.rotation.z = Math.sin(now * 1.9) * .1; s.body.position.y = (.16 + Math.sin(now * 1.8) * .05) * s.size; if (j.head) { j.head.rotation.y = now * .6; j.head.position.y = 1.47 + Math.sin(now * 2.1) * .03; }
+    j.mist.forEach((m, i) => m.scale.setScalar(1).set(...[[.1, .13, .1], [.065, .2, .065], [.12, .13, .08]][i].map((v, q) => v * (1 + .16 * Math.sin(now * (3 + i) + q * 2)))));
+  }
+
   let danger = 0, foe = null;
   // the rules, one fixed step at a time: what each monster decides, and where that takes it
   function step(dt, me, onBump) {
@@ -522,20 +553,28 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     for (const s of all) {
       if (s.dead) {
         s.active = false; s.dead -= dt; if (s.dead > 0) continue; if (Math.hypot(me.x - s.hx, me.z - s.hz) < 6) { s.dead = .01; continue; }
-        Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: stand(s.kind, s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 2, rage: 0 }); s.px = s.x; s.py = s.y; s.pz = s.z;
+        Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: stand(s.kind, s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 2, rage: 0, fell: false, shown: false }); if (s.up !== undefined) s.up = 1; s.px = s.x; s.py = s.y; s.pz = s.z;
       }
-      const dx = me.x - s.x, dz = me.z - s.z, d = Math.hypot(dx, dz); s.active = d < 75; if (!s.active) continue; // too far away to matter
+      const perch = s.boss && s.type === 'kapre', dx = me.x - s.x, dz = me.z - s.z, d = perch && s.up > 0 ? Math.hypot(me.x - s.hx, me.z - s.hz) : Math.hypot(dx, dz); s.active = d < 75; if (!s.active) continue; // too far away to matter
       const away = Math.hypot(s.x - s.hx, s.z - s.hz), hunt = d < (s.boss ? 18 : s.kind.sight ?? 8.5) && Math.hypot(me.x - s.hx, me.z - s.hz) < (s.boss ? 19 : 20);
       if (hunt || s.state === 'skill') danger = 1; if (s.boss) { if (hunt || s.state === 'skill') foe = s; else if (s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.max * .12 * dt); }
+      if (perch) { s.up ??= 1; if (s.up > 0 || !hunt && s.state === 'idle' && away < 4.5 && s.hp >= s.max) { climb(s, dt, me, hunt && d < 15); continue; } }
+      if (s.kind.hides) { const near = d < s.kind.hides || s.hp < s.max && d < 20 || s.state !== 'idle'; if (near && s.fade < .3 && !s.shown) { s.shown = true; s.wait = .55; if (d < 20) { splash(s, 12); sound.moan(); } } if (!near) s.shown = false; s.fade = Math.max(0, Math.min(1, (s.fade ?? 0) + (near ? 2.4 : -1.2) * dt)); }
       const icy = s.frozen > 0, busy = !icy && s.boss ? bossTurn(s, dt, me, hunt, d, hit) : false, leap = busy && s.fly; if (icy && (s.frozen -= dt) <= 0) thaw(s);
-      const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && s.type === 'tikbalang' || busy && s.rush; s.ghost = dash || leap;
+      const run = icy || busy ? 0 : prowl(s, dt, me, dx, dz, d, hunt, away, onBump), dash = s.state === 'swing' && (s.type === 'tikbalang' || s.type === 'pugot' && !s.boss) || busy && s.rush; s.ghost = dash || leap;
       if (!leap) {
-        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, g = ground(s.x + mx, s.z + mz), dry = (s.kind.sink ? g < surface(s.x + mx, s.z + mz) - .3 || s.boss && Math.hypot(s.x + mx - s.hx, s.z + mz - s.hz) < 11.3 : g > .05) && Math.hypot(s.x + mx - (inDesert(s.x) ? DESERT.x : 0), s.z + mz) < 206; // land folk stay out of the water, shokoys stay in it, and only their king climbs onto his ring of stones
-        world.move(s, dry ? mx : 0, dry ? mz : 0); if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } s.y = stand(s.kind, s.x, s.z);
+        const mx = ((run ? Math.sin(s.a) * run : 0) + s.vx) * dt, mz = ((run ? Math.cos(s.a) * run : 0) + s.vz) * dt, g = ground(s.x + mx, s.z + mz), dry = (s.kind.sink ? g < surface(s.x + mx, s.z + mz) - .3 || s.boss && Math.hypot(s.x + mx - s.hx, s.z + mz - s.hz) < 11.3 : g > .05) && Math.hypot(s.x + mx - landOf(s.x).x, s.z + mz) < 206; // land folk stay out of the water, shokoys stay in it, and only their king climbs onto his ring of stones
+        if (s.kind.hides) { if (dry) { s.x += mx; s.z += mz; } } /* a wraith drifts straight through trees */ else world.move(s, dry ? mx : 0, dry ? mz : 0); if (!dash) { const f = Math.exp(-7 * dt); s.vx *= f; s.vz *= f; } s.y = stand(s.kind, s.x, s.z);
       }
       s.speed = Math.min(12, Math.hypot(s.x - s.px, s.z - s.pz) / dt);
     }
     for (const b of bits) if (b.life > 0) { b.life -= dt; b.vy -= 13 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.vy < 0) { const g = surface(b.x, b.z) + b.r; if (b.y < g) { b.y = g; b.vy *= -.4; b.vx *= .6; b.vz *= .6; } } }
+  }
+  // King Frost Kapre sits on his branch until someone walks in, then he lands on the floor; left alone he climbs back
+  function climb(s, dt, me, down) {
+    const old = s.up; if (!old) { s.bx = s.x; s.bz = s.z; } if (down && !s.fell) { s.fell = true; s.bx = s.hx; s.bz = s.hz; zone(s, s.hx, s.hz, 4.2, .85, { mult: 1.1, color: '#58c8f0', color2: '#dff6ff', splash: '#ffffff', woe: [['slow', 1.5, .6]] }); sound.roar(); }
+    s.up = Math.max(0, Math.min(1, s.up + (s.fell ? -1 / .85 : 1 / 1.4) * dt)); if (s.up >= 1) s.fell = false; if (old > 0 && s.up <= 0) { s.fell = false; s.squash = 1; s.skill = 1.2; sound.slam(); }
+    const k = s.up * s.up * (3 - 2 * s.up); const bx = s.bx ?? s.hx, bz = s.bz ?? s.hz; s.x = bx + (PERCH.x - bx) * k; s.z = bz + (PERCH.z - bz) * k; const low = ground(s.hx, s.hz); s.y = low + (PERCH.y - low) * k + Math.sin(k * Math.PI) * 2.5; s.a = s.up >= 1 ? PERCH.a : s.fell ? Math.atan2(me.x - s.x, me.z - s.z) : Math.atan2(PERCH.x - s.hx, PERCH.z - s.hz); s.vx = s.vz = s.speed = 0; s.ghost = true;
   }
   // the picture, once a frame: k is how far we are into the next step
   const at = { x: 0, y: 0, z: 0 };
@@ -544,15 +583,16 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     for (const s of all) {
       if (!s.active || s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
       between(s, k, at); if (s.wake) { const deep = surface(at.x, at.z) - at.y; s.wake.forEach((m, i) => { const u = (now * (.45 + s.speed * .12) + i * .5 + s.hx) % 1; m.position.y = deep + .05; m.scale.setScalar(s.size * (.3 + u * .55)); m.material.opacity = (1 - u) * .5; }); at.y += Math.sin(now * 1.8 + s.hx) * .05; }
-      s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
+      s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly || s.up > 0, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
       const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; for (const n in s.models[0]) s.joints[n].geometry = s.models[+far][n][0]; }
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
       const wob = icy ? 0 : leap ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin((now + s.hx) * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
       let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(at.x, at.y, at.z); if (s.ring) s.ring.position.y = surface(at.x, at.z) - at.y + .13; s.mat.emissiveIntensity = s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
-      s.tag.visible = s !== foe && d < (s.boss ? 45 : 24) && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(at.x, at.y + s.top + .4, at.z);
+      if (s.type === 'pugot') { const f = s.boss ? s.veil || s.gone ? .12 : 1 : s.fade ?? 0, o = s.mat.opacity = s.boss ? s.mat.opacity + (f * .94 - s.mat.opacity) * (1 - Math.exp(-9 * dt)) : .94 * f; s.root.visible = o > .02; s.joints.mist.forEach((m, i) => { m.material.opacity = [.5, .32, .4][i] * Math.max(.12, o); }); for (const n in s.models[0]) s.joints[n].castShadow = o > .5; }
+      s.tag.visible = s !== foe && !(s.fade < .5) && d < (s.boss ? 45 : 24) && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(at.x, at.y + s.top + .4, at.z);
       s.bar.visible = s.hp < s.max && !s.boss; if (s.bar.visible) { s.bar.position.set(at.x, at.y + s.top + .12, at.z); s.bar.quaternion.copy(camera.quaternion); const f = Math.max(0, s.hp / s.max); s.fill.scale.x = .94 * f; s.fill.position.x = -.47 * (1 - f); }
     }
     for (let i = 0; i < N; i++) { const b = bits[i]; if (!b.on) continue; b.on = b.life > 0; const r = b.on ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; }
   }
-  return { all, setPower(v, extra = 0) { power = v; luck = extra; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; powers.clear(); for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; s.rage = 0; } }, powers, get night() { return powers.night; }, get casting() { return foe?.state === 'skill' ? POWERS[foe.doing] : null; }, get danger() { return danger; }, get boss() { return foe; } };
+  return { all, setPower(v, extra = 0) { power = v; luck = extra; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; powers.clear(); for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; s.rage = 0; s.fell = false; } }, powers, get night() { return powers.night; }, get casting() { return foe?.state === 'skill' ? POWERS[foe.doing] : null; }, get danger() { return danger; }, get boss() { return foe; } };
 }

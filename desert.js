@@ -1,8 +1,10 @@
-// Sunfall Wastes, the second map: dunes, red mesas, cactus and a road from the jeepney stop to Red Canyon.
+// Sunfall Wastes, the map for heroes from level 20: dunes, red mesas, cactus and a road from the jeepney stop to Red Canyon.
 // It lies in the same world as Lanternvale, too far away to be seen, so fighting, loot and physics need nothing special here.
 // The first half is only numbers, so it also runs under Node (see tests/).
-export const DESERT = { x: 3000, name: 'Sunfall Wastes', level: 20, fare: 60 }, inDesert = x => x > DESERT.x / 2;
-export const STOP = { x: DESERT.x + 4.5, z: 146, face: Math.PI }, SPAWN = { x: DESERT.x + 6.6, z: 144 };
+import { ARRIVE, DEPART, LANDS, landOf, spawnOf, stopOf, toLine } from './lands.js';
+export { ARRIVE, DEPART };
+export const DESERT = LANDS.desert, inDesert = x => landOf(x) === DESERT;
+export const STOP = stopOf(DESERT), SPAWN = spawnOf(DESERT);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // from here on u and v are metres from the middle of the desert; -v is north
 const PATHS = [
@@ -10,12 +12,8 @@ const PATHS = [
   [[4.5, 134], [12, 125], [21, 133], [20, 150], [8, 166], [0, 176]], // the jeepney turns round here
   [[-8, 70], [-52, 52], [-104, 22]], [[6, 25], [58, 6], [112, -16]],
 ];
-export const ARRIVE = [[0, 212], [0, 176], [4.5, 160], [4.5, 146]], DEPART = [[4.5, 146], [4.5, 134], [12, 125], [21, 133], [20, 150], [8, 166], [0, 176], [0, 212]];
 export const SIGHTS = [['Sunfall Wastes Stop', 12, 146, 16, 'jeep'], ['Stone Arch', -104, 22, 22], ['Cactus Garden', 112, -18, 30], ['Red Canyon', 0, -140, 36]].map(([n, u, v, ...o]) => [n, DESERT.x + u, v, ...o]);
-export function road(u, v) {
-  let best = 1e9; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], dx = p[i][0] - a, dz = p[i][1] - b, t = clamp(((u - a) * dx + (v - b) * dz) / (dx * dx + dz * dz), 0, 1); best = Math.min(best, Math.hypot(u - a - dx * t, v - b - dz * t)); }
-  return best;
-}
+export const road = (u, v) => toLine(PATHS, u, v);
 const shelter = (u, v) => Math.hypot(u - 12.5, v - 146);
 // mesas you walk around: u, v, radius, height
 export const MESAS = [[-54, 104, 17, 20], [-76, 84, 22, 25], [-50, 136, 10, 11], [-86, 118, 20, 17], [57, 100, 16, 21], [80, 82, 21, 27], [54, 131, 9, 10], [86, 116, 19, 18],

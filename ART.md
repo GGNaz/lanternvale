@@ -20,6 +20,10 @@ Lanternvale is a stylized, hand-painted 3D fantasy with Philippine folklore. Eve
 | Stone and plaster | `#b9b3a4` `#cfc6b2` `#f6e7c8` `#f3ead2` |
 | Roofs and cloth | `#c8553d` `#17808a` `#d98032` `#8d5a97` `#2f6d46` |
 | Desert sand and rock | `#f0c886` `#e0b06a` `#b98058` `#ab714c` `#c38f68` |
+| Snow and its shadow | `#f2f8ff` `#dbe8f5` `#cddceb` |
+| Ice (`icy()` in tundra.js) | `#bfe8f8` `#a9def4` `#8fd0ee` `#6fb9e0` |
+| Rime fur, bark and skin of the frost kapre | `#eef7fd` `#b9d2e4` `#94b3cc` `#4f4d5e` `#8398ad` |
+| Shroud of the pugot, and of its king | `#8ea9cb` `#57719a`, king `#5f5bb0` `#38366f` |
 | Cactus and dry brush | `#5a8f46` `#74a457` `#b9934f` |
 | Metal | gold `#ffc53d`, bronze `#b0743a`, steel `#dce6ee` |
 | Dark line | `#43292a`, never pure black |

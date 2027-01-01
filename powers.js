@@ -1,4 +1,4 @@
-// The powers of the four boss kings. Each has four skills, an ultimate for when he is hurt, and a passive gift. Every harm is shown before it lands, so a quick hero can step out of it or jump over it.
+// The powers of the six boss kings. Each has four skills, an ultimate for when he is hurt, and a passive gift. Every harm is shown before it lands, so a quick hero can step out of it or jump over it.
 import * as THREE from 'three';
 
 // how long: seconds the king is busy; pose: how he stands; tip: what the player can do about it
@@ -7,11 +7,13 @@ export const POWERS = {
   scream: { name: 'Blood Scream', long: 1.4, pose: 'cry', tip: 'step back' }, lullaby: { name: 'Lullaby Trap', long: 1.3, pose: 'cry' }, pounce: { name: 'Shadow Pounce', long: 1.05, pose: 'leap' }, feast: { name: 'Blood Feast', long: 2.7, pose: 'cry', tip: 'get away from him' }, midnight: { name: 'Midnight Cry', long: 2.3, pose: 'cry', tip: 'run' },
   thunder: { name: 'Thunder Charge', long: .85, pose: 'charge' }, hoofquake: { name: 'Hoofquake', long: 1.2, pose: 'stomp', tip: 'jump' }, wind: { name: 'Wind Dash', long: 1.7, pose: 'charge' }, maze: { name: 'Bewildering Path', long: 1.4, pose: 'stomp' }, stampede: { name: 'Wild Stampede', long: 3.4, pose: 'stomp', tip: 'stand between the herds' },
   spear: { name: 'Water Spear', long: 1.7, pose: 'cast' }, tidal: { name: 'Tidal Wave', long: 1.5, pose: 'cast', tip: 'jump' }, vortex: { name: 'Whirlpool', long: 1.6, pose: 'cast', tip: 'swim out' }, shield: { name: 'Aqua Shield', long: 1, pose: 'cast' }, wrath: { name: 'Wrath of the Deep', long: 2.9, pose: 'cast', tip: 'jump each wave' },
+  pipe: { name: 'Frost Pipe', long: 1.5, pose: 'blow' }, icicles: { name: 'Falling Icicles', long: 1.5, pose: 'call', tip: 'look at the circles' }, leap: { name: "Giant's Leap", long: 1.1, pose: 'slam', tip: 'step away, then jump' }, rime: { name: 'Rime Armor', long: 1, pose: 'call' }, winter: { name: 'Endless Winter', long: 1.9, pose: 'call', tip: 'leave the ring' },
+  lunge: { name: 'Blizzard Lunge', long: .75, pose: 'rush' }, howl: { name: 'Headless Howl', long: 1.4, pose: 'wail', tip: 'step back' }, graves: { name: 'Hands of Ice', long: 1.5, pose: 'wail', tip: 'slip between them' }, whiteout: { name: 'Whiteout', long: 2.1, pose: 'wail', tip: 'watch your back' }, procession: { name: 'March of the Headless', long: 3.4, pose: 'wail', tip: 'stand between the rows' },
 };
-export const SKILLS = { duwende: ['spikes', 'curse', 'burrow', 'blessing'], tiyanak: ['scream', 'lullaby', 'pounce', 'feast'], tikbalang: ['thunder', 'hoofquake', 'wind', 'maze'], shokoy: ['spear', 'tidal', 'vortex', 'shield'] };
-export const ULTIMATE = { duwende: 'domain', tiyanak: 'midnight', tikbalang: 'stampede', shokoy: 'wrath' };
+export const SKILLS = { duwende: ['spikes', 'curse', 'burrow', 'blessing'], tiyanak: ['scream', 'lullaby', 'pounce', 'feast'], tikbalang: ['thunder', 'hoofquake', 'wind', 'maze'], shokoy: ['spear', 'tidal', 'vortex', 'shield'], kapre: ['pipe', 'icicles', 'leap', 'rime'], pugot: ['lunge', 'howl', 'graves', 'whiteout'] };
+export const ULTIMATE = { duwende: 'domain', tiyanak: 'midnight', tikbalang: 'stampede', shokoy: 'wrath', kapre: 'winter', pugot: 'procession' };
 
-const PI2 = Math.PI * 2, GREEN = '#7ee04a', PINK = '#ff8fd0', RED = '#e0303a', AMBER = '#ffc53d', SEA = '#49d4ec';
+const PI2 = Math.PI * 2, GREEN = '#7ee04a', PINK = '#ff8fd0', RED = '#e0303a', AMBER = '#ffc53d', SEA = '#49d4ec', COLD = '#58c8f0', GHOST = '#8f86ff';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = k => k * k * (3 - 2 * k);
 
 // zone(s, x, z, r, delay, o): a circle that fills up, then lands. tell(x, y, z, text, kind): words that float up. all: every monster.
@@ -64,8 +66,7 @@ export function makePowers({ scene, surface, ground, sound, zone, splash, all, t
       end(s) { s.veil = s.rush = false; s.vx = s.vz = 0; s.swift = 3; },
     },
     maze: { go(s, me) { const { x, z } = me; zone(s, x, z, 5, 1.1, { mult: .35, color: '#b9f06a', color2: '#d6ffa0', splash: '#f4ffd8', woe: [['turned', 3.2]], land: () => { add({ look: 'disc', kind: 3, color: '#b9f06a', x, z, r: 5, life: 3.2 }); for (let i = 0; i < 4; i++) add({ look: 'horse', cx: x, cz: z, w: i * PI2 / 4, r: 5.4, life: 3.2, x, z, a: 0, run(o, dt) { o.w += dt * 1.3; o.x = o.cx + Math.cos(o.w) * o.r; o.z = o.cz + Math.sin(o.w) * o.r; o.a = -o.w; } }); } }); sound.petals(); sound.neigh(); } },
-    stampede: { go(s) { // herds cross the floor in lanes; each herd runs where the last one left room
-      const a = s.a, sx = Math.sin(a), sz = Math.cos(a); for (let w = 0; w < 3; w++) for (let i = -2; i <= 2; i++) { const off = (i + (w % 2 ? .5 : 0)) * 4.4, x = s.hx + sz * off, z = s.hz - sx * off, at = 1 + w * 1.15; zone(s, x, z, 1.15, at + .5, { harm: false, long: 15, a, color: AMBER, hold: at - .8 }); add({ look: 'horse', s, x: x - sx * 17, z: z - sz * 17, a, wait: at, life: 1.9, run(o, dt, me, hit) { o.x += sx * 18 * dt; o.z += sz * 18 * dt; const dx = me.x - o.x, dz = me.z - o.z; if (Math.abs(dx * sz - dz * sx) < 1.15 && Math.abs(dx * sx + dz * sz) < 1.4 && me.y - sea(o.x, o.z) < 1.6) hit(s, dx, dz, 1.35, { push: 12 }); } }); } sound.neigh(); sound.roar(); } },
+    stampede: { go(s) { sweep(s, 'horse', AMBER, 1.35, { push: 12 }); sound.neigh(); sound.roar(); } },
 
     // King Shokoy: the water obeys him
     spear: { go(s, me, hard) { s.shots = hard ? 3 : 1; aimSpear(s, me, .6); sound.surge(); }, run(s, dt, me) { if (s.shots && s.st > .6 + s.dashes * .4) { const a = s.way; add({ look: 'spear', s, x: s.x + Math.sin(a) * 1.4, z: s.z + Math.cos(a) * 1.4, a, life: .95, run(o, dt, me, hit) { o.x += Math.sin(a) * 20 * dt; o.z += Math.cos(a) * 20 * dt; if (Math.hypot(me.x - o.x, me.z - o.z) < .95 && me.y - sea(o.x, o.z) < 1.6) { hit(s, Math.sin(a), Math.cos(a), 1.25); o.life = 0; splash({ x: o.x, y: sea(o.x, o.z), z: o.z, kind: { body: SEA, core: '#eafcff' } }, 10); } } }); s.shots--; s.dashes++; sound.wave(); if (s.shots) { aimSpear(s, me, .4); s.st = Math.min(s.st, .6 + (s.dashes - 1) * .4 + .02); } } } },
@@ -73,8 +74,37 @@ export function makePowers({ scene, surface, ground, sound, zone, splash, all, t
     vortex: { go(s, me) { const [x, z] = [me.x + (s.x - me.x) * .25, me.z + (s.z - me.z) * .25]; zone(s, x, z, 6.5, .8, { harm: false, color: SEA }); field(s, x, z, 6.5, 3, 1, SEA, { pull: 21, wait: .7 }); zone(s, x, z, 2.8, 3.6, { mult: 1.5, color: '#ff4a2e', color2: '#5fd8ee', splash: '#eafcff' }); sound.surge(); } },
     shield: { fit: s => !(s.ward > 0) && s.hp < s.max * .9, go(s) { s.ward = Math.round(s.max * .1); s.wardLeft = 8; sound.frost(); } },
     wrath: { go(s) { zone(s, s.x, s.z, 3.4, 1.05, { mult: 1.5, color: '#ff4a2e', color2: '#5fd8ee', splash: '#eafcff' }); sound.surge(); sound.roar(); }, run(s) { if (s.dashes < 3 && s.st > 1.1 + s.dashes * .8) { s.dashes++; ring(s, { v: 8.5, far: 17, color: SEA, h: 1.7, mult: 1.4, woe: [['slow', 3, .5]] }); sound.surge(); } } },
+
+    // King Frost Kapre: cold smoke, falling ice, and the weight of a giant
+    pipe: { go(s, me, hard) { const n = hard ? 5 : 3, r = clamp(near(s, me), 4, 9); for (let i = 0; i < n; i++) { const a = s.a + (i - (n - 1) / 2) * .52; zone(s, s.x + Math.sin(a) * r, s.z + Math.cos(a) * r, 2.4, 1 + i * .08, { ...RIME, from: { x: s.x + Math.sin(s.a) * 1.5, y: s.y + s.top * .72, z: s.z + Math.cos(s.a) * 1.5 }, lob: .5, mult: .9, woe: [['slow', 2, .55]], land: o => cloud(s, o.x, o.z, 2.4, 3.2) }); } sound.puff(); } },
+    icicles: { go(s, me, hard) { for (let i = 0; i < (hard ? 13 : 8); i++) { const a = i * 2.4, r = i ? 1.4 + i * .55 : 0; drop(s, me.x + Math.cos(a) * r, me.z + Math.sin(a) * r, 1.7, 1 + i * .1); } sound.roar(); sound.frost(); } },
+    leap: { go(s, me) { bound(s, me); sound.grunt(true); }, run(s) { s.fly = true; const k = clamp((s.st - .25) / .75, 0, 1); s.x = s.fx + (s.tx - s.fx) * k; s.z = s.fz + (s.tz - s.fz) * k; s.y = ground(s.x, s.z) + Math.sin(k * Math.PI) * 5; }, end(s, me) { s.fly = false; s.squash = 1; sound.slam(); ring(s, { v: 9, far: 11, color: COLD, h: .9, mult: .9, woe: [['slow', 2, .6]] }); if (hurtHalf(s) && !s.dashes++) { bound(s, me); return true; } } },
+    rime: { fit: s => !(s.ward > 0) && s.hp < s.max * .9, go(s) { s.ward = Math.round(s.max * .1); s.wardLeft = 8; sound.frost(); } },
+    winter: { go(s) { zone(s, s.x, s.z, 9, 1.6, { ...RIME, mult: 1.1, land: () => field(s, s.x, s.z, 9, 7, 3, '#8fe0ff', { slow: .5, drip: .2 }) }); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 2 + (i * .37 % 1) * 11; drop(s, s.hx + Math.cos(a) * r, s.hz + Math.sin(a) * r, 1.8, 2.4 + i * .36, 1.1); } sound.roar(); sound.frost(); } },
+
+    // King Pugot: he is where you do not look
+    lunge: {
+      go(s) { lane(s, .7); sound.moan(true); },
+      run(s, dt, me, d, hit) { s.veil = s.st > .12 && s.st < .6; if (s.st < .75) return; s.rush = true; s.vx = Math.sin(s.a) * 19; s.vz = Math.cos(s.a) * 19; if ((s.dust -= dt) < 0) { s.dust = .1; add({ look: 'gust', x: s.x, z: s.z, a: s.a + Math.PI, life: .4 }); } if (!s.done && d < 1.9 && Math.abs(s.y - me.y) < 1.5) { s.done = true; hit(s, me.x - s.x, me.z - s.z, 1.35, { push: 11, woe: [['fear', .9]] }); } },
+      more: .7, end(s, me) { s.rush = s.done = s.veil = false; s.vx = s.vz = 0; if (s.dashes++ < (hurtHalf(s) ? 2 : 1)) { s.a = Math.atan2(me.x - s.x, me.z - s.z); lane(s, .7); return true; } },
+    },
+    howl: { fit: (s, d) => d < 8, go(s, me, hard) { zone(s, s.x, s.z, 5.6, .95, { ...SPIRIT, mult: 1.1, woe: [['fear', 1.2]], land: () => ring(s, { v: 14, far: 7, color: GHOST, show: true, h: 1.2 }) }); if (hard) for (let i = 0; i < 8; i++) zone(s, s.x + Math.cos(i * .785) * 8, s.z + Math.sin(i * .785) * 8, 1.9, 1.5, SPIRIT); sound.moan(true); sound.wail(); } },
+    graves: { go(s, me, hard) { const claw = (x, z, r, t) => zone(s, x, z, r, t, { ...SPIRIT, mult: 1, woe: [['slow', 1.6, .5]], land: o => add({ look: 'ice', x: o.x, z: o.z, r: o.r, turn: Math.random() * 6, life: 1 }) }); for (let i = 0; i < 8; i++) { const a = i * .785 + s.a; claw(me.x + Math.cos(a) * 3.1, me.z + Math.sin(a) * 3.1, 1, .8); if (hard) claw(me.x + Math.cos(a + .39) * 5.6, me.z + Math.sin(a + .39) * 5.6, 1.1, 1.5); } claw(me.x, me.z, 1.5, 1.35); sound.frost(); } },
+    whiteout: {
+      go(s, me) { field(s, me.x, me.z, 5, 2.6, 3, '#dfeaff', { slow: .6 }); sound.puff(); },
+      run(s, dt, me) { s.fly = true; s.veil = s.st < 1.75; if (s.st > .75 && !s.found) { s.found = true; [s.x, s.z] = within(s, me.x - Math.sin(me.face) * 3, me.z - Math.cos(me.face) * 3, 15); s.px = s.x; s.pz = s.z; zone(s, s.x + (me.x - s.x) * .6, s.z + (me.z - s.z) * .6, 2.7, 1.05, { ...SPIRIT, mult: 1.5, woe: [['fear', .8]] }); sound.moan(true); } s.y = ground(s.x, s.z); s.a = Math.atan2(me.x - s.x, me.z - s.z); },
+      end(s) { s.fly = s.veil = s.found = false; },
+    },
+    procession: { go(s) { s.dark = true; night = Math.max(night, .01); sweep(s, 'specter', GHOST, 1.25, { push: 8, woe: [['fear', .7]] }); sound.moan(true); sound.thunder(); } },
   };
+  const RIME = { color: COLD, color2: '#dff6ff', splash: '#ffffff' }, SPIRIT = { color: GHOST, color2: '#cfd4ff', splash: '#f0f2ff' };
+  const cloud = (s, x, z, r, life) => field(s, x, z, r, life, 3, '#bdefff', { slow: .6, wall: false });
+  // an icicle that falls while its circle fills; seen: for how long the circle shows
+  const drop = (s, x, z, r, delay, seen = delay) => { zone(s, x, z, r, delay, { ...RIME, mult: 1.1, hold: delay - seen, land: o => add({ look: 'ice', x: o.x, z: o.z, r: o.r, turn: o.x, life: .8 }) }); add({ look: 'icicle', x, z, r, wait: delay - Math.min(.8, seen), life: Math.min(.8, seen) }); };
+  const bound = (s, me) => { const d = Math.min(13, near(s, me)), a = Math.atan2(me.x - s.x, me.z - s.z), [x, z] = within(s, s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, 15); Object.assign(s, { a, fx: s.x, fz: s.z, tx: x, tz: z }); zone(s, x, z, 3.4, 1, { ...RIME, mult: 1.6 }); };
   const BLOOD = { color: RED, color2: '#b99ad8', splash: '#ffd9e0' };
+  // rows cross the floor in lanes; each row comes where the last one left room
+  const sweep = (s, look, color, mult, o2) => { const a = s.a, sx = Math.sin(a), sz = Math.cos(a); for (let w = 0; w < 3; w++) for (let i = -2; i <= 2; i++) { const off = (i + (w % 2 ? .5 : 0)) * 4.4, x = s.hx + sz * off, z = s.hz - sx * off, at = 1 + w * 1.15; zone(s, x, z, 1.15, at + .5, { harm: false, long: 15, a, color, hold: at - .8 }); add({ look, s, x: x - sx * 17, z: z - sz * 17, a, wait: at, life: 1.9, run(o, dt, me, hit) { o.x += sx * 18 * dt; o.z += sz * 18 * dt; const dx = me.x - o.x, dz = me.z - o.z; if (Math.abs(dx * sz - dz * sx) < 1.15 && Math.abs(dx * sx + dz * sz) < 1.4 && me.y - sea(o.x, o.z) < 1.6) hit(s, dx, dz, mult, o2); } }); } };
   const spike = o => add({ look: 'spike', x: o.x, z: o.z, r: o.r, turn: Math.random() * 6, life: .95 });
   const leapTo = (s, me) => { const d = Math.min(13, near(s, me)), a = Math.atan2(me.x - s.x, me.z - s.z), [x, z] = within(s, s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, 17); Object.assign(s, { a, fx: s.x, fz: s.z, tx: x, tz: z }); zone(s, x, z, 2.6, .95, { ...BLOOD, mult: 1.9, crit: true }); };
   const lane = (s, delay) => zone(s, s.x + Math.sin(s.a) * 7.5, s.z + Math.cos(s.a) * 7.5, 1.5, delay, { harm: false, long: 7.5, a: s.a });
@@ -102,10 +132,12 @@ export function makePowers({ scene, surface, ground, sound, zone, splash, all, t
 
   // ── passive gifts: what happens to a blow on its way to a king. Returns the harm that is left, or a word when it misses
   function guard(s, dmg, solids) {
-    if (s.gone) return 'Underground'; if (s.veil) return 'Dodged';
+    if (s.up > .3) return 'Out of reach'; if (s.gone) return 'Underground'; if (s.veil) return 'Dodged';
     if (s.type === 'duwende' && Math.random() < .28 && solids.some(o => o.r && Math.hypot(o.x - s.x, o.z - s.z) < o.r + 3)) return 'Hidden'; // Hidden Presence
     if (s.type === 'tikbalang' && Math.random() < .12) { s.swift = 3; return 'Dodged'; } // Untamed Spirit
+    if (s.type === 'pugot' && Math.random() < .15) return 'Passed through'; // Bodiless
     if (wet(s)) dmg *= .8; // Oceanborn
+    if (s.type === 'kapre' && !hurtHalf(s)) dmg *= .85; // Frozen Hide
     if (s.ward > 0) { const held = Math.min(s.ward, dmg); s.ward -= held; dmg -= held; if (s.ward <= 0) { s.ward = 0; sound.frost(); splash({ x: s.x, y: s.y + 1.5, z: s.z, kind: { body: SEA, core: '#eafcff' } }, 30); } if (dmg < 1) return 'Shielded'; }
     return dmg;
   }
@@ -130,16 +162,19 @@ export function makePowers({ scene, surface, ground, sound, zone, splash, all, t
   const colt = new Batch(); colt.as = 0; colt.ball('#fff', .36, 0, 1.1, 0, .95, .85, 1.75).ball('#fff', .3, 0, 1.18, .5, 1, .8, 1); colt.add(new THREE.CylinderGeometry(.13, .24, .8, 6).toNonIndexed(), '#fff', 0, 1.6, .82, 1, 1, 1, .75).ball('#fff', .15, 0, 1.92, 1.22, .9, .8, 1.9); for (const x of [-1, 1]) { colt.add(new THREE.ConeGeometry(.045, .18, 4).toNonIndexed(), '#fff', x * .07, 2.14, 1.02); for (const z of [-.5, .55]) colt.add(new THREE.CylinderGeometry(.09, .05, .95, 5).toNonIndexed(), '#fff', x * .17, .5, z); } for (let i = 0; i < 6; i++) colt.add(new THREE.ConeGeometry(.09, .5, 4).toNonIndexed(), '#fff', 0, 2 - i * .13, .9 - i * .13, .5, 1, 1, -1.9); for (let i = 0; i < 3; i++) colt.add(new THREE.ConeGeometry(.12, .9, 4).toNonIndexed(), '#fff', (i - 1) * .06, 1.15, -.95, 1, 1, 1, -1.9 - i * .1);
   const herd = flock(colt.geometry(), shade('uniform float time;varying float f;varying float y;void main(){vec3 q=position;float s=instanceMatrix[3][0]*.7;y=q.y;if(q.y<1.)q.z+=sin(time*15.+s+(q.z>0.?0.:2.4)+(q.x>0.?.5:0.))*(1.-q.y)*.75;q.y+=abs(sin(time*7.5+s))*.25;vec4 v=modelViewMatrix*instanceMatrix*vec4(q,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);f=1.-abs(dot(n,normalize(v.xyz)));gl_Position=projectionMatrix*v;}', 'varying float f;varying float y;uniform float time;uniform vec3 c;void main(){gl_FragColor=vec4(mix(c*(.6+.4*f),vec3(1.),f*f*.8),(.5+.5*f)*smoothstep(0.,.5,y));', {}, { side: THREE.FrontSide }), 15); herd.material.uniforms.c.value.set('#b6ea3c');
   const rock = new Batch(); rock.as = 0; for (const [x, z, h, w, a, b] of [[0, 0, 2.1, .36, 0, 0], [.45, .2, 1.4, .27, .2, -.35], [-.4, .3, 1.5, .27, .25, .3], [.1, -.5, 1.3, .26, -.4, 0]]) rock.add(new THREE.ConeGeometry(w, h, 5).toNonIndexed(), x ? '#8d7352' : '#a3875f', x, h * .45, z, 1, 1, 1, a, 0, b); rock.ball('#5d7f33', .5, 0, 0, 0, .35, 1.3, 1.2); const spikes = flock(rock.geometry(), painted({ vertexColors: true }), 54);
+  const shard = new Batch(); shard.as = 0; for (const [x, z, h, w, a, b] of [[0, 0, 2.4, .34, 0, 0], [.42, .15, 1.5, .24, .2, -.35], [-.38, .25, 1.7, .25, .25, .3], [.08, -.45, 1.3, .22, -.4, 0]]) shard.add(new THREE.ConeGeometry(w, h, 5).toNonIndexed(), x ? '#7fd0f2' : '#c4efff', x, h * .45, z, 1, 1, 1, a, 0, b); const ices = flock(shard.geometry(), painted({ vertexColors: true, roughness: .35, emissive: '#2a86c8', emissiveIntensity: .3 }), 48);
+  const rag = new Batch(); rag.as = 0; rag.ball('#fff', .34, 0, 1.55, 0, 1.15, 1.1, .8); for (let i = 0; i < 11; i++) { const a = i * .571; rag.add(new THREE.ConeGeometry(.16, 1.5, 4).toNonIndexed(), '#fff', Math.sin(a) * .2, .85, Math.cos(a) * .16, 1, 1, .5, Math.PI - Math.cos(a) * .15, 0, Math.sin(a) * .15); rag.add(new THREE.ConeGeometry(.07, .36, 4).toNonIndexed(), '#fff', Math.sin(a) * .17, 2, Math.cos(a) * .15, 1, 1, .5, Math.cos(a) * .5, 0, -Math.sin(a) * .5); } for (const x of [-1, 1]) rag.add(new THREE.ConeGeometry(.1, 1.1, 5).toNonIndexed(), '#fff', x * .34, 1.55, .5, 1, 1, 1, 1.5).add(new THREE.ConeGeometry(.05, .3, 4).toNonIndexed(), '#fff', x * .34, 1.55, 1.1, 1, 1, 1, 1.5);
+  const ghosts = flock(rag.geometry(), herd.material.clone(), 15); ghosts.material.uniforms.time = time; ghosts.material.uniforms.c.value.set('#9a90ff');
   const dart = new Batch(); dart.as = 0; dart.add(new THREE.ConeGeometry(.2, 1.5, 7).rotateX(Math.PI / 2).toNonIndexed(), '#dffbff', 0, 0, .9).add(new THREE.ConeGeometry(.2, 2.2, 7).rotateX(-Math.PI / 2).toNonIndexed(), '#4fd0ea', 0, 0, -.9); const darts = flock(dart.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .9 }), 6);
   const drops = flock(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .9 }), 40); drops.setColorAt(0, tone.set('#fff'));
   const bolts = flock((() => { const pos = []; for (const s of [0, 1]) { const X = [0, .5, -.35, .4, -.2, .1]; for (let i = 0; i < 5; i++) { const w = .07 + i * .025, a = [X[i], i * 1.8], b = [X[i + 1], (i + 1) * 1.8], P = ([u, y], e) => s ? [0, y, u + e] : [u + e, y, 0]; pos.push(...P(a, -w), ...P(a, w), ...P(b, w), ...P(a, -w), ...P(b, w), ...P(b, -w)); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g; })(), new THREE.MeshBasicMaterial({ color: '#fffbd0', side: THREE.DoubleSide, fog: false }), 8);
   const [bubble] = pool(1, () => new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), shade('varying vec3 n;varying vec3 v;varying vec3 o;void main(){o=position;vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=q.xyz;gl_Position=projectionMatrix*q;}', 'varying vec3 n;varying vec3 v;varying vec3 o;uniform float time,k;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.),s=smoothstep(.6,1.,sin(o.y*9.+sin(o.x*5.+time*2.)*1.5-time*3.));gl_FragColor=vec4(mix(vec3(.25,.8,.95),vec3(1.),f*.6+s*.3),(.1+f*.75+s*.16)*k);', {}, { side: THREE.FrontSide })));
   const cot = new Batch(); cot.as = 0; cot.ball('#c99a62', .5, 0, .3, 0, .6, 1, 1.4).ball('#fff3f8', .42, 0, .45, 0, .6, .95, 1.3).ball('#ffd9c4', .17, 0, .68, .28, 1).ball('#ff9ecf', .32, 0, .56, -.15, .7, 1, 1.2); const [bundle] = pool(1, () => new THREE.Mesh(cot.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .8 })));
   const singles = [...discs, ...walls, ...rings, ...waves, bubble, bundle]; let warm = 2; // drawn once at the start, unseen, so that the first power does not make the game stutter
-  for (const m of [...singles, herd, darts, drops]) m.renderOrder = 3; /* after the lake, which would paint over them */ for (const m of singles) m.scale.setScalar(1e-5); for (const f of [herd, spikes, darts, drops, bolts]) { f.count = 1; f.setMatrixAt(0, M.makeScale(0, 0, 0)); }
+  for (const m of [...singles, herd, ghosts, darts, drops]) m.renderOrder = 3; /* after the lake, which would paint over them */ for (const m of singles) m.scale.setScalar(1e-5); for (const f of [herd, spikes, darts, drops, bolts, ices, ghosts]) { f.count = 1; f.setMatrixAt(0, M.makeScale(0, 0, 0)); }
   const place = (f, n, x, y, z, ry, s, sy = s) => { f.setMatrixAt(n, M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, ry), S.set(s, sy, s))); f.instanceMatrix.needsUpdate = true; };
   function show(dt) {
-    time.value += dt; if (warm > 0) { warm--; return; } for (const m of singles) m.visible = false; let nd = 0, nr = 0, nw = 0, nh = 0, ns = 0, nj = 0, no = 0, nb = 0;
+    time.value += dt; if (warm > 0) { warm--; return; } for (const m of singles) m.visible = false; let nd = 0, nr = 0, nw = 0, nh = 0, ns = 0, nj = 0, no = 0, nb = 0, ni = 0, ng = 0;
     const orb = (x, y, z, r, c) => { if (no < 40) { place(drops, no, x, y, z, 0, r); drops.setColorAt(no++, tone.set(c)); drops.instanceColor.needsUpdate = true; } };
     for (const o of live) {
       if (o.wait > 0) continue; const k = Math.min(1, o.t * 4, (o.life - o.t) * 3), y = sea(o.x ?? 0, o.z ?? 0);
@@ -151,13 +186,16 @@ export function makePowers({ scene, surface, ground, sound, zone, splash, all, t
       else if (o.look === 'wave' && nw < 2) { const m = waves[nw++]; m.visible = true; m.position.set(o.x, y - .1, o.z); m.rotation.y = o.a; m.scale.set(o.w, 2.5 * k, 2); m.material.uniforms.k.value = k; }
       else if (o.look === 'horse' && nh < 15) place(herd, nh++, o.x, y, o.z, o.a, 1.25 * k);
       else if (o.look === 'spike' && ns < 54) place(spikes, ns++, o.x, ground(o.x, o.z) - .1, o.z, o.turn, o.r * .8, o.r * Math.min(1, o.t * 9, (o.life - o.t) * 4));
+      else if (o.look === 'ice' && ni < 48) place(ices, ni++, o.x, ground(o.x, o.z) - .1, o.z, o.turn, o.r * .75, o.r * .85 * Math.min(1, o.t * 9, (o.life - o.t) * 4));
+      else if (o.look === 'icicle' && ni < 48) { const u = o.t / o.life; ices.setMatrixAt(ni++, M.compose(P.set(o.x, y + .4 + o.r * 1.9 + 13 * (1 - u * u), o.z), Q.setFromEuler(E.set(Math.PI, o.x, 0)), S.setScalar(o.r * .75))); ices.instanceMatrix.needsUpdate = true; }
+      else if (o.look === 'specter' && ng < 15) place(ghosts, ng++, o.x, y + .25, o.z, o.a, 1.35 * k);
       else if (o.look === 'spear' && nj < 6) place(darts, nj++, o.x, y + 1.05, o.z, o.a, 1.1);
       else if (o.look === 'bolt' && nb < 8) place(bolts, nb++, o.x, y, o.z, o.x * 3, 1);
       else if (o.look === 'gust') for (let i = 0; i < 5; i++) orb(o.x + Math.sin(o.a) * i * .8, y + .5 + i * .45 % 1.6, o.z + Math.cos(o.a) * i * .8, .22 * k * (1 - i * .12), '#eaffd8');
       else if (o.look === 'orbs') for (let i = 0; i < 7; i++) { const u = clamp(o.t / o.life * 1.5 - i * .07, 0, 1); orb(o.me.x + (o.s.x - o.me.x) * u + Math.sin(i * 2 + u * 6) * .35, o.me.y + 1.1 + u * o.s.top * .35 + Math.sin(u * 3.14) * .8, o.me.z + (o.s.z - o.me.z) * u + Math.cos(i * 2 + u * 6) * .35, .17 * Math.sin(u * 3.14), i % 3 ? RED : '#ff8a7a'); }
     }
     for (const s of all) if (s.ward > 0 && !s.dead && s.active) { bubble.visible = true; bubble.position.set(s.root.position.x, s.root.position.y + s.top * .55, s.root.position.z); bubble.scale.setScalar(s.top * .68); bubble.material.uniforms.k.value = .55 + .45 * Math.min(1, s.ward / (s.max * .1)); }
-    herd.count = nh; spikes.count = ns; darts.count = nj; drops.count = no; bolts.count = nb; for (const f of [herd, spikes, darts, drops, bolts]) f.visible = f.count > 0;
+    herd.count = nh; spikes.count = ns; darts.count = nj; drops.count = no; bolts.count = nb; ices.count = ni; ghosts.count = ng; for (const f of [herd, spikes, darts, drops, bolts, ices, ghosts]) f.visible = f.count > 0;
   }
-  return { start, run, free, step, show, guard, pace, fury, live, clear() { live.length = 0; night = 0; for (const s of all) if (s.boss) { free(s); s.ward = 0; s.swift = 0; } }, get night() { return night; } };
+  return { start, run, free, step, show, guard, pace, fury, live, cloud, clear() { live.length = 0; night = 0; for (const s of all) if (s.boss) { free(s); s.ward = 0; s.swift = 0; } }, get night() { return night; } };
 }
