@@ -36,7 +36,8 @@ Under **Authentication → URL Configuration**:
    - Authorized JavaScript origins: `https://lanternvale-kappa.vercel.app`
    - Authorized redirect URIs: the Callback URL from Supabase
 5. Copy the **Client ID** and **Client Secret** straight into the Google page in Supabase, turn Google on and save. Do not put the secret in the game or send it to anyone.
-6. Under **Audience**, press **Publish app**. Before that, only the test users you list there can log in.
+6. Under **Branding**, add the home page `https://lanternvale-kappa.vercel.app`, the privacy policy `https://lanternvale-kappa.vercel.app/privacy.html` and the authorised domain `lanternvale-kappa.vercel.app`.
+7. Under **Audience**, press **Publish app**. Before that, only the test users you list there can log in.
 
 ## 6. Connect the game
 

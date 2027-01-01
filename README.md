@@ -217,6 +217,7 @@ Players can go on with the same characters on every device by logging in with Go
 - `account.js`: logging in and out, the account window, and sending and fetching characters
 - `account-config.js`: the address and public key of the Supabase project
 - `vendor/supabase.js`: the Supabase client 2.121.0, unchanged from npm and loaded only when someone logs in
+- `privacy.html`: the privacy policy, linked from the account window; change it whenever the game saves something new
 - `sync.js`: decides what to do when this device and the account differ
 - `accounts/setup.sql`, `accounts/SETUP.md`: the database with its privacy rules, and how to set it up
 - `tests/sync.test.mjs`: checks for it, run with `node --test tests/sync.test.mjs`
