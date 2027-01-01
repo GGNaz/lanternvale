@@ -32,7 +32,12 @@ function shapes() {
   for (let i = 0; i < 10; i++) { const [a, b] = P[i], [c, d] = P[(i + 1) % 10]; for (const s of [1, -1]) { const z = .2 * s, f = s > 0 ? (A, B, C, k, l) => star.tri(A, B, C, k, l) : (A, B, C, k, l) => star.tri(A, C, B, k, l); f([0, mid, z], [c, d, 0], [a, b, 0], white, 1); const k = .8, h = mid; f([a * k, h + (b - h) * k, z * .2 + .012 * s], [c, d, .012 * s], [a, b, .012 * s], edge, .9); } }
   for (const s of [-1, 1]) star.strip(s * R * .55, mid - R * .72, 0, .05, .6, '#ffffff', .7, s * .07);
   const sky = new Shape().turn([[.02, 0], [.5, -.06], [.72, -.4], [.7, -1], [.52, -1.5]], 9, '#ffffff', 1).turn([[.52, -1.5], [.5, -1.58]], 9, DARK, 0);
-  return { round: round.done(), tall: tall.done(), grand: grand.done(), star: star.done(), sky: sky.done() };
+  // the same lanterns from further away: fewer sides, no cord
+  const far = { round: new Shape().turn([[.17, -.22], [.46, -.45], [.46, -.8], [.17, -1.04]], 6, '#ffffff', 1).strip(0, -1.05, 0, .04, .45, GOLD, .35), tall: new Shape().turn([[.27, -.24], [.37, -.45], [.37, -.95], [.27, -1.16]], 6, '#ffffff', 1).strip(0, -1.16, 0, .16, .34, GOLD, .5),
+    grand: new Shape().turn([[.3, -.24], [.5, -.42]], 6, '#a8703f', 0).turn([[.5, -.42], [.74, -.95], [.46, -1.5], [.34, -1.9], [.1, -2]], 7, '#ffffff', 1).strip(0, -1.55, .3, .2, .55, GOLD, .55), star: new Shape() };
+  for (let i = 0; i < 10; i++) { const [a, b] = P[i], [c, d] = P[(i + 1) % 10]; far.star.tri([0, mid, .2], [c, d, 0], [a, b, 0], white, 1).tri([0, mid, -.2], [a, b, 0], [c, d, 0], white, 1); }
+  for (const k in far) far[k] = far[k].done();
+  return { round: round.done(), tall: tall.done(), grand: grand.done(), star: star.done(), sky: sky.done(), far };
 }
 
 // lit paper: bright in the middle, its own colour towards the edge, gently swinging
@@ -110,7 +115,12 @@ export function buildFesta({ Batch, KIND, scene, ground, solid, leafy, lamps, po
   const root = new THREE.Group(), kinds = shapes(), still = makePaper(), rising = makePaper(null, true), C = new THREE.Color(); scene.add(root);
   const many = (geo, mat, spots) => { const at = new Float32Array(spots.length * 4), hue = new Float32Array(spots.length * 3); spots.forEach(([x, y, z, , color, size], i) => { at.set([x, y, z, size], i * 4); C.set(color).toArray(hue, i * 3); }); geo.setAttribute('spot', new THREE.InstancedBufferAttribute(at, 4)); geo.setAttribute('hue', new THREE.InstancedBufferAttribute(hue, 3)); geo.instanceCount = spots.length; const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; root.add(m); return m; };
   // not drawn when all of them are out of sight or far away
-  const hung = ['round', 'tall', 'grand', 'star'].map(k => { const m = many(kinds[k], still, list.filter(l => l[3] === k)); m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(10, 5, 20), 125); m.frustumCulled = true; return m; });
+  const sets = ['round', 'tall', 'grand', 'star'].map(k => { const mine = list.filter(l => l[3] === k); return { mine, pair: [kinds[k], kinds.far[k]].map(g => { const m = many(g, still, mine); m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(10, 5, 20), 125); m.frustumCulled = true; return m; }) }; });
+  // hands each lantern to its detailed or its simple model; only needed again after a few steps
+  const was = { x: 1e9, z: 1e9, fine: 0 }; function share(eye, fine) {
+    if (fine === was.fine && Math.hypot(eye.x - was.x, eye.z - was.z) < 2.5) return; Object.assign(was, { x: eye.x, z: eye.z, fine });
+    for (const { mine, pair } of sets) { const n = [0, 0]; for (const [x, y, z, , color, size] of mine) { const k = Math.hypot(x - eye.x, z - eye.z) < fine ? 0 : 1, { spot, hue } = pair[k].geometry.attributes; spot.setXYZW(n[k], x, y, z, size); C.set(color); hue.setXYZ(n[k]++, C.r, C.g, C.b); } pair.forEach((m, k) => { m.geometry.instanceCount = n[k]; m.visible = n[k] > 0; m.geometry.attributes.spot.needsUpdate = m.geometry.attributes.hue.needsUpdate = true; }); }
+  }
   const loose = many(kinds.sky, rising, Array.from({ length: 30 }, (_, i) => { const a = i * 2.4, r = 22 + (i * 37 % 100) * 1.3; return [Math.cos(a) * r, 11, 20 + Math.sin(a) * r, 'sky', i % 4 ? '#ff8f3a' : '#ffb45a', 1.15 + dice() * .7]; }));
 
   // ── a soft glow around each ──
@@ -118,5 +128,5 @@ export function buildFesta({ Batch, KIND, scene, ground, solid, leafy, lamps, po
   const tall = { value: 720 }, halo = new THREE.Points(glow, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, uniforms: { tall }, // many glows behind each other never add up to white
     vertexShader: 'attribute vec3 hue;attribute float wide;uniform float tall;varying vec3 c;void main(){vec4 v=modelViewMatrix*vec4(position,1.);float d=-v.z;c=hue*mix(.16,1.,smoothstep(55.,10.,d))*smoothstep(130.,70.,d)*smoothstep(1.,3.5,d);v.z-=.45;gl_Position=projectionMatrix*v;gl_PointSize=min(wide*tall*projectionMatrix[1][1]*.5/d,tall*.4);if(d<.5||d>130.)gl_Position=vec4(0.,0.,2.,0.);}',
     fragmentShader: 'varying vec3 c;void main(){float r=length(gl_PointCoord-.5)*2.;float a=max(0.,1.-r);gl_FragColor=vec4(c*a*a*.42,1.);\n#include <colorspace_fragment>\n}' })); halo.frustumCulled = false; root.add(halo);
-  return { root, stands, list, update(on, t, rich, px, eye) { root.visible = on; if (!on) return; const near = Math.hypot(eye.x - 10, eye.z - 20) < 190; for (const m of hung) m.visible = near; still.uniforms.time.value = rising.uniforms.time.value = t; tall.value = px; halo.visible = rich && near; loose.geometry.instanceCount = rich ? 30 : 16; } };
+  return { root, stands, list, update(on, t, rich, px, eye, fine) { root.visible = on; if (!on) return; const near = Math.hypot(eye.x - 10, eye.z - 20) < 190; if (near) share(eye, fine); else { was.x = 1e9; for (const { pair } of sets) for (const m of pair) m.visible = false; } still.uniforms.time.value = rising.uniforms.time.value = t; tall.value = px; halo.visible = rich && near; loose.geometry.instanceCount = rich ? 30 : 16; } };
 }

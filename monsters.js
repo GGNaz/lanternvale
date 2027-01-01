@@ -584,7 +584,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
       if (!s.active || s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
       between(s, k, at); if (s.wake) { const deep = surface(at.x, at.z) - at.y; s.wake.forEach((m, i) => { const u = (now * (.45 + s.speed * .12) + i * .5 + s.hx) % 1; m.position.y = deep + .05; m.scale.setScalar(s.size * (.3 + u * .55)); m.material.opacity = (1 - u) * .5; }); at.y += Math.sin(now * 1.8 + s.hx) * .05; }
       s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly || s.up > 0, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
-      const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; for (const n in s.models[0]) s.joints[n].geometry = s.models[+far][n][0]; }
+      const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; for (const n in s.models[0]) { s.joints[n].geometry = s.models[+far][n][0]; s.joints[n].castShadow = !far; } }
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
       const wob = icy ? 0 : leap ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin((now + s.hx) * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
       let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(at.x, at.y, at.z); if (s.ring) s.ring.position.y = surface(at.x, at.z) - at.y + .13; s.mat.emissiveIntensity = s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
@@ -592,6 +592,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
       s.tag.visible = s !== foe && !(s.fade < .5) && d < (s.boss ? 45 : 24) && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(at.x, at.y + s.top + .4, at.z);
       s.bar.visible = s.hp < s.max && !s.boss; if (s.bar.visible) { s.bar.position.set(at.x, at.y + s.top + .12, at.z); s.bar.quaternion.copy(camera.quaternion); const f = Math.max(0, s.hp / s.max); s.fill.scale.x = .94 * f; s.fill.position.x = -.47 * (1 - f); }
     }
+    drops.count = bits.some(b => b.on) ? N : 0;
     for (let i = 0; i < N; i++) { const b = bits[i]; if (!b.on) continue; b.on = b.life > 0; const r = b.on ? b.r * Math.min(1, b.life * 3) : 0; drops.setMatrixAt(i, M.makeScale(r, r, r).setPosition(b.x, b.y, b.z)); drops.instanceMatrix.needsUpdate = true; }
   }
   return { all, setPower(v, extra = 0) { power = v; luck = extra; }, hurt, strike, nearest, step, show, calm() { zones.length = 0; powers.clear(); for (const s of all) if (s.boss) { s.state = 'idle'; s.vx = s.vz = 0; s.skill = 3; s.rage = 0; s.fell = false; } }, powers, get night() { return powers.night; }, get casting() { return foe?.state === 'skill' ? POWERS[foe.doing] : null; }, get danger() { return danger; }, get boss() { return foe; } };

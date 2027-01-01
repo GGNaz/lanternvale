@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { KIND, painted, landscape } from './paint.js';
+import { KIND, painted, landscape, setPlain, ambient } from './paint.js';
 import { makeHero } from './hero.js';
 import { FRESH, lookFrom, makeGhost } from './looks.js';
 import { makeAccount } from './account.js';
@@ -38,7 +38,8 @@ import { buildCanopy, buildPalace } from './frost.js';
 import { TUNDRA, CANOPY, PALACE, SIGHTS as COLD, GLACIERS, HOUSES, road as trail, river as iceWay, drifts, buildTundra } from './tundra.js';
 import { ICONS } from './icons.js';
 import { makeTuner } from './tuner.js';
-import { cutLarge } from './cull.js';
+import { cutLarge, look, shrink } from './cull.js';
+import { makeBlobs } from './blobs.js';
 
 // ───────── helpers ─────────
 const $ = id => document.getElementById(id);
@@ -129,10 +130,11 @@ await part(.4, 'Mixing the paint…');
 const canvas = $('view');
 // graphics settings. sharp: most pixels per screen pixel; shadow: shadow map size, cast up to `reach` metres; grass: blades;
 // blades: how far (metres) grass keeps all its strokes; trees and monsters: how far away (metres) they keep their detailed model; small: how far flowers and pebbles are drawn
+// plain: how much is painted without bumps and reflections (paint.js); shadow 0: round spots in place of shadows; people, ink: how far villagers are drawn, and their outlines; lamps, land, woods: how far lanterns, the ground and plants keep their detail; tiny: shapes left out, in metres for each metre of distance
 const LEVELS = {
-  low: { sharp: 1, shadow: 512, reach: 26, grass: 5000, blades: 12, trees: 30, monsters: 16, small: 60 },
-  medium: { sharp: 1.5, shadow: 1024, reach: 42, grass: 12000, blades: 16, trees: 48, monsters: 26, small: 110 },
-  high: { sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250 },
+  low: { sharp: 1, plain: 2, shadow: 0, reach: 26, grass: 2600, blades: 6, trees: 18, monsters: 10, small: 45, people: 45, ink: 7, lamps: 9, land: 35, tiny: .016, woods: 45 },
+  medium: { sharp: 1.5, plain: 1, shadow: 1024, reach: 30, grass: 8000, blades: 11, trees: 32, monsters: 19, small: 80, people: 70, ink: 14, lamps: 20, land: 55, tiny: .008, woods: 80 },
+  high: { sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250, plain: 0, people: touch ? 90 : 130, ink: 26, lamps: 1e9, land: 1e9, tiny: 0, woods: 1e9 },
 };
 let level = touch ? 'medium' : 'high', gfx = LEVELS[level], choice = 'auto'; try { const c = localStorage.getItem('lanternvale-graphics'); if (LEVELS[c]) { choice = level = c; gfx = LEVELS[c]; } } catch {}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -163,6 +165,13 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.Sha
     #include <colorspace_fragment>
     }` }));
 scene.add(sky);
+// the light of that sky on something that faces up or down, worked out once; the plain surfaces use it
+const skyLight = dusk => {
+  const S = new THREE.Vector3(...(dusk ? [-.2, .19, -1] : SUN.toArray())).normalize(), H = new THREE.Color(dusk ? '#f6b877' : '#cfe5e6').toArray(), d = new THREE.Vector3(), mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const seen = () => { const s = Math.max(0, d.dot(S)); return dusk ? mix3(mix3(H, [.80, .31, .20], sm(0, .2, d.y)), [.15, .12, .33], sm(.16, .58, d.y)).map((v, i) => v + [.9, .36, .06][i] * s ** 9 * .32 + [1, .62, .18][i] * s ** 110 * .45) : mix3(H, [.13, .40, .74], sm(0, .7, d.y)).map((v, i) => v + [1, .8, .45][i] * s ** 24 * .25); };
+  return [1, -1].map(side => { const sum = [0, 0, 0], n = 600; for (let i = 0; i < n; i++) { const u = (i + .5) / n, r = Math.sqrt(u), a = i * 2.39996; d.set(Math.cos(a) * r, Math.sqrt(1 - u) * side, Math.sin(a) * r); seen().forEach((v, k) => { sum[k] += v / n; }); } return new THREE.Color(...sum); });
+};
+const SHINE = { noon: skyLight(false), dusk: skyLight(true) };
 let NOON, DUSK; // the sky of a clear day, and of the evening in Lanternvale
 { // the painted sky also lights the world, so metal, tiles and wood pick up its colour
   const p = new THREE.PMREMGenerator(renderer), room = new THREE.Scene(); room.add(sky.clone());
@@ -188,11 +197,11 @@ const cache = new Map();
 const geo = (key, make) => { if (!cache.has(key)) { const g = make(); const flat = g.index ? g.toNonIndexed() : g; flat.userData.form = key[0]; cache.set(key, flat); } return cache.get(key); };
 const O = new THREE.Object3D(), V = new THREE.Vector3(), NM = new THREE.Matrix3(), M = new THREE.Matrix4(), C = new THREE.Color();
 class Batch {
-  constructor() { this.p = []; this.n = []; this.c = []; this.k = []; this.e = []; this.as = null; this.base = new THREE.Matrix4(); }
+  constructor() { this.parts = []; this.p = []; this.n = []; this.c = []; this.k = []; this.e = []; this.as = null; this.base = new THREE.Matrix4(); }
   at(x, y, z, ry = 0) { this.base.makeRotationY(ry).setPosition(x, y, z); return this; }
   add(g, color, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, flat = null) {
     O.position.set(x, y, z); O.rotation.set(rx, ry, rz, g.userData.form === 't' || g.userData.form === 'l' ? 'YXZ' : 'XYZ'); O.scale.set(sx, sy, sz); O.updateMatrix();
-    M.multiplyMatrices(this.base, O.matrix); NM.getNormalMatrix(M); C.set(color);
+    M.multiplyMatrices(this.base, O.matrix); NM.getNormalMatrix(M); C.set(color); if (!g.boundingBox) g.computeBoundingBox(); { const { min, max } = g.boundingBox, [a, b] = [(max.x - min.x) * sx, (max.y - min.y) * sy, (max.z - min.z) * sz].map(Math.abs).sort((a, b) => b - a); this.parts.push([g.attributes.position.count, Math.sqrt(a * b)]); } // cull.js leaves small shapes out far away
     const P = g.attributes.position, Q = g.attributes.normal, form = g.userData.form, isBox = form === 'b', round = form === 'c' || form === 'k';
     let kind = this.as ?? SURFACE[color] ?? 0; if (form === 's' && kind === KIND.shingle) kind = 0;
     const grain = kind === KIND.wood || kind === KIND.bark, leafs = kind === KIND.leaf, code = kind + (BIG.has(color) ? .5 : 0), S = [sx, sy, sz], q = [0, 0, 0], half = [sx / 2, sy / 2, sz / 2];
@@ -235,7 +244,7 @@ class Batch {
   }
   geometry() {
     const g = new THREE.BufferGeometry();
-    for (const [k, a] of [['position', this.p], ['normal', this.n], ['color', this.c], ['skin', this.k], ['edge', this.e]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, k === 'edge' ? 2 : 3));
+    g.userData.parts = this.parts; for (const [k, a] of [['position', this.p], ['normal', this.n], ['color', this.c], ['skin', this.k], ['edge', this.e]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, k === 'edge' ? 2 : 3));
     return g;
   }
   mesh(mat = solid, shadow = true) { const m = new THREE.Mesh(this.geometry(), mat); m.castShadow = m.receiveShadow = shadow; scene.add(m); return m; }
@@ -545,8 +554,9 @@ const groves = [];
 function scatter(b, spots, far = null, shadow = true, mat = leafy) {
   const at = spots.map(([x, z, s], i) => spin.compose(new THREE.Vector3(x, ground(x, z) - .1, z), Q.setFromAxisAngle(UP, i * 2.4), new THREE.Vector3(s, s, s)).clone());
   const tones = spots.map((_, i) => { const v = .88 + (i * .618 % 1) * .22, w = (i * .37 % 1) * .14; return tint.setRGB(v + w, v + w * .3, v - w * .5).clone(); }); // no two trees quite the same green
-  const sets = [b, far].map((q, i) => { if (!q) return null; const m = new THREE.InstancedMesh(q.geometry(), mat, spots.length); m.setColorAt(0, tint); m.count = 0; m.castShadow = shadow && !i; m.receiveShadow = shadow && !i; m.frustumCulled = false; scene.add(m); return m; });
-  groves.push({ spots, at, tones, sets });
+  const shapes = [b, far].map(q => q?.geometry()); if (shapes[1]) shapes.push(shrink(shapes[1], .62)); // near, far, and hardly more than an outline
+  const sets = shapes.map((q, i) => { if (!q) return null; const m = new THREE.InstancedMesh(q, mat, spots.length); m.setColorAt(0, tint); m.count = 0; m.castShadow = shadow && !i; m.receiveShadow = shadow && !i; m.frustumCulled = false; scene.add(m); return m; });
+  sets[0].geometry.computeBoundingBox(); const { min, max } = sets[0].geometry.boundingBox; groves.push({ spots, at, tones, sets, shade: shadow ? Math.min(1.1, (max.x - min.x) * .28) : 0 }); // shade: how wide the dark spot under it is on Low
 }
 // hands every plant to its detailed or its simple model; only needed again once the player has moved a few metres or turned; far ones behind the camera are left out
 const sorted = new THREE.Vector2(1e9, 0), ahead = new THREE.Vector3(), facing = new THREE.Vector2();
@@ -554,8 +564,8 @@ function sortGroves() {
   const { x, z } = me.p; camera.getWorldDirection(ahead).setY(0).normalize(); if (Math.hypot(x - sorted.x, z - sorted.y) < 5 && ahead.x * facing.x + ahead.z * facing.y > .95) return; sorted.set(x, z); facing.set(ahead.x, ahead.z);
   const wide = Math.min(Math.PI, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .5), least = Math.cos(wide);
   for (const { spots, at, tones, sets } of groves) {
-    const n = [0, 0], edge = sets[1] ? gfx.trees : gfx.small;
-    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : 1, m = d < 900 && (d < 60 || ((p[0] - x) * ahead.x + (p[1] - z) * ahead.z) / d > least) && sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
+    const n = [0, 0, 0], edge = sets[1] ? gfx.trees : gfx.small;
+    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : d < gfx.woods ? 1 : 2, m = d < 900 && (d < 60 || ((p[0] - x) * ahead.x + (p[1] - z) * ahead.z) / d > least) && sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
     sets.forEach((m, k) => { if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } });
   }
 }
@@ -730,7 +740,7 @@ const WEATHER = { home: ['#f6b877', '#a98a5a', 3.3, 600, true], desert: ['#dde6e
 function setMap(land) {
   there = land; const [haze, low, bright, far, dusk = false] = WEATHER[land.id]; DAY.haze.set(haze); DAY.sun = bright; DAY.far = far;
   // evening: the sun stands low behind the castle, and its light comes from there, a little higher so that the road is not all shadow
-  sky.material.uniforms.dusk.value = +dusk; scene.environment = dusk ? DUSK : NOON; DAY.sky.set(dusk ? '#c3b6e6' : AIR.day.sky); DAY.light = dusk ? 1.5 : AIR.day.light; DAY.glow = dusk ? .42 : AIR.day.glow; DAY.warm.set(dusk ? '#ffbe78' : '#ffe2b0');
+  sky.material.uniforms.dusk.value = +dusk; scene.environment = dusk ? DUSK : NOON; [ambient.up.value, ambient.down.value].forEach((c, i) => c.copy(SHINE[dusk ? 'dusk' : 'noon'][i])); DAY.sky.set(dusk ? '#c3b6e6' : AIR.day.sky); DAY.light = dusk ? 1.5 : AIR.day.light; DAY.glow = dusk ? .42 : AIR.day.glow; DAY.warm.set(dusk ? '#ffbe78' : '#ffe2b0');
   if (dusk) { FROM.set(-.34, .52, -.74).normalize(); DISC.set(-.2, .19, -1).normalize(); } else { FROM.copy(HIGH); DISC.copy(HIGH); } drift.clouds.material.emissive.set(dusk ? '#b98a8e' : '#b9cbdc'); drift.clouds.material.color.set(dusk ? '#f0c4a4' : '#ffffff');
   dim = [0, 0]; shade(null, 0); skylight.groundColor.set(low); grass.visible = land === LANDS.home; drift.clouds.position.x = land.x; sorted.x = 1e9;
 }
@@ -929,10 +939,10 @@ function resize() {
   home = [px('--l') + Math.max(ring + 26, W * .1), H - foot - ring - 26]; if (joyId === null) setJoy(...home);
 }
 // how sharp the picture is within the chosen level; what this device settled on is remembered
-const FLOOR = { low: .55, medium: .68, high: .55 }; let learned = {}; try { learned = JSON.parse(localStorage.getItem('lanternvale-sharp')) || {}; } catch {}
+const FLOOR = { low: .55, medium: .68, high: .55 }; let learned = {}; try { learned = JSON.parse(localStorage.getItem('lanternvale-sharp-2')) || {}; } catch {}
 let tuner, quality = 1; const tune = () => { quality = clamp(+learned[level] || 1, FLOOR[level], 1); tuner = makeTuner({ quality, floor: FLOOR[level] }); };
 function setLevel(name) {
-  level = name; gfx = LEVELS[name]; tune(); const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
+  level = name; gfx = LEVELS[name]; tune(); setPlain(gfx.plain); { const soft = gfx.plain ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (soft !== renderer.shadowMap.type) { renderer.shadowMap.type = soft; scene.traverse(o => { for (const m of [o.material ?? []].flat()) m.needsUpdate = true; }); } } sun.castShadow = gfx.shadow > 0; const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow || 512); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
   grass.thick(gfx.grass); sorted.x = 1e9;
 }
 const NAMED = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, showGraphics = () => { $('graphics').lastElementChild.textContent = `Graphics: ${NAMED[choice]}`; };
@@ -1141,13 +1151,13 @@ function placeCamera(dt, t) {
 }
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 // people in the distance do without their dark outline, which is half of what they cost
-function plain(p, on) { if (p.plain === on) return; p.plain = on; p.lines ??= (() => { const l = []; p.root.traverse(o => { if (o.isMesh && o.material.side === THREE.BackSide) l.push(o); }); return l; })(); for (const o of p.lines) o.visible = !on; }
+function plain(p, on) { if (p.plain === on) return; p.plain = on; p.lines ??= (() => { const l = []; p.root.traverse(o => { if (o.isMesh && o.material.side === THREE.BackSide) l.push(o); }); return l; })(); p.solid ??= (() => { const l = []; p.root.traverse(o => { if (o.isMesh && o.castShadow) l.push(o); }); return l; })(); for (const o of p.lines) o.visible = !on; for (const o of p.solid) o.castShadow = !on; }
 function life(dt, t, k) {
   sails.rotation.z = t * .5; rings.forEach((r, i) => { r.rotation.y = t * (i ? -.25 : .2); });
   for (const [m, y, a] of drift) { m.position.y = y + Math.sin(t * .4 + m.position.x) * a; m.rotation.y = t * .015; }
   drift.clouds.rotation.y = t * .002;
   for (const b of balloons) { const a = b.a + t * b.v; b.m.position.set(Math.cos(a) * b.r, b.y + Math.sin(t * .5 + b.a) * 1.5, b.z + Math.sin(a) * b.r); }
-  folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, far = Math.hypot(dx, dz), near = far < 5; p.root.visible = far < (touch ? 90 : 130); if (p.root.visible) plain(p, far > 26); if (far > 70) return; p.express(dt); let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); pose(p, 0, 0, false, false, t + i * 2, dt); });
+  folk.forEach((p, i) => { const dx = me.p.x - p.root.position.x, dz = me.p.z - p.root.position.z, far = Math.hypot(dx, dz), near = far < 5; p.root.visible = far < gfx.people; if (p.root.visible) plain(p, far > gfx.ink); if (far > 70) return; p.express(dt); let d = (near ? Math.atan2(dx, dz) : p.face) - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * damp(4, dt); pose(p, 0, 0, false, false, t + i * 2, dt); });
   for (const b of beasts) {
     if (Math.hypot(b.x - me.p.x, b.z - me.p.z) > 90) continue; between(b, k, spot); const v = b.speed;
     b.m.position.set(spot.x, Math.max(ground(spot.x, spot.z), waterAt(spot.x, spot.z) - .5) + (v ? Math.abs(Math.sin(t * 14)) * .06 : 0), spot.z);
@@ -1196,6 +1206,13 @@ function drawMap() {
 }
 
 // ───────── main loop ─────────
+const blobs = makeBlobs({ scene, ground }), shaded = []; for (const { spots, shade } of groves) if (shade) shaded.push(spots.map(([x, z, s]) => [x, z, s * shade]));
+function standing() { // everyone near enough to need a dark spot under the feet
+  const l = [[shown.p.x, shown.p.y, shown.p.z, .55]], near = (x, z) => Math.hypot(x - shown.p.x, z - shown.p.z) < 38;
+  for (const s of monsters.all) if (s.root.visible && near(s.x, s.z)) l.push([s.x, s.root.position.y, s.z, Math.max(.45, s.r * 1.7)]); for (const { root } of folk) if (root.visible && near(root.position.x, root.position.z)) l.push([root.position.x, root.position.y, root.position.z, .5]);
+  for (const { m } of beasts) if (near(m.position.x, m.position.z)) { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); l.push([m.position.x, m.position.y, m.position.z, (g.boundingBox.max.z - g.boundingBox.min.z) * .5]); }
+  const pet = petBodies[fight.pet]?.root; if (pet?.visible) l.push([pet.position.x, pet.position.y, pet.position.z, .4]); return l;
+}
 let last = 0, frames = 0, here = '';
 const clock = makeClock(step);
 function frame(ms) {
@@ -1206,7 +1223,7 @@ function frame(ms) {
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position, gfx.lamps); look(camera.position, gfx.tiny, gfx.land); if (gfx.shadow) blobs.off(); else blobs.show(shaded, standing()); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1215,10 +1232,10 @@ function frame(ms) {
   // slower devices trade sharpness for smoothness; on Auto also detail, one level at a time, once sharpness no longer helps
   if (++frames > 90 && !document.hidden && !paused()) {
     const r = tuner.tick(real); if (r === 'stuck' && choice === 'auto' && level !== 'low') { setLevel(level === 'high' ? 'medium' : 'low'); frames = 0; resize(); }
-    else if (r) { quality = tuner.quality; learned[level] = +quality.toFixed(2); try { localStorage.setItem('lanternvale-sharp', JSON.stringify(learned)); } catch {} resize(); }
+    else if (r) { quality = tuner.quality; learned[level] = +quality.toFixed(2); try { localStorage.setItem('lanternvale-sharp-2', JSON.stringify(learned)); } catch {} resize(); }
   }
 }
-ride.park(); cutLarge(scene);
+ride.park(); cutLarge(scene, { side: N });
 globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');

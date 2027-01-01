@@ -49,7 +49,7 @@ Choose a character, then a face, a hairstyle and a skin color (six of each), typ
 
 ## Graphics
 
-The **Graphics** button, on the title screen and under the gear while playing, switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. On every level, slow frames make the 3D picture a little softer to keep the game smooth, and the setting that suits the device is remembered. Press the button again to start fresh at full sharpness. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
+The **Graphics** button, on the title screen and under the gear while playing, switches between Auto, Low, Medium and High. Auto starts at High on a computer and Medium on a phone, and lowers the detail by itself if the game runs slowly. High has the full detail. Medium keeps the same look with simpler light, shadows only near the player, and simpler distant land, trees and lanterns. Low is for older phones: less grass, and a soft round spot under everyone in place of real shadows. On every level, slow frames make the 3D picture a little softer to keep the game smooth, and the setting that suits the device is remembered. Press the button again to start fresh at full sharpness. High also gives every skill richer effects (runes, shockwaves, petals, shards and afterimages). The setting changes sharpness, shadows, grass and how far away detailed models are used. `ART.md` describes the art style.
 
 ## Tutorial
 
@@ -230,7 +230,8 @@ Players can go on with the same characters on every device by logging in with Go
 - `tests/route.test.mjs`: route and fare checks, run with `node --test tests/route.test.mjs`
 - `tuner.js`: watches the frame rate and softens or sharpens the 3D picture to keep it smooth
 - `tests/tuner.test.mjs`: its checks, run with `node --test tests/tuner.test.mjs`
-- `cull.js`: cuts the land and the buildings into pieces, so only those in view are drawn
+- `cull.js`: cuts the land and the buildings into pieces, so only those in view are drawn, and leaves out detail too small to see from far away
+- `blobs.js`: the soft spots under everyone that take the place of shadows on Low graphics
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
 - `looks.js`: the six faces, hairstyles and skin colors, the shirt and shorts, and the faded figures on the creation screen

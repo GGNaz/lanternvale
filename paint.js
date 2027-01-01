@@ -96,20 +96,41 @@ const COMMON = `uniform highp sampler2DArray art;
     vec3 t=x*p.x+y*q.x,u=x*p.y+y*q.y;float d=max(dot(t,t),dot(u,u));return d<1e-14?N:normalize(N+(t*n.x+u*n.y)*inversesqrt(d)*s);}`;
 // Light that rolls off softly but still has a readable light side and shade side.
 const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'float band = smoothstep( .02, .5, dotNL ); vec3 irradiance = mix( dotNL, band * .84, .55 ) * directLight.color;');
+// The plain version for phones: the same colours and brushwork, without bumps, mirror-like reflections and the many samples of soft shadows.
+const PLAIN = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', 'float band = smoothstep( .02, .5, dotNL ); vec3 irradiance = mix( dotNL, band * .84, .55 ) * directLight.color;')
+  .replace('reflectedLight.directSpecular += irradiance * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );', 'reflectedLight.directSpecular += irradiance * material.specularColor * pow( saturate( dot( geometryNormal, normalize( directLight.direction + geometryViewDir ) ) ), 20. ) * .5;')
+  .replace('#define RE_IndirectSpecular\t\tRE_IndirectSpecular_Physical', `void RE_IndirectSpecular_Plain( const in vec3 radiance, const in vec3 irradiance, const in vec3 clearcoatRadiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+  reflectedLight.indirectDiffuse += irradiance * RECIPROCAL_PI * ( material.diffuseColor * .96 + material.specularColor * .8 );
+}
+#define RE_IndirectSpecular RE_IndirectSpecular_Plain`);
+export const ambient = { up: { value: new THREE.Color() }, down: { value: new THREE.Color() } }; // light of the sky from above and from below, in place of looking it up in the painted sky
+const AMBIENT = `
+#ifdef USE_ENVMAP
+iblIrradiance+=mix(skyDown,skyUp,geometryNormal.y*.5+.5)*PI*envMapIntensity;
+#endif
+`;
+const made = []; let plain = 0; // 0: everything rich, 1: the world plain and the people rich, 2: all plain
+export function setPlain(n) { if (n === plain) return; plain = n; for (const m of made) m.needsUpdate = true; }
+// three.js takes 17 samples for this kind of shadow; four, blended, are enough on a phone
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/(#if defined\( SHADOWMAP_TYPE_PCF \))[\s\S]*?(#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \))/, `$1
+      vec2 cell=shadowCoord.xy*shadowMapSize-.5,part=fract(cell),step1=1./shadowMapSize;cell=(floor(cell)+.5)*step1;
+      shadow=mix(mix(texture2DCompare(shadowMap,cell,shadowCoord.z),texture2DCompare(shadowMap,cell+vec2(step1.x,0.),shadowCoord.z),part.x),mix(texture2DCompare(shadowMap,cell+vec2(0.,step1.y),shadowCoord.z),texture2DCompare(shadowMap,cell+step1,shadowCoord.z),part.x),part.y);
+    $2`);
 const ONE_SIDED = 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;';
 
 /* mode: 'batch' reads its surface from the geometry, 'part' is one surface using the shape's own uv */
 export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strength = 1, shine = .75 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, ...o });
-  m.customProgramCacheKey = () => 'painted' + mode + !!wind + shine;
+  made.push(m); const light = () => plain > (mode === 'batch' ? 0 : 1); m.customProgramCacheKey = () => 'painted' + mode + !!wind + shine + light();
   m.onBeforeCompile = s => {
+    const lite = light(); if (lite) { s.uniforms.skyUp = ambient.up; s.uniforms.skyDown = ambient.down; }
     Object.assign(s.uniforms, { art: { value: art }, partKind: { value: kind }, strength: { value: strength } }); if (wind) s.uniforms.time = wind;
     s.vertexShader = (mode === 'batch' ? 'attribute vec3 skin;attribute vec2 edge;' : 'uniform float partKind;') + 'varying vec3 vSkin;varying vec2 vEdge;' + (wind ? 'uniform float time;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       ${mode === 'batch' ? 'vSkin=skin;vEdge=edge;' : 'vSkin=vec3(uv*vec2(1.4,.9),partKind);vEdge=vec2(0.);'}
       ${wind ? `#ifdef USE_INSTANCING
       transformed.xz+=vec2(sin(time*1.4+instanceMatrix[3].x+position.y),cos(time*1.1+instanceMatrix[3].z))*.012*position.y;
       #endif` : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vSkin;varying vec2 vEdge;uniform float strength;${COMMON}
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vSkin;varying vec2 vEdge;uniform float strength;${lite ? 'uniform vec3 skyUp,skyDown;' : ''}${COMMON}
       const float SIZE[12]=float[12](.45,.55,.28,.42,.42,.55,.5,.3,.3,.13,.3,.5);
       void main() {float kd=floor(vSkin.z+.1);bool big=fract(vSkin.z+.1)>.4;vec2 uvA=(vSkin.xy+fract(vEdge*7.31)*3.)*(vEdge==vec2(0.)&&${mode === 'part'}?1.:SIZE[int(kd)])*(big?.5:1.);vec4 tx=texture(art,vec3(uvA,kd));`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -119,8 +140,8 @@ export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strengt
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.5-tx.r)*.35-(kd==4.?.18:kd==1.?.08:kd>10.5?.5:0.),.2,1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(kd>10.5)metalnessFactor='+shine.toFixed(2)+';')
       .replace('#include <normal_fragment_begin>', wind ? ONE_SIDED : '#include <normal_fragment_begin>')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=tilted(normal,uvA,tx.gb*2.-1.,strength*(kd<.5||kd>10.5?.35:.75));')
-      .replace('#include <lights_physical_pars_fragment>', SOFT);
+      .replace('#include <normal_fragment_maps>', lite ? '' : '#include <normal_fragment_maps>\nnormal=tilted(normal,uvA,tx.gb*2.-1.,strength*(kd<.5||kd>10.5?.35:.75));')
+      .replace('#include <lights_physical_pars_fragment>', lite ? PLAIN : SOFT).replace('#include <lights_fragment_maps>', lite ? AMBIENT : '#include <lights_fragment_maps>');
   };
   return m;
 }
@@ -131,11 +152,12 @@ export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strengt
 export function landscape(map, splat, sand = false) {
   const cold = sand === 'snow'; if (cold) sand = false;
   const m = new THREE.MeshStandardMaterial({ map, roughness: .95, metalness: 0 });
-  m.customProgramCacheKey = () => 'land' + sand + cold;
+  made.push(m); m.customProgramCacheKey = () => 'land' + sand + cold + !!plain;
   m.onBeforeCompile = s => {
+    const lite = !!plain; if (lite) { s.uniforms.skyUp = ambient.up; s.uniforms.skyDown = ambient.down; }
     Object.assign(s.uniforms, { art: { value: art }, splat: { value: splat } });
     s.vertexShader = 'varying vec3 vLand;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vLand;uniform sampler2D splat;${COMMON}
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vLand;uniform sampler2D splat;${lite ? 'uniform vec3 skyUp,skyDown;' : ''}${COMMON}
       void main() {vec2 xz=vLand.xz;vec4 sp=texture2D(splat,vMapUv);vec4 a=texture(art,vec3(xz*${sand || cold ? '.09,0.' : '.21,7.'})),b=texture(art,vec3(xz.yx*.053+.37,0.)),d=texture(art,vec3(xz*.19,8.)),r=texture(art,vec3(vec2(vLand.x+vLand.z*.8,vLand.y*1.3)*.045,9.)),c=texture(art,vec3(xz*.3,10.));
       float way=smoothstep(.34,.62,sp.r+(a.r-.5)*.55+(b.r-.5)*.5),stone=smoothstep(.3,.7,sp.g+(r.r-.5)*.5),pave=step(.5,sp.b);
       vec4 tx=mix(mix(mix(a,r,stone),d,way),${cold ? 'a' : 'c'},pave);`)
@@ -148,8 +170,8 @@ export function landscape(map, splat, sand = false) {
       float crack=1.-smoothstep(.015,.07,near2-near1),deep=smoothstep(.35,.65,b.r);vec3 ice=mix(vec3(.30,.66,.86),vec3(.16,.47,.75),deep);ice=mix(ice,vec3(.78,.93,1.),crack*.8+smoothstep(.62,.8,a.r)*.3);
       diffuseColor.rgb=mix(diffuseColor.rgb,ice,pave);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.96,1.),pave*(1.-smoothstep(.5,.72,sp.b))*.8);` : ''}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.55,.18)*(1.-sp.a)*.9;') // lamplight, kept in the alpha of the splat
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=tilted(normal,xz,tx.gb*2.-1.,mix(.55,.9,stone));')
-      .replace('#include <lights_physical_pars_fragment>', SOFT);
+      .replace('#include <normal_fragment_maps>', lite ? '' : '#include <normal_fragment_maps>\nnormal=tilted(normal,xz,tx.gb*2.-1.,mix(.55,.9,stone));')
+      .replace('#include <lights_physical_pars_fragment>', lite ? PLAIN : SOFT).replace('#include <lights_fragment_maps>', lite ? AMBIENT : '#include <lights_fragment_maps>');
   };
   return m;
 }
