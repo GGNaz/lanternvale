@@ -93,7 +93,7 @@ Money is in pesos (₱). Every monster drops coins, and higher levels drop more:
 
 A new character starts with the Common (Worn) weapon in hand and the Common armor set on, without the helmet, so the face and hair you chose can be seen. Where no armor is worn, a striped shirt, shorts and slip-ons show. A closed helmet hides the hair; the archer's crowns and the wizard's hats leave most of it visible.
 
-Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and take no slot. When the bag is full you cannot pick up more until you sell or throw something away. The **Equipment** column on its left shows your weapon and the five pieces of armor you wear: helmet, gloves, top, bottom and shoes. What you use takes no bag slot. Something stronger than what you use is put on at once.
+Weapons and armor go into the **Bag** (B), which has 20 slots. Pesos are counted beside it and take no slot. When the bag is full you cannot pick up more until you sell or throw something away. The **Equipment** column on its left shows your weapon and the five pieces of armor you wear: helmet, gloves, top, bottom and shoes. What you use takes no bag slot. Something stronger than what you use is put on at once.
 
 **7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons and armor (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
@@ -106,8 +106,8 @@ Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted
 | Rare | Moonlit | +25% | Normal monsters | ₱1,300 |
 | Rare | Tidebreaker | +30% | Normal monsters | |
 | Epic | Starfall | +38% | Bosses | ₱3,000 |
-| Legendary | Stormhoof | +45% | Bosses | |
-| Mythical | Bakunawa | +65% | Bosses | |
+| Legendary | Stormhoof | +45% | Bosses | ₱6,000 |
+| Mythical | Bakunawa | +65% | Bosses | ₱15,000 |
 
 | Chance | Uncommon | Rare | Epic | Legendary | Mythical |
 |---|---|---|---|---|---|
@@ -140,7 +140,7 @@ Every slot has one piece of each rarity, and each character has their own design
 | Legendary | Sunforged | 6% | 5% | 11% | 7% | 5% | 34% |
 | Mythical | Bakunawa | 9% | 7% | 14% | 10% | 7% | 47% |
 
-7 Evelyn sells Common to Epic, from ₱40 to ₱3,080 a piece. Legendary comes from bosses only, and so does Mythical.
+7 Evelyn sells every rarity: Common to Epic from ₱40 to ₱3,080 a piece, Legendary from ₱3,600 to ₱6,300 and Mythical from ₱8,800 to ₱15,400. Bosses drop the best ones for free.
 
 ## Town festivals
 

@@ -1,4 +1,4 @@
-// The bag and the shop: ten slots, the weapon in hand, the armour on the body, and buying and selling at 7 Evelyn.
+// The bag and the shop: twenty slots, the weapon in hand, the armour on the body, and buying and selling at 7 Evelyn.
 import { ITEMS, NOUN, SLOTS, STOCK, WEAR, itemName, placeOf, sellPrice, gain, effect } from './loot.js';
 
 const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc531" stroke="#6b3f0c" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="#ffe28a" stroke="#b87514" stroke-width="1.5"/></svg>';
@@ -39,10 +39,13 @@ export function makeBag({ pictures, armor, $, fight, kind, sound, onChange, onTo
     $('use').hidden = !id; $('use').innerHTML = sale ? `${COIN}Buy ₱${money(ITEMS[id].price)}` : suit ? (on ? 'Take off' : 'Wear') : on ? 'Put away' : 'Equip'; $('use').classList.toggle('buy', sale); $('use').classList.toggle('poor', sale && fight.gold < ITEMS[id].price);
     $('part').hidden = !id || sale || pick.at === 'worn'; $('part').textContent = id && shop ? `Sell for ₱${money(sellPrice(id))}` : sure ? 'Really throw away?' : 'Throw away'; $('part').classList.toggle('sure', sure);
     if (!shop) return; for (const b of $('aisles').children) b.setAttribute('aria-pressed', b.dataset.aisle === aisle); $('goods').classList.toggle('rack', aisle === 'armor');
-    $('goods').innerHTML = aisle === 'armor' ? STOCK.filter(id => ITEMS[id].slot).sort((a, b) => ITEMS[a].tier - ITEMS[b].tier).map(id => `<button type="button" class="slot${fight.gold < ITEMS[id].price ? ' dear' : ''}" data-see="${id}" aria-pressed="${sale && pick.id === id}" aria-label="${name(id)}, ${ITEMS[id].rarity}, ${effect(id).toLowerCase()}, ${money(ITEMS[id].price)} pesos" style="--glow:${ITEMS[id].color}">${picture(k, id)}<small>₱${money(ITEMS[id].price)}</small></button>`).join('')
+    $('goods').innerHTML = aisle === 'armor' ? STOCK.filter(id => ITEMS[id].slot).sort((a, b) => ITEMS[a].tier - ITEMS[b].tier).map(id => `<button type="button" class="slot tier${ITEMS[id].tier}${fight.gold < ITEMS[id].price ? ' dear' : ''}" data-see="${id}" aria-pressed="${sale && pick.id === id}" aria-label="${name(id)}, ${ITEMS[id].rarity}, ${effect(id).toLowerCase()}, ${money(ITEMS[id].price)} pesos" style="--glow:${ITEMS[id].color}">${picture(k, id)}<small>₱${money(ITEMS[id].price)}</small></button>`).join('')
       : STOCK.filter(id => !ITEMS[id].slot).map(id => { const price = ITEMS[id].price, poor = fight.gold < price; return `<div class="good" style="--glow:${ITEMS[id].color}">${picture(k, id)}<div><b>${name(id)}</b><span>${tag(id)} ${effect(id)}</span></div><button type="button" data-buy="${id}" class="${poor ? 'poor' : ''}" aria-label="Buy ${name(id)} for ${money(price)} pesos">${COIN}₱${money(price)}</button></div>`; }).join('');
   }
-  function redraw(focus) { draw(); if (focus) panel.querySelector(focus)?.focus(); }
+  // a list that is cut off at the bottom fades out there, so one can see that it goes on
+  const more = () => { for (const o of [$('goods'), $('slots')]) o.classList.toggle('more', o.scrollTop + o.clientHeight < o.scrollHeight - 6); };
+  for (const w of ['goods', 'slots']) $(w).addEventListener('scroll', more, { passive: true }); new ResizeObserver(more).observe($('goods')); new ResizeObserver(more).observe($('slots'));
+  function redraw(focus) { draw(); more(); if (focus) panel.querySelector(focus)?.focus(); }
   function buy(id, focus) {
     const price = ITEMS[id].price; if (fight.gold < price) { sound.fizzle(); tell(`You need ₱${money(price - fight.gold)} more.`); return; }
     if (!hasRoom(id)) { sound.fizzle(); tell('Your bag is full. Sell something first.'); return; }
@@ -50,7 +53,7 @@ export function makeBag({ pictures, armor, $, fight, kind, sound, onChange, onTo
   }
   const choose = (p, focus) => { pick = p; sure = false; tell(''); redraw(focus); }, tap = (where, key, f) => $(where).addEventListener('click', e => { const b = e.target.closest(`[data-${key}]`); if (b) f(b.dataset[key]); });
   tap('goods', 'buy', id => buy(id, `[data-buy=${id}]`)); tap('goods', 'see', id => choose({ at: 'goods', id }, `[data-see=${id}]`)); tap('slots', 'i', i => choose({ at: 'bag', i: +i }, `[data-i="${i}"]`)); tap('worn', 'worn', slot => choose({ at: 'worn', slot }, `[data-worn=${slot}]`));
-  tap('aisles', 'aisle', a => { aisle = a; choose(pick.at === 'goods' ? NONE : pick, `[data-aisle=${a}]`); });
+  tap('aisles', 'aisle', a => { aisle = a; $('goods').scrollTop = 0; choose(pick.at === 'goods' ? NONE : pick, `[data-aisle=${a}]`); });
   $('use').addEventListener('click', () => {
     const id = chosen(); if (!id) return; if (pick.at === 'goods') return buy(id);
     if (pick.at === 'worn') { if (used() >= SLOTS) { sound.fizzle(); tell('Your bag is full. Make room first.'); return; } delete fight.worn[pick.slot]; fight.bag.push(id); pick = { at: 'bag', i: used() - 1 }; }
@@ -62,7 +65,7 @@ export function makeBag({ pictures, armor, $, fight, kind, sound, onChange, onTo
     if (mode === 'shop') { const n = sellPrice(id); lose(pick.i); fight.gold += n; sound.coin(); tell(`Sold the ${what} for ₱${money(n)}.`); } else if (!sure) { sure = true; draw(); return; } else { lose(pick.i); tell(`You threw away the ${what}.`); }
     sure = false; pick = NONE; onChange(); redraw('#close');
   });
-  function open(m) { back = document.activeElement; mode = m; pick = NONE; sure = false; tell(''); panel.hidden = false; onToggle(true); redraw('#close'); }
+  function open(m) { back = document.activeElement; mode = m; pick = NONE; sure = false; tell(''); panel.hidden = false; onToggle(true); $('goods').scrollTop = $('slots').scrollTop = 0; redraw('#close'); }
   function close() { if (!mode) return; mode = ''; wait.clear(); panel.hidden = true; onToggle(false); if (back?.isConnected) back.focus({ preventScroll: true }); back?.blur?.(); }
   $('close').addEventListener('click', close); panel.addEventListener('click', e => { if (e.target === panel) close(); });
   panel.addEventListener('keydown', e => { // keep the keyboard inside while it is open

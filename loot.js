@@ -4,7 +4,7 @@ import { between } from './physics.js';
 import { RARITY } from './rarity.js';
 
 // weapons: the bonus is added to all damage; shop: also sold at 7 Evelyn
-// tier: 0 common, only from the shop; 1 uncommon and 2 rare, from normal monsters; 3 epic, 4 legendary and 5 mythical, from bosses
+// tier: 0 common, only from the shop; 1 uncommon and 2 rare, from normal monsters; 3 epic, 4 legendary and 5 mythical, from bosses or for a lot of pesos
 export const ITEMS = {
   bamboo: { name: 'Worn', tier: 0, bonus: .05, price: 60, shop: true },
   mosscap: { name: 'Mosscap', tier: 0, bonus: .1, price: 200, shop: true },
@@ -13,16 +13,16 @@ export const ITEMS = {
   moonlit: { name: 'Moonlit', tier: 2, bonus: .25, price: 1300, shop: true },
   tidebreaker: { name: 'Tidebreaker', tier: 2, bonus: .3, price: 1300 },
   starfall: { name: 'Starfall', tier: 3, bonus: .38, price: 3000, shop: true },
-  stormhoof: { name: 'Stormhoof', tier: 4, bonus: .45, price: 2600 },
-  bakunawa: { name: 'Bakunawa', tier: 5, bonus: .65, price: 9000 }, // named after the dragon that swallows the moon
+  stormhoof: { name: 'Stormhoof', tier: 4, bonus: .45, price: 6000, shop: true },
+  bakunawa: { name: 'Bakunawa', tier: 5, bonus: .65, price: 15000, shop: true }, // named after the dragon that swallows the moon
 };
 // armour: every slot has one piece of each rarity. guard: how much damage it takes away, in hundredths
 export const WEAR = ['helmet', 'gloves', 'top', 'bottom', 'shoes'];
 const GUARD = { helmet: [1, 2, 3, 5, 6, 9], gloves: [1, 2, 3, 4, 5, 7], top: [2, 4, 6, 8, 11, 14], bottom: [1, 2, 4, 5, 7, 10], shoes: [1, 2, 3, 4, 5, 7] }, WORTH = { helmet: 1, gloves: .8, top: 1.4, bottom: 1.1, shoes: .8 };
-WEAR.forEach(slot => ['Worn', 'Forest', 'Moonlit', 'Starfall', 'Sunforged', 'Bakunawa'].forEach((name, tier) => { ITEMS[slot + tier] = { name, slot, tier, guard: GUARD[slot][tier] / 100, price: Math.round([50, 300, 900, 2200, 2400, 7000][tier] * WORTH[slot] / 10) * 10, shop: tier < 4 }; }));
+WEAR.forEach(slot => ['Worn', 'Forest', 'Moonlit', 'Starfall', 'Sunforged', 'Bakunawa'].forEach((name, tier) => { ITEMS[slot + tier] = { name, slot, tier, guard: GUARD[slot][tier] / 100, price: Math.round([50, 300, 900, 2200, 4500, 11000][tier] * WORTH[slot] / 10) * 10, shop: true }; }));
 for (const o of Object.values(ITEMS)) Object.assign(o, { rarity: RARITY[o.tier].name, color: RARITY[o.tier].color });
 export const starter = () => ({ bag: [], worn: { weapon: 'bamboo', ...Object.fromEntries(WEAR.filter(slot => slot !== 'helmet').map(slot => [slot, slot + 0])) } }); // what a new character has on: the Common set, without the helmet so the face and hair show
-export const SLOTS = 10, STOCK = Object.keys(ITEMS).filter(id => ITEMS[id].shop), PRIZES = Object.keys(ITEMS).filter(id => ITEMS[id].tier);
+export const SLOTS = 20, STOCK = Object.keys(ITEMS).filter(id => ITEMS[id].shop), PRIZES = Object.keys(ITEMS).filter(id => ITEMS[id].tier);
 const BETA = 1.2; // beta test: every weapon chance below is multiplied by this; set it to 1 for the real game
 // how often each boss drops an epic, a legendary and a mythical weapon
 const BOSS = { duwende: [.3, .05, .01], tiyanak: [.35, .08, .02], shokoy: [.4, .12, .03], tikbalang: [.45, .18, .05], kapre: [.38, .1, .025], pugot: [.42, .14, .04] };
