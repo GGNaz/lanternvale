@@ -930,7 +930,7 @@ canvas.addEventListener('pointerdown', e => {
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   const onStick = Math.hypot(x - jc[0], y - jc[1]) < ring + 6;
   if (joyId === null && (onStick || e.pointerType !== 'mouse' && x < W * .42 && y > H * .3)) { joyId = e.pointerId; if (!onStick) setJoy(clamp(x, ring + 6, W), clamp(y, ring, H - foot - ring - 6)); moveJoy(x, y); }
-  else { cam.drag = 0; if (e.pointerType === 'mouse') tap = [x, y, performance.now()]; looks.set(e.pointerId, [x, y]); canvas.classList.add('look'); }
+  else { cam.drag = 0; if (e.pointerType === 'mouse') tap = [x, y, performance.now()]; looks.set(e.pointerId, [x, y]); canvas.classList.add('grab'); }
 });
 canvas.addEventListener('pointermove', e => {
   const [x, y] = local(e); if (e.pointerId === joyId) return moveJoy(x, y);
@@ -938,7 +938,7 @@ canvas.addEventListener('pointermove', e => {
   if (looks.size === 2) { const o = [...looks].find(([id]) => id !== e.pointerId)[1]; cam.dist = clamp(cam.dist * Math.hypot(l[0] - o[0], l[1] - o[1]) / Math.max(20, Math.hypot(x - o[0], y - o[1])), 2.6, 12); }
   const k = touch ? .0065 : .0048; cam.yaw -= (x - l[0]) * k; cam.pitch = clamp(cam.pitch + (y - l[1]) * k, -.25, 1.25); cam.idle = 0; if ((cam.drag += Math.abs(x - l[0]) + Math.abs(y - l[1])) > 10) cam.free = 0; looks.set(e.pointerId, [x, y]); // a tap that wobbles is not a drag
 });
-const lift = e => { if (e.pointerId === joyId) { joyId = null; input.jx = input.jy = 0; setJoy(...home); } looks.delete(e.pointerId); if (!looks.size) canvas.classList.remove('look'); };
+const lift = e => { if (e.pointerId === joyId) { joyId = null; input.jx = input.jy = 0; setJoy(...home); } looks.delete(e.pointerId); if (!looks.size) canvas.classList.remove('grab'); };
 canvas.addEventListener('pointerup', e => { // a mouse click that did not drag is an attack
   const [x, y] = local(e); if (tap && looks.has(e.pointerId) && Math.hypot(x - tap[0], y - tap[1]) < 7 && performance.now() - tap[2] < 350) attack(); tap = null;
 });
