@@ -76,5 +76,5 @@ Triangles, counted on the detailed model:
 - Anything placed more than a few times is instanced (`scatter()` or `InstancedMesh`). Buildings are merged with `Batch`.
 - Every plant type over 200 triangles has a distant model.
 - No image files in the world: textures share one set of painted layers, so a new material costs no download. Only the loading screen uses pictures (`loading/`): one painted scene and the logo, which the login page uses too. Keep them under 300 KB together.
-- Large still models are cut up and thinned out far away by themselves (`cull.js`), as long as they are built with `Batch`, use `painted()` and sit directly in the scene. What each graphics level draws is set in `LEVELS` in `game.js`.
+- Large still models are cut into 40 m pieces, loaded, unloaded and thinned out far away by themselves (`cull.js`), as long as they are built with `Batch`, use `painted()` and sit directly in the scene. What each graphics level draws is set in `LEVELS` in `game.js`.
 - Check new work on **Low**, **Medium** and **High**, and on a phone-sized screen.

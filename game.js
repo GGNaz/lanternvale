@@ -38,7 +38,7 @@ import { buildCanopy, buildPalace } from './frost.js';
 import { TUNDRA, CANOPY, PALACE, SIGHTS as COLD, GLACIERS, HOUSES, road as trail, river as iceWay, drifts, buildTundra } from './tundra.js';
 import { ICONS } from './icons.js';
 import { makeTuner } from './tuner.js';
-import { cutLarge, look, shrink } from './cull.js';
+import { cutLarge, look, shrink, stream, watch } from './cull.js';
 import { makeBlobs } from './blobs.js';
 
 // ───────── helpers ─────────
@@ -130,11 +130,11 @@ await part(.4, 'Mixing the paint…');
 const canvas = $('view');
 // graphics settings. sharp: most pixels per screen pixel; shadow: shadow map size, cast up to `reach` metres; grass: blades;
 // blades: how far (metres) grass keeps all its strokes; trees and monsters: how far away (metres) they keep their detailed model; small: how far flowers and pebbles are drawn
-// plain: how much is painted without bumps and reflections (paint.js); shadow 0: round spots in place of shadows; people, ink: how far villagers are drawn, and their outlines; lamps, land, woods: how far lanterns, the ground and plants keep their detail; tiny: shapes left out, in metres for each metre of distance
+// plain: how much is painted without bumps and reflections (paint.js); shadow 0: round spots in place of shadows; people, ink: how far villagers are drawn, and their outlines; lamps, land, woods: how far lanterns, the ground and plants keep their detail; tiny: shapes left out, in metres for each metre of distance; hide: how far trees are drawn at all; calm: how far grass sways and keeps all its tufts
 const LEVELS = {
-  low: { sharp: 1, plain: 2, shadow: 0, reach: 26, grass: 2600, blades: 6, trees: 18, monsters: 10, small: 45, people: 45, ink: 7, lamps: 9, land: 35, tiny: .016, woods: 45 },
-  medium: { sharp: 1.5, plain: 1, shadow: 1024, reach: 30, grass: 8000, blades: 11, trees: 32, monsters: 19, small: 80, people: 70, ink: 14, lamps: 20, land: 55, tiny: .008, woods: 80 },
-  high: { sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250, plain: 0, people: touch ? 90 : 130, ink: 26, lamps: 1e9, land: 1e9, tiny: 0, woods: 1e9 },
+  low: { sharp: 1, plain: 2, shadow: 0, reach: 26, grass: 2600, blades: 6, trees: 18, monsters: 10, small: 45, people: 45, ink: 7, lamps: 9, land: 35, tiny: .016, woods: 45, hide: 170, calm: 14 },
+  medium: { sharp: 1.5, plain: 1, shadow: 1024, reach: 30, grass: 8000, blades: 11, trees: 32, monsters: 19, small: 80, people: 70, ink: 14, lamps: 20, land: 55, tiny: .008, woods: 80, hide: 240, calm: 24 },
+  high: { sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250, plain: 0, people: touch ? 90 : 130, ink: 26, lamps: 1e9, land: 1e9, tiny: 0, woods: 1e9, hide: 900, calm: 1e9 },
 };
 let level = touch ? 'medium' : 'high', gfx = LEVELS[level], choice = 'auto'; try { const c = localStorage.getItem('lanternvale-graphics'); if (LEVELS[c]) { choice = level = c; gfx = LEVELS[c]; } } catch {}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -346,15 +346,15 @@ const grass = (() => {
     pts.push(...A, ...B, ...E, ...A, ...E, ...D, ...D, ...E, ...F); tip.push(0, 0, .55, 0, .55, .55, .55, .55, 1);
   }
   const shape = { position: new THREE.Float32BufferAttribute(pts, 3), normal: new THREE.Float32BufferAttribute(pts.map((_, i) => i % 3 === 1 ? 1 : 0), 3), tip: new THREE.Float32BufferAttribute(tip, 1) };
-  const uniforms = { field: { value: fieldTex }, ground: { value: landMap }, time, me: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector2() } };
+  const uniforms = { field: { value: fieldTex }, ground: { value: landMap }, time, calm: { value: 1e9 }, me: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector2() } };
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = `attribute float tip;attribute vec4 off;uniform float time;uniform vec3 me;uniform vec2 mid;uniform sampler2D ground;varying vec3 vCol;${FIELD}
+    s.vertexShader = `attribute float tip;attribute vec4 off;uniform float time;uniform vec3 me;uniform vec2 mid;uniform float calm;uniform sampler2D ground;varying vec3 vCol;${FIELD}
 ` + s.vertexShader.replace('#include <begin_vertex>', `vec2 o=off.xy+modelMatrix[3].xz;vec2 l=land(o);float far=length(o-mid);
       float s=off.w*l.y*(1.-smoothstep(${SPAN * .36},${SPAN * .49},far));float c=cos(off.z),n=sin(off.z);
       float w=1.+.7*smoothstep(12.,26.,distance(cameraPosition.xz,o));vec3 p=vec3((position.x*c-position.z*n)*w,position.y,(position.x*n+position.z*c)*w)*s; // broader far away, where fewer strokes are drawn
-      p.xz+=tip*tip*s*(.1*vec2(sin(time*1.8+o.x*.25+o.y*.2),cos(time*1.3+o.x*.2))+.03);
+      float near=distance(cameraPosition.xz,o),sway=1.-smoothstep(calm*.7,calm,near);if(sway>0.)p.xz+=tip*tip*s*(.1*sway*vec2(sin(time*1.8+o.x*.25+o.y*.2),cos(time*1.3+o.x*.2))+.03);else p.xz+=tip*tip*s*.03;
       vec2 away=o-me.xz;float d=length(away);p.xz+=tip*normalize(away+.001)*.3*(1.-smoothstep(.2,1.1,d))*step(abs(me.y-l.x),1.);
       if(s<.08)p=vec3(0.,-9.,0.);
       vec3 under=texture2D(ground,(o+${HALF}.)/${SIZE}.).rgb;under=mix(under,vec3(.19,.42,.07),smoothstep(-.05,.1,under.r-under.g));float hue=fract(off.z*7.);
@@ -363,7 +363,7 @@ const grass = (() => {
     s.fragmentShader = 'varying vec3 vCol;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=vCol;').replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   };
   let own = 11; const dice = () => { own = (own * 1664525 + 1013904223) >>> 0; return own / 4294967296; }; for (let i = 0; i < 120000; i++) rnd(); // grass has its own dice; the world after it is laid out as it always was
-  const root = new THREE.Group(), view = new THREE.Frustum(), VP = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 12); scene.add(root);
+  const root = new THREE.Group(), view = new THREE.Frustum(), VP = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 12); let tufts = 0; scene.add(root);
   for (let k = 0; k < ACROSS * ACROSS; k++) {
     const off = new Float32Array(MOST * 4); for (let i = 0; i < MOST; i++) off.set([dice() * PATCH, dice() * PATCH, dice() * 6.28, .55 + dice() * .8], i * 4);
     const g = new THREE.InstancedBufferGeometry(); for (const a in shape) g.setAttribute(a, shape[a]); g.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; m.userData = { x: k % ACROSS * PATCH, z: Math.floor(k / ACROSS) * PATCH }; root.add(m);
@@ -374,10 +374,10 @@ const grass = (() => {
     for (const m of root.children) {
       const u = m.userData, px = wrap(u.x, x), pz = wrap(u.z, y); if (m.position.x !== px || m.position.z !== pz || u.lush === undefined) { m.position.set(px, 0, pz); let lush = 0, lo = 1e9, hi = -1e9; for (let a = 0; a <= PATCH; a += 2) for (let b = 0; b <= PATCH; b += 2) { const o = (clamp(Math.floor((pz + b + HALF) / CELL), 0, N - 1) * N + clamp(Math.floor((px + a + HALF) / CELL), 0, N - 1)) * 4; if (field[o + 1] > .05) { lush = 1; lo = Math.min(lo, field[o]); hi = Math.max(hi, field[o]); } } u.lush = lush; u.y = (lo + hi) / 2; u.r = 11 + (hi - lo) / 2; }
       ball.center.set(px + PATCH / 2, u.y, pz + PATCH / 2); ball.radius = u.r; const gone = Math.hypot(Math.max(0, Math.abs(ball.center.x - x) - PATCH / 2), Math.max(0, Math.abs(ball.center.z - y) - PATCH / 2)) > SPAN * .49;
-      m.visible = !!u.lush && !gone && view.intersectsSphere(ball); if (m.visible) m.geometry.setDrawRange(0, Math.hypot(ball.center.x - camera.position.x, ball.center.z - camera.position.z) < gfx.blades + 8 ? 36 : 18);
+      m.visible = !!u.lush && !gone && view.intersectsSphere(ball); if (m.visible) { const d = Math.hypot(ball.center.x - camera.position.x, ball.center.z - camera.position.z); m.geometry.setDrawRange(0, d < gfx.blades + 8 ? 36 : 18); m.geometry.instanceCount = Math.round(tufts * (1 - .55 * clamp((d - gfx.calm) / 24, 0, 1))); } // thinner with distance
     }
   };
-  root.userData.u = uniforms; root.thick = n => { for (const m of root.children) m.geometry.instanceCount = Math.round(n * (PATCH / SPAN) ** 2); }; return root;
+  root.userData.u = uniforms; root.thick = n => { tufts = Math.round(n * (PATCH / SPAN) ** 2); uniforms.calm.value = gfx.calm; }; return root;
 })();
 
 await part(.62, 'Raising the village…');
@@ -559,13 +559,14 @@ function scatter(b, spots, far = null, shadow = true, mat = leafy) {
   sets[0].geometry.computeBoundingBox(); const { min, max } = sets[0].geometry.boundingBox; groves.push({ spots, at, tones, sets, shade: shadow ? Math.min(1.1, (max.x - min.x) * .28) : 0 }); // shade: how wide the dark spot under it is on Low
 }
 // hands every plant to its detailed or its simple model; only needed again once the player has moved a few metres or turned; far ones behind the camera are left out
+const grown = new THREE.Matrix4(), sink = new THREE.Vector3(); // at the edge of sight trees shrink away over 40 m, so none pops up
 const sorted = new THREE.Vector2(1e9, 0), ahead = new THREE.Vector3(), facing = new THREE.Vector2();
 function sortGroves() {
   const { x, z } = me.p; camera.getWorldDirection(ahead).setY(0).normalize(); if (Math.hypot(x - sorted.x, z - sorted.y) < 5 && ahead.x * facing.x + ahead.z * facing.y > .95) return; sorted.set(x, z); facing.set(ahead.x, ahead.z);
   const wide = Math.min(Math.PI, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .5), least = Math.cos(wide);
   for (const { spots, at, tones, sets } of groves) {
     const n = [0, 0, 0], edge = sets[1] ? gfx.trees : gfx.small;
-    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : d < gfx.woods ? 1 : 2, m = d < 900 && (d < 60 || ((p[0] - x) * ahead.x + (p[1] - z) * ahead.z) / d > least) && sets[k]; if (m) { m.setMatrixAt(n[k], at[i]); m.setColorAt(n[k]++, tones[i]); } });
+    spots.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z), k = d < edge ? 0 : d < gfx.woods ? 1 : 2, m = d < gfx.hide && (d < 60 || ((p[0] - x) * ahead.x + (p[1] - z) * ahead.z) / d > least) && sets[k]; if (m) { const low = gfx.hide < 900 ? clamp((gfx.hide - d) / 40, .05, 1) : 1; m.setMatrixAt(n[k], low < 1 ? grown.copy(at[i]).scale(sink.setScalar(low)) : at[i]); m.setColorAt(n[k]++, tones[i]); } });
     sets.forEach((m, k) => { if (m) { m.count = n[k]; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } });
   }
 }
@@ -1223,7 +1224,7 @@ function frame(ms) {
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position, gfx.lamps); look(camera.position, gfx.tiny, gfx.land); if (gfx.shadow) blobs.off(); else blobs.show(shaded, standing()); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position, gfx.lamps); look(camera.position, gfx.tiny, gfx.land); stream(t, shown.p, gfx.plain ? 15 : 60); if (gfx.shadow) blobs.off(); else blobs.show(shaded, standing()); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1235,7 +1236,7 @@ function frame(ms) {
     else if (r) { quality = tuner.quality; learned[level] = +quality.toFixed(2); try { localStorage.setItem('lanternvale-sharp-2', JSON.stringify(learned)); } catch {} resize(); }
   }
 }
-ride.park(); cutLarge(scene, { side: N });
+ride.park(); watch(renderer); cutLarge(scene, { side: N });
 globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
