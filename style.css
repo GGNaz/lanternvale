@@ -103,17 +103,24 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #health{top:calc(52*var(--u))}#vitals #mana{top:calc(88*var(--u));height:calc(18*var(--u))}#exp{top:calc(116*var(--u))}
 #keys{position:absolute;left:210px;right:400px;bottom:calc(18px + var(--b));margin:0 auto;width:fit-content;text-align:center;line-height:1.7;color:var(--cream);text-shadow:0 1px 3px #000a;pointer-events:none;transition:opacity 1s}
 kbd{font:inherit;font-weight:700;background:var(--cream);color:var(--ink);text-shadow:none;border-radius:5px;padding:1px 7px;margin-right:3px}
-#title{position:absolute;left:0;bottom:0;padding:0 24px calc(32px + var(--b)) calc(40px + var(--l));width:min(720px,100%);color:var(--cream);text-shadow:0 2px 10px #13202ccc}
-h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0;text-shadow:0 3px 0 var(--ink),0 0 24px #13202c99}
-#picks{border:0;margin:12px 0 0;min-width:0;padding:0;display:flex;gap:12px}
-#picks legend{padding:0;margin-bottom:8px;font-size:19px;font-weight:700}
-#picks label{position:relative;flex:1;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:#1d2b3acc;text-shadow:none;line-height:1.25;cursor:pointer}
+#title{position:absolute;left:0;bottom:0;padding:0 0 calc(24px + var(--b)) calc(40px + var(--l));width:min(730px,58%);color:var(--cream);text-shadow:0 2px 10px #13202ccc}
+/* the creation screen: a dark framed panel with a row for each choice */
+#custom{position:relative;padding:14px 18px 16px;border:2px solid #b98a48;border-radius:6px;background:#2a1b14d9;box-shadow:0 0 0 3px #2a1a12,0 12px 34px #0007;text-shadow:none}
+#custom::before{content:"";position:absolute;inset:3px;border:1px solid #b98a4866;border-radius:4px;pointer-events:none}
+h1{font:800 31px/1.1 "Alegreya Sans",system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase;text-align:center;color:#f7e9cb;margin:0}
+#picks{border:0;margin:12px 0 0;min-width:0;padding:0;display:flex;gap:10px}
+#picks legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#picks label{position:relative;flex:1;min-width:0;min-height:58px;padding:6px 12px;display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;column-gap:10px;border:2px solid #15182299;border-radius:9px;background:#1f2230d9;line-height:1.15;cursor:pointer}
 #picks input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-#picks b{display:block;font:600 27px/1.1 "Grenze Gotisch",Georgia,serif}
-#picks label:has(:checked){background:var(--cream);color:var(--ink);box-shadow:0 0 0 3px var(--gold)}
-#picks label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:5px}
-#hint{margin:10px 0;min-height:1.4em}
-#make{display:flex;gap:10px;align-items:center}
+#picks svg{width:28px;height:28px;fill:currentColor;grid-row:1/3}#picks b{font-size:21px;align-self:center}#picks span{font-size:14px;color:#e5c793;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#picks span:empty{display:none}#picks label:has(span:empty) svg{grid-row:1}
+#picks label:has(:checked){border-color:#f2cf72;background:#5b4726e6;color:#ffd667;box-shadow:0 0 0 1px #f2cf7255}
+#picks label:has(:focus-visible){outline:3px solid var(--gold);outline-offset:3px}
+#looks{display:grid;gap:8px;margin-top:12px}.look{display:grid;grid-template-columns:104px repeat(6,1fr);align-items:center;gap:8px;padding:7px 8px;border-radius:9px;background:#1b1118b8}.look b{text-align:center;font-size:19px;line-height:1.05}
+.look button{position:relative;min-height:0;height:72px;padding:0;border:2px solid #17100c;border-radius:9px;background:#6a5343;overflow:hidden;display:grid;place-items:center}.look img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.look img:not([src]){visibility:hidden}
+.look i{width:min(56px,82%);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff7 0,#fff0 45%),radial-gradient(circle at 50% 45%,var(--skin) 55%,color-mix(in srgb,var(--skin),#3a1d1c 35%));border:1px solid #17100c66}
+.look [aria-pressed=true]{border-color:#f5d982;box-shadow:0 0 0 2px #f5d98266,0 0 10px #ffd66766}.look [aria-pressed=true]::after{content:"";position:absolute;right:4px;bottom:4px;width:8px;height:8px;border-radius:50%;background:#fff6dc;box-shadow:0 0 0 1px #17100c}
+#hint{position:absolute;left:100%;bottom:calc(36px + var(--b));width:calc(100cqw - 100% - 28px);margin:0;text-align:center;font-size:17px;text-wrap:balance;text-shadow:0 1px 3px #000b}
+#make{display:flex;gap:10px;align-items:center;margin-top:12px}
 #make label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #name{flex:1;min-width:0;font:700 19px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:var(--cream);border:2px solid var(--ink);border-radius:12px;height:54px;padding:0 16px;user-select:text;-webkit-user-select:text;touch-action:auto}
 #name::placeholder{color:#5d6670;opacity:1;font-weight:500}
@@ -180,7 +187,7 @@ button.slot{background:#5a3a24;border-color:var(--glow)}.slot.tier4{box-shadow:0
 #stops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#stops button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:0 14px;background:var(--gold);text-align:left}#stops b{font-size:21px}#stops .poor{background:#8b7558;color:#1d120b}
 #panelSay,#rideSay,#petSay{min-height:1.4em;margin-top:4px!important;color:var(--gold);font-weight:700}
 .pop.gold{font-size:28px;color:#ffd23f}
-@media(max-height:480px),(max-width:480px){#stage{--plank:124px;--u:.5px;--chart:136px;--gear:46px;--joy:122px;--hit:100px;--skill:58px;--ring:94px;--act:62px;--side:16px;--foot:26px}#hud:not([hidden])~#tools{top:calc(12px + var(--t));right:calc(28px + var(--chart) + var(--gear) + var(--r))}#vitals .bar{font-size:12px}#vitals .bar span{line-height:0}#bag{min-height:34px;padding:0 9px 0 6px;font-size:15px;border-radius:10px}#bag::after{content:"";position:absolute;inset:-5px -4px}#bag svg{width:22px;height:22px}.chip{height:28px;font-size:15px}#loot{gap:6px}#tools button{font-size:15px;gap:5px}#bossName{font-size:17px}#place{top:calc(58px + var(--t));font-size:28px}#acts kbd{right:-10px;top:-11px;font-size:11px}#title{padding-bottom:calc(16px + var(--b));width:min(600px,74%)}h1{font-size:46px}#picks{margin-top:4px}#picks legend{margin-bottom:4px;font-size:17px}#picks label{padding:8px 12px;font-size:15px}#picks b{font-size:23px}#hint{margin:6px 0;font-size:15px}#name,#play,#erase{height:48px;min-height:48px;font-size:17px}#saved{font-size:17px}#play{padding:0 18px}}
+@media(max-height:480px),(max-width:480px){#stage{--plank:124px;--u:.5px;--chart:136px;--gear:46px;--joy:122px;--hit:100px;--skill:58px;--ring:94px;--act:62px;--side:16px;--foot:26px}#hud:not([hidden])~#tools{top:calc(12px + var(--t));right:calc(28px + var(--chart) + var(--gear) + var(--r))}#vitals .bar{font-size:12px}#vitals .bar span{line-height:0}#bag{min-height:34px;padding:0 9px 0 6px;font-size:15px;border-radius:10px}#bag::after{content:"";position:absolute;inset:-5px -4px}#bag svg{width:22px;height:22px}.chip{height:28px;font-size:15px}#loot{gap:6px}#tools button{font-size:15px;gap:5px}#bossName{font-size:17px}#place{top:calc(58px + var(--t));font-size:28px}#acts kbd{right:-10px;top:-11px;font-size:11px}#title{padding:0 0 calc(9px + var(--b)) calc(12px + var(--l));width:min(470px,60%)}#custom{padding:6px 9px 8px}h1{font-size:20px}#picks{margin-top:5px;gap:6px}#picks label{min-height:44px;padding:2px 7px;column-gap:6px;border-radius:8px}#picks svg{width:20px;height:20px}#picks b{font-size:16px}#picks span{font-size:12px}#looks{gap:4px;margin-top:5px}.look{grid-template-columns:54px repeat(6,1fr);gap:5px;padding:3px 5px}.look b{font-size:14.5px}.look button{height:48px;border-radius:8px}.look i{width:34px}#hint{font-size:14px;bottom:calc(12px + var(--b))}#make{margin-top:7px;gap:7px}#name,#play,#erase{height:48px;min-height:48px;font-size:17px}#saved{font-size:17px}#play{padding:0 18px}}
 /* small screens: the card takes the panel's place, so it never covers the buttons it talks about */
 @media(max-height:480px),(max-width:480px){
 #visit{left:calc(166px + var(--l));right:326px;bottom:calc(20px + var(--b));font-size:16px;padding:0 14px}
@@ -198,7 +205,7 @@ button.slot{background:#5a3a24;border-color:var(--glow)}.slot.tier4{box-shadow:0
 .bars #lesson{top:calc(62px + 160*var(--u) + var(--t))}
 .hunt #lesson{left:calc(26px + 320*var(--u) + var(--l));flex-wrap:wrap;gap:2px 8px;padding:6px 10px}.hunt #lesson [role=status]{flex:1 0 100%}.hunt #lesson small,.hunt #lessonText{display:none}.hunt #lessonWay{flex:1}
 .learn #place{top:calc(150px + var(--t))}}
-@media(max-height:345px),(max-width:620px) and (max-height:480px){#tools{gap:5px}#tools #graphics{width:calc(var(--plank) + 30px)}#petList b{min-height:0;font-size:12px;line-height:1}#petList small{font-size:11px}#petName{font-size:18px}#petBuff{font-size:14px}#petPic{flex-basis:56px}#petCard{gap:3px}#title{width:84%}h1{font-size:34px}#picks{gap:8px}#picks legend{font-size:15px;margin-bottom:2px}#picks label{padding:6px 9px;font-size:14px;line-height:1.15}#picks b{font-size:20px}#hint{margin:4px 0;font-size:14px}#saved{font-size:15px}#bag,.chip{font-size:14px}}
+@media(max-height:345px),(max-width:620px) and (max-height:480px){#tools{gap:5px}#tools #graphics{width:calc(var(--plank) + 30px)}#petList b{min-height:0;font-size:12px;line-height:1}#petList small{font-size:11px}#petName{font-size:18px}#petBuff{font-size:14px}#petPic{flex-basis:56px}#petCard{gap:3px}h1{font-size:17px}.look button{height:42px}#name,#play,#erase{height:44px;min-height:44px}#saved{font-size:15px}#bag,.chip{font-size:14px}}
 /* the same for short phones, also when held upright */
 @media(max-height:345px),(max-width:620px) and (max-height:480px),(max-width:345px),(max-height:620px) and (max-width:480px){#stage{--joy:104px;--hit:88px;--skill:50px;--ring:80px;--act:56px;--side:14px}}
 /* narrow phones: the offer sits above Sprint and Jump; on very small ones place names go along the bottom edge */
@@ -208,3 +215,6 @@ button.slot{background:#5a3a24;border-color:var(--glow)}.slot.tier4{box-shadow:0
 /* the name of a place makes room for the name of a boss's power */
 @media(min-width:621px){#boss:not([hidden])~#place{top:calc(94px + var(--t))}}
 @media(min-width:621px) and (max-height:480px){#bossSkill{font-size:17px}#boss:not([hidden])~#place{top:calc(74px + var(--t))}}
+/* short phones: the panel keeps clear of the buttons above it */
+@media(max-height:375px),(max-width:375px){h1{position:absolute;opacity:0;pointer-events:none}#picks{margin-top:0}}
+@media(max-height:345px){.look button{height:39px}.look{padding:2px 5px}}

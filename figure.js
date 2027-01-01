@@ -5,8 +5,8 @@ import { KIND, painted } from './paint.js';
 
 // which colours are hair or fur, loose cloth, metal or skin; a look names its own
 const HAIRS = new Set(), CLOTHS = new Set(), METALS = new Set(['#ffc53d', '#dce6ee']), SKINS = new Set();
-const learn = l => { for (const [set, list] of [[HAIRS, l.fur], [CLOTHS, l.cloth], [METALS, l.metal], [SKINS, [l.skin]]]) for (const c of list ?? []) if (c) set.add(c); };
-const mats = {}, mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.has(c) ? .62 : .85, side: CLOTHS.has(c) ? THREE.DoubleSide : THREE.FrontSide },
+export const learn = l => { for (const [set, list] of [[HAIRS, l.fur], [CLOTHS, l.cloth], [METALS, l.metal], [SKINS, l.skins ?? [l.skin]]]) for (const c of list ?? []) if (c) set.add(c); };
+const mats = {}; export const mat = c => mats[c] ??= painted({ color: c, roughness: HAIRS.has(c) ? .62 : .85, side: CLOTHS.has(c) ? THREE.DoubleSide : THREE.FrontSide },
   { mode: 'part', kind: HAIRS.has(c) ? KIND.wood : METALS.has(c) ? KIND.metal : 0, strength: SKINS.has(c) ? .3 : HAIRS.has(c) ? 1 : .8 });
 export const ink = new THREE.MeshBasicMaterial({ color: '#43292a', side: THREE.BackSide });
 ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position+normalize(normal)*.0055;'); };
@@ -34,26 +34,38 @@ export function join(list) {
   const g = new THREE.BufferGeometry(); for (const k in out) g.setAttribute(k, new THREE.Float32BufferAttribute(out[k], k === 'uv' ? 2 : 3)); return g;
 }
 
+// the eyebrows at rest: inner end, middle, outer end
+const BROWS = { soft: [-80, -108, -74], low: [-50, -88, -88], flat: [-70, -84, -74], raised: [-90, -126, -84] };
+// a mouth other than a character's own
+function mouth(g, line, { mouth: m, man }) {
+  const k = man ? 1.15 : .8, y = man ? 380 : 370, x = v => 256 + v * k, ink = '#6f2c24';
+  if (m === 'teeth') { g.beginPath(); g.moveTo(x(-46), y + 14); g.quadraticCurveTo(x(-44), y - 16, x(0), y - 16); g.quadraticCurveTo(x(44), y - 16, x(46), y + 14); g.quadraticCurveTo(x(0), y + 4, x(-46), y + 14); g.closePath(); g.fillStyle = '#fffaf0'; g.fill(); for (const v of [-26, -9, 9, 26]) line(2.5, '#b79c86', x(v), y - 12, x(v), y, x(v), y + 7); g.beginPath(); g.moveTo(x(-46), y + 14); g.quadraticCurveTo(x(-44), y - 16, x(0), y - 16); g.quadraticCurveTo(x(44), y - 16, x(46), y + 14); g.quadraticCurveTo(x(0), y + 4, x(-46), y + 14); g.closePath(); g.lineWidth = 6; g.strokeStyle = ink; g.stroke(); }
+  if (m === 'line') line(7, ink, x(-34), y, x(0), y + 5, x(34), y);
+  if (m === 'flat') { line(8, ink, x(-38), y + 3, x(0), y - 4, x(38), y + 3); line(5, '#7a452d66', x(-16), y + 22, x(0), y + 26, x(16), y + 22); }
+  if (m === 'frown') { line(8, ink, x(-38), y + 10, x(0), y - 12, x(38), y + 10); line(5, '#7a452d66', x(-16), y + 20, x(0), y + 16, x(16), y + 20); }
+  if (m === 'smirk') { line(8, ink, x(-40), y - 2, x(6), y + 24, x(46), y - 16); line(5, ink, x(40), y - 22, x(50), y - 18, x(52), y - 8); }
+}
+
 // the face is painted, with three expressions
 function face(mood, look, size) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.scale(size / 512, size / 512); g.lineCap = g.lineJoin = 'round';
-  const line = (w, col, ...p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
+  const soft = BROWS[look.mood] ?? BROWS.soft, line = (w, col, ...p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
   for (const s of [-1, 1]) {
     const b = g.createRadialGradient(256 + s * 122, 322, 4, 256 + s * 122, 322, 46); b.addColorStop(0, '#e8745a44'); b.addColorStop(1, '#e8745a00'); g.fillStyle = b; g.fillRect(0, 250, 512, 150);
     g.save(); g.translate(256 + s * 96, 262); g.scale(s * (look.man ? .76 : 1), look.man ? .66 : 1);
     if (mood === 'blink') { line(11, '#3a1d1c', -46, 6, 4, 34, 50, 0); }
     else {
-      const top = mood === 'fierce' ? -28 : -39;
+      const top = mood === 'fierce' ? -28 : look.mood === 'low' ? -32 : -39;
       g.beginPath(); g.moveTo(-46, 4); g.quadraticCurveTo(-26, top, 8, top + 2); g.quadraticCurveTo(44, top + 8, 50, 2); g.quadraticCurveTo(38, 44, 2, 44); g.quadraticCurveTo(-34, 42, -46, 4); g.closePath(); g.fillStyle = '#fffdf6'; g.fill(); g.save(); g.clip();
       const ir = g.createLinearGradient(0, -44, 0, 44); ir.addColorStop(0, look.eyes[0]); ir.addColorStop(.55, look.eyes[1]); ir.addColorStop(1, look.eyes[2]); g.fillStyle = ir; g.beginPath(); g.ellipse(0, 0, 30, 42, 0, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#0d2b42'; g.stroke();
       g.fillStyle = '#0b1c2c'; g.beginPath(); g.ellipse(0, 0, 13, 20, 0, 0, 7); g.fill(); g.fillStyle = '#40283a55'; g.fillRect(-60, top - 6, 120, 20);
       g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-s * 11, -16, 9, 12, 0, 0, 7); g.fill(); g.beginPath(); g.arc(s * 12, 20, 5.5, 0, 7); g.fill(); g.restore();
       line(10, '#3a1d1c', -46, 2, -28, top - 2, 8, top, 40, top + 6, 50, -2); line(4, '#7a4636', -20, 43, 8, 50, 36, 32); if (look.lashes) { line(8, '#3a1d1c', 44, 0, 58, -6, 66, -22); line(6, '#3a1d1c', 34, -14, 48, -22, 54, -36); }
     }
-    if (look.man) mood === 'fierce' ? line(32, look.brow, -56, -44, -10, -76, 62, -80) : line(28, look.brow, -52, -80, 4, -108, 62, -74); else if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, -62, 4, -80, 56, -64);
+    if (look.man) mood === 'fierce' ? line(32, look.brow, -56, -44, -10, -76, 62, -80) : line(28, look.brow, -52, soft[0], 4, soft[1], 62, soft[2]); else if (mood === 'fierce') line(20, look.brow, -48, -38, -10, -60, 52, -70); else line(18, look.brow, -44, soft[0] * .78, 4, soft[1] * .74, 56, soft[2] * .87);
     g.restore();
   }
-  if (look.man) { // a wide, warm grin; the nose is modelled
+  if (look.mouth && mood !== 'fierce') mouth(g, line, look); else if (look.man) { // a wide, warm grin; the nose is modelled
     const w = mood === 'fierce' ? 52 : 68, top = 366, low = mood === 'fierce' ? 404 : 398, lips = () => { g.beginPath(); g.moveTo(256 - w, top); g.quadraticCurveTo(256, top + 14, 256 + w, top); g.quadraticCurveTo(256 + w * .6, low + 8, 256, low + 8); g.quadraticCurveTo(256 - w * .6, low + 8, 256 - w, top); g.closePath(); };
     lips(); g.fillStyle = '#6d2320'; g.fill(); g.save(); g.clip(); g.fillStyle = '#fffaf0'; g.fillRect(180, 350, 152, 42); g.restore(); lips(); g.lineWidth = 6; g.strokeStyle = '#6b3226'; g.stroke();
     g.save(); lips(); g.clip(); for (const x of [-48, -29, -10, 10, 29, 48]) line(2.5, '#cdb99a', 256 + x, 360, 256 + x, 376, 256 + x, 392); g.restore();
@@ -69,7 +81,7 @@ function face(mood, look, size) {
 
 // look: { skin, fur, cloth, metal, brow, eyes }. Build with part(), then call fuse() once.
 export function makeFigure(look) {
-  learn(look); let slot = ''; const tag = s => { slot = s; }; // tag: the armour slot whose piece replaces the parts built from here on, '' for parts that always show
+  learn(look); let slot = ''; const tag = s => { slot = s; }; // tag: the armour slot whose piece replaces the parts built from here on, 'over' for what shows only with a worn top, '' for parts that always show
   const root = new THREE.Group(), grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
   const part = (p, g, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
     const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; m.add(new THREE.Mesh(g, ink)); m.userData.slot = slot; p.add(m); return m;
@@ -82,15 +94,18 @@ export function makeFigure(look) {
   const front = skull.toNonIndexed(), keep = { position: [], normal: [], uv: [] };
   for (let i = 0; i < front.attributes.position.count; i += 3) { const p = front.attributes.position, n = front.attributes.normal; if (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) < .12) continue; for (let j = i; j < i + 3; j++) { const x = p.getX(j), y = p.getY(j); keep.position.push(x * 1.006, y * 1.006, p.getZ(j) * 1.008); keep.normal.push(n.getX(j), n.getY(j), n.getZ(j)); keep.uv.push(x / .36 + .5, y / .4 + .5); } }
   const mask = new THREE.BufferGeometry(); for (const k in keep) mask.setAttribute(k, new THREE.Float32BufferAttribute(keep[k], k === 'uv' ? 2 : 3));
-  const moods = Object.fromEntries(list.map(m => [m, face(m, look, size)])), skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
+  const moods = Object.fromEntries(list.map(m => [m, face(m, look, size)])); let now = list[0]; const skin = new THREE.MeshStandardMaterial({ map: moods.calm, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2 });
   const faceMesh = new THREE.Mesh(mask, skin); faceMesh.position.y = .2; faceMesh.receiveShadow = true; head.add(faceMesh);
-  return m => { if (moods[m] && skin.map !== moods[m]) skin.map = moods[m]; };
+  const mood = m => { if (moods[m]) { now = m; if (skin.map !== moods[m]) skin.map = moods[m]; } };
+  mood.paint = more => { for (const m of list) { const old = moods[m]; moods[m] = face(m, { ...look, ...more }, size); old.dispose(); } skin.map = moods[now]; }; // another face on the same head
+  mood.sample = more => { const o = faceMesh.clone(); o.material = skin.clone(); o.material.map = face('calm', { ...look, ...more }, 256); return o; }; // one to take a picture of
+  return mood;
   };
   function fuse() {
   // pieces that move together and share a material become one mesh, which phones draw far faster
   const groups = [], still = []; root.traverse(o => { if (o.isGroup) (o.userData.still ? still : groups).push(o); });
   for (const o of still) { o.updateMatrix(); for (const m of [...o.children]) if (m.userData.slot !== undefined && m.children[0]?.material === ink) { m.updateMatrix(); m.userData.baked = m.matrix.clone().premultiply(o.matrix); o.parent.add(m); } } // a group that never turns on its own joins its parent
-  for (const o of groups) for (const slot of ['', 'helmet', 'gloves', 'top', 'bottom', 'shoes']) {
+  for (const o of groups) for (const slot of ['', 'helmet', 'gloves', 'top', 'bottom', 'shoes', 'over']) {
     const by = new Map(); for (const m of o.children) if (m.isMesh && m.userData.slot === slot && m.children[0]?.material === ink) { if (!by.has(m.material)) by.set(m.material, []); by.get(m.material).push(m); }
     const lined = [];
     for (const [material, list] of by) {

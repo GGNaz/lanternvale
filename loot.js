@@ -21,7 +21,7 @@ export const WEAR = ['helmet', 'gloves', 'top', 'bottom', 'shoes'];
 const GUARD = { helmet: [1, 2, 3, 5, 6, 9], gloves: [1, 2, 3, 4, 5, 7], top: [2, 4, 6, 8, 11, 14], bottom: [1, 2, 4, 5, 7, 10], shoes: [1, 2, 3, 4, 5, 7] }, WORTH = { helmet: 1, gloves: .8, top: 1.4, bottom: 1.1, shoes: .8 };
 WEAR.forEach(slot => ['Worn', 'Forest', 'Moonlit', 'Starfall', 'Sunforged', 'Bakunawa'].forEach((name, tier) => { ITEMS[slot + tier] = { name, slot, tier, guard: GUARD[slot][tier] / 100, price: Math.round([50, 300, 900, 2200, 2400, 7000][tier] * WORTH[slot] / 10) * 10, shop: tier < 4 }; }));
 for (const o of Object.values(ITEMS)) Object.assign(o, { rarity: RARITY[o.tier].name, color: RARITY[o.tier].color });
-export const starter = () => ({ bag: [], worn: { weapon: 'bamboo', ...Object.fromEntries(WEAR.map(slot => [slot, slot + 0])) } }); // what a new character has on: the whole Common set
+export const starter = () => ({ bag: [], worn: { weapon: 'bamboo', ...Object.fromEntries(WEAR.filter(slot => slot !== 'helmet').map(slot => [slot, slot + 0])) } }); // what a new character has on: the Common set, without the helmet so the face and hair show
 export const SLOTS = 10, STOCK = Object.keys(ITEMS).filter(id => ITEMS[id].shop), PRIZES = Object.keys(ITEMS).filter(id => ITEMS[id].tier);
 const BETA = 1.2; // beta test: every weapon chance below is multiplied by this; set it to 1 for the real game
 // how often each boss drops an epic, a legendary and a mythical weapon

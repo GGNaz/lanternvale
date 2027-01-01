@@ -32,6 +32,7 @@ Bright red names and crowns belong to monsters. Yellow is for buttons and reward
 - Same proportions for everyone: about 1.8 m tall, hips at 0.88 m, head slightly large (about 0.35 m wide), big readable eyes, sturdy hands and boots.
 - Joints: hips, chest, head, and two for each arm and leg. `pose()` in `game.js` moves them all, so a new figure walks without extra work.
 - Villagers come from the wardrobe in `folk.js`: hair, hat and clothes are mixed by name. Add new clothes there so everyone can wear them.
+- Faces, hairstyles and skin colors that players choose are in `looks.js`, always six of each. A hairstyle is a list of locks around the head; those that would come through a hat are found by `fits()`. New skin colors go in `SKINS`, never straight into a model.
 - Each playable class needs its own outline from behind: broad shoulder plates, long hair with a quiver and bow, or a tall hat.
 
 ## Weapons
@@ -44,7 +45,7 @@ Bright red names and crowns belong to monsters. Yellow is for buttons and reward
 
 - One function for each slot in `armor.js`, with the differences between characters and rarities inside. Colors come from `STYLE`, body measures from `BODY`.
 - Shapes are built around the joints (`at(HEAD)`, `at(FORE + i)`) and become one skinned mesh: at most 9,000 triangles a piece and five draws for a whole suit.
-- Body parts that a piece replaces are marked with `tag('helmet')` and so on where the body is built. Skin, faces and long hair are never marked.
+- Body parts that a piece replaces are marked with `tag('helmet')` and so on where the body is built. Skin and faces are never marked; `cover()` in `hero.js` decides what a helmet does to the hair.
 
 ## Monsters
 

@@ -36,7 +36,7 @@ iPhone browsers do not allow full screen for games. Open the game in Safari, tap
 
 ## Characters
 
-Choose a character, type a name and create it. Your browser keeps one character of each kind, with its own level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** (under the gear) takes you back to this screen; everything is saved first, except loot still on the ground.
+Choose a character, then a face, a hairstyle and a skin color (six of each), type a name and create it. You can change these later on the same screen. Your browser keeps one character of each kind, with its own looks, level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** (under the gear) takes you back to this screen; everything is saved first, except loot still on the ground.
 
 | | Swordsman | Archer | Wizard |
 |---|---|---|---|
@@ -85,7 +85,7 @@ Every power shows on the ground before it lands. Its name, and what to do about 
 
 Money is in pesos (₱). Every monster drops coins, and higher levels drop more: about ₱6 at level 1, ₱26 at level 10 and ₱48 at level 20. Walk near the coins to collect them. Any monster may also drop a weapon made for the character you are playing: normal monsters Uncommon or Rare, bosses Epic, Legendary or Mythical. Armor drops in the same way, with its own roll of the dice and the same chances. A boss that drops neither leaves a pile of pesos worth ten times as much as a normal monster's.
 
-A new character starts with the Common (Worn) weapon in hand and the full Common armor set on.
+A new character starts with the Common (Worn) weapon in hand and the Common armor set on, without the helmet, so the face and hair you chose can be seen. Where no armor is worn, a striped shirt, shorts and slip-ons show. A closed helmet hides the hair; the archer's crowns and the wizard's hats leave most of it visible.
 
 Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and take no slot. When the bag is full you cannot pick up more until you sell or throw something away. The **Equipment** column on its left shows your weapon and the five pieces of armor you wear: helmet, gloves, top, bottom and shoes. What you use takes no bag slot. Something stronger than what you use is put on at once.
 
@@ -201,7 +201,9 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `cull.js`: cuts the land and the buildings into pieces, so only those in view are drawn
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
-- `swordsman.js`: the swordsman, a sturdy warrior in bronze and leather
+- `looks.js`: the six faces, hairstyles and skin colors, the shirt and shorts, and the faded figures on the creation screen
+- `customize.js`: the rows of the creation screen
+- `swordsman.js`: the body of the swordsman
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys and bosses
 - `flourish.js`: the richer skill effects, used on High graphics only
 - `archer.js`: the archer, a young woman of the forest

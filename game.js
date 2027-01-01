@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
+import { FRESH, lookFrom, makeGhost } from './looks.js';
+import { makeCustomizer } from './customize.js';
 import { makePerson } from './folk.js';
 import { LAIR, GROVE, HOLLOW, DEEP, buildLair, level as levelled, lift as dais } from './lair.js';
 import { buildGrove, STANDS } from './grove.js';
@@ -800,9 +802,11 @@ const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
 function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; setPower(); }
 const defense = () => WEAR.reduce((sum, s) => sum + (ITEMS[fight.worn[s]]?.guard ?? 0), 0);
 const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.worn.weapon]?.bonus ?? 0)) * (1 + buff('power')), buff('crit'));
+// on the creation screen a new character wears a shirt and shorts, and nobody a helmet, so the face and hair show
+const dressUp = () => hero.dress(playing ? fight.worn : saves[kind]?.name ? { ...fight.worn, helmet: '' } : {});
 // the weapon in hand and the bag button
 function showLoot() {
-  const w = ITEMS[fight.worn.weapon]; hero.wear(w?.tier); hero.dress(fight.worn); setPower(); bag.draw();
+  const w = ITEMS[fight.worn.weapon]; hero.wear(w?.tier); dressUp(); setPower(); bag.draw();
 }
 function gainExp(n) {
   fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
@@ -810,8 +814,8 @@ function gainExp(n) {
   showExp(); save();
 }
 // one saved character of each kind, kept in this browser
-let heroName = '', saves = {};
-const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], worn: { ...fight.worn }, pets: [...fight.pets], pet: fight.pet, quests: { ...fight.quests, done: [...fight.quests.done] } }; keep(); };
+let heroName = '', saves = {}; const drafts = {}, lookOf = k => saves[k]?.look ?? (drafts[k] ??= { ...FRESH[k] }); // drafts: looks chosen for characters that do not exist yet
+const save = () => { saves[kind] = { name: heroName, look: lookOf(kind), level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], worn: { ...fight.worn }, pets: [...fight.pets], pet: fight.pet, quests: { ...fight.quests, done: [...fight.quests.done] } }; keep(); };
 const OLD = ['mosscap', 'wailing', 'tidebreaker', 'stormhoof'];
 const packed = s => { // before the weapon slot, the weapon in hand lay in the bag at number `held`; before the bag, a save only held the number of its one weapon
   const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : [], worn = Object.fromEntries(['weapon', ...WEAR].filter(slot => Object.hasOwn(ITEMS, s.worn?.[slot]) && placeOf(s.worn[slot]) === slot).map(slot => [slot, s.worn[slot]]));
@@ -821,7 +825,7 @@ const packed = s => { // before the weapon slot, the weapon in hand lay in the b
 const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
 try {
   const all = JSON.parse(localStorage.getItem('lanternvale-heroes')) || {}, old = JSON.parse(localStorage.getItem('lanternvale-hero')); if (old && !all.sword) all.sword = { ...old, name: '' }; // progress from before characters had names
-  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s), ...petsFrom(s), quests: questsFrom(s) }; }
+  for (const k in CLASSES) { const s = all[k]; if (s?.level >= 1 && s.exp >= 0) saves[k] = { name: String(s.name || '').slice(0, 14), look: lookFrom(s.look, k), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s), ...petsFrom(s), quests: questsFrom(s) }; }
   if (saves[all.last]) saves.last = all.last;
 } catch {}
 showExp(); showHealth();
@@ -974,9 +978,20 @@ $('gear').addEventListener('click', e => { if (e.detail) e.currentTarget.blur();
 addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear')) settings(false); }, true);
 addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
+const customizer = makeCustomizer({ $, renderer, sky: () => scene.environment, onPick(l) { hero.look(l); if (saves[kind]) { saves[kind].look = l; keep(); } else drafts[kind] = l; } });
+// the other two characters stand faded behind the chosen one. They are made one at a time, once the screen is quiet, and not at all on Low
+let ghosts = [], ghostTimer; const clearGhosts = () => { clearTimeout(ghostTimer); for (const g of ghosts) g.free(); ghosts = []; };
+function haunt() {
+  clearGhosts(); if (playing || level === 'low') return; const todo = Object.keys(CLASSES).filter(k => k !== kind).map((k, i) => [k, i ? 1 : -1]);
+  const next = () => {
+    if (playing || level === 'low') return; if (customizer.busy) { ghostTimer = setTimeout(next, 200); return; } const [k, side] = todo.shift(), h = heroes[k] ??= makeHero(scene, k, armory); h.root.visible = true; h.look(lookOf(k)); h.dress({}); h.wear(0); for (let i = 0; i < 20; i++) { h.rest(); pose(h, 0, 0, false, false, 0, .05); h.act(null, null, false, 0, .05); } h.rest();
+    const g = makeGhost(h.root); h.root.visible = false; const s = aside(), off = (s / 4.4 + side * .27) * 5.9 - s, x = shown.p.x + Math.cos(.42) * off + Math.sin(.42) * 1.5, z = shown.p.z + Math.sin(.42) * off - Math.cos(.42) * 1.5; g.root.position.set(x, ground(x, z), z); g.root.rotation.y = -.42 - Math.atan(s / 4.4) * .7; scene.add(g.root); ghosts.push(g); if (todo.length) ghostTimer = setTimeout(next, 250);
+  };
+  ghostTimer = setTimeout(next, 700);
+}
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
-  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter();
+  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter(); hero.look(lookOf(k)); customizer.show(k, hero, lookOf(k)); haunt();
   Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', quests: questsFrom(s), t: -1, cast: null, mana: 100 }); quests.reset(); marks.clear(); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.quest = ''; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
@@ -988,11 +1003,11 @@ function showSaved(asking = false) {
   const s = saves[kind], known = !!s?.name; nameBox.hidden = known; $('saved').hidden = $('erase').hidden = !known; $('make').classList.toggle('asking', asking); if (known) nameBox.removeAttribute('aria-invalid');
   if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, pesos, weapons and pets will be lost.` : `${s.name} · Level ${s.level} · ₱${s.gold.toLocaleString('en-US')}`;
   $('erase').textContent = asking ? 'Yes, delete' : 'Delete'; $('play').textContent = asking ? 'Keep' : known ? 'Continue' : 'Create';
-  picks.forEach(p => { const o = saves[p.value], el = p.parentNode.querySelector('span'); el.dataset.about ??= el.textContent; el.textContent = o?.name ? `${o.name}, level ${o.level}` : el.dataset.about; });
+  picks.forEach(p => { const o = saves[p.value]; p.parentNode.querySelector('span').textContent = o?.name ? `${o.name}, Lv ${o.level}` : ''; });
 }
 $('erase').addEventListener('click', () => {
   if (!$('make').classList.contains('asking')) { showSaved(true); $('play').focus(); return; }
-  const name = saves[kind].name; delete saves[kind]; if (saves.last === kind) delete saves.last; keep(); try { localStorage.removeItem('lanternvale-hero'); } catch {} // the oldest kind of save would bring the swordsman back
+  const name = saves[kind].name; delete saves[kind]; delete drafts[kind]; if (saves.last === kind) delete saves.last; keep(); try { localStorage.removeItem('lanternvale-hero'); } catch {} // the oldest kind of save would bring the swordsman back
   nameBox.dataset.typed = ''; choose(kind); $('hint').textContent = `${name} was deleted.`; if (!touch) nameBox.focus();
 });
 picks.forEach(p => p.addEventListener('change', () => choose(p.value)));
@@ -1009,7 +1024,7 @@ const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound,
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; nameBox.dataset.typed = ''; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+function play() { playing = true; clearGhosts(); dressUp(); $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
   if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; fight.woes = {}; monsters.calm(); $('place').classList.remove('on');
@@ -1065,7 +1080,7 @@ function show(dt, k) {
   between(me, k, shown.p); let turn = me.face - me.was; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); shown.face = me.face - turn * (1 - k);
   const pace = clamp(me.speed / 10.5, 0, 1), stride = Math.floor(me.phase / Math.PI); me.phase += me.speed * dt * mix(2.5, 1.35, pace);
   if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : there || pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
-  hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.1; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
+  hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.42 - Math.atan(aside() / 4.4) * .7; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
   hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
   ride.display(k, time.value); if (ride.riding) { ride.sit(hero); hero.seated = true; } else if (hero.seated) { hero.seated = false; hero.root.scale.setScalar(1); }
   if (Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 60) driver.express(dt); driver.root.visible = Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 90;
@@ -1080,10 +1095,11 @@ function focus(b, dt) {
   cam.yaw += clamp(over * damp(5, dt), -3.2 * dt, 3.2 * dt) * smooth(.8, 3.5, Math.hypot(dx, dz));
 }
 const eye = new THREE.Vector3(), aim = new THREE.Vector3(); let aimY = null;
+const aside = () => clamp($('title').offsetWidth / 2 / (H * .218), 1.5, 4); // how far right of the middle the hero stands on the creation screen
 function placeCamera(dt, t) {
   aimY = aimY === null ? shown.p.y : mix(aimY, shown.p.y, damp(12, dt));
   const yaw = playing ? cam.yaw : -.42 + (calm ? 0 : Math.sin(t * .12) * .12), pitch = playing ? cam.pitch : .1, want = playing ? cam.dist : 4.4;
-  aim.set(shown.p.x, aimY + 1.45, shown.p.z); if (!playing) { const side = clamp($('title').offsetWidth / 2 / (H * .218), 1.5, 4); aim.x -= Math.cos(yaw) * side; aim.z += Math.sin(yaw) * side; } // stands midway between the cards and the edge
+  aim.set(shown.p.x, aimY + 1.45, shown.p.z); if (!playing) { const side = aside(); aim.x -= Math.cos(yaw) * side; aim.z += Math.sin(yaw) * side; } // stands midway between the cards and the edge
   const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp; let d = want;
   for (let s = .8; s <= want; s += .3) { const x = aim.x + dx * s, y = aim.y + dy * s, z = aim.z + dz * s; if (world.inside(x, z, y)) { d = Math.max(.9, s - .4); break; } }
   cam.now = d < cam.now ? mix(cam.now, d, damp(22, dt)) : mix(cam.now, d, damp(5, dt));
@@ -1152,7 +1168,7 @@ function frame(ms) {
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
   const k = clock(paused() ? 0 : real); if (inDesert(me.p.x) !== there) { setMap(inDesert(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
-  bag.paint();
+  bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
   breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
@@ -1172,10 +1188,10 @@ globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; if (inDesert(me.p.x)) ride.waitInDesert(); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
-  hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); hero.dress(fight.worn); // so the first glowing weapon or armour does not make a phone stutter
+  hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); // so the first glowing weapon or armour does not make a phone stutter
   window.lanternReady = true; $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { lair, grove, hollow, deep, gloom: (x, z) => gloom(x, z, LAIR), quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, lookOf, get ghosts() { return ghosts.length; }, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

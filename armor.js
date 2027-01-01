@@ -12,7 +12,7 @@ const PI = Math.PI, GOLD = '#ffc53d', METAL = KIND.metal;
 // joints, in the order hero.js hands them over; the left one of each pair comes first
 const HIPS = 0, CHEST = 1, HEAD = 2, ARM = 3, FORE = 5, HAND = 7, THIGH = 9, SHIN = 11, FRONT = 13, BACK = 14;
 // the measures of each body, taken from the files that build them
-const BODY = {
+export const BODY = {
   sword: { bust: [[.132, .02], [.138, .1], [.172, .24], [.196, .35], [.18, .43], [.11, .49]], wx: 1.36, wz: .94, arm: .292, armY: .392, up: .069, fore: .066, wrist: .048, hand: [.031, .046, .044], handY: -.29, leg: .112, thigh: .108, shin: .082, ankle: .064, foot: [.074, .066, .125, -.395, .035], skirt: [.186, 1.2, 1], hip: [1.2, .92, .168] },
   archer: { bust: [[.128, .02], [.114, .1], [.136, .2], [.158, .29], [.155, .36], [.136, .425], [.074, .485]], wx: 1.12, wz: .96, arm: .2, armY: .405, up: .046, fore: .047, wrist: .034, hand: [.024, .038, .034], handY: -.28, leg: .086, thigh: .09, shin: .07, ankle: .047, foot: [.052, .05, .105, -.408, .035], skirt: [.172, 1.08, .98], hip: [1.08, .9, .16] },
   wizard: { bust: [[.135, .02], [.132, .1], [.162, .24], [.186, .35], [.165, .43], [.1, .478]], wx: 1.12, wz: .78, arm: .232, armY: .405, up: .058, fore: .05, wrist: .036, hand: [.026, .042, .038], handY: -.29, leg: .088, thigh: .092, shin: .078, ankle: .054, foot: [.062, .062, .138, -.395, .05], skirt: [.16, 1.04, .9], hip: [1.06, .86, .156] },
@@ -200,14 +200,14 @@ export function makeTailor({ Batch, solid, bright, light, rich, sky }) {
   const piece = (kind, id, spread) => cut[kind + id + !!spread] ??= (() => { const d = desk(Batch, spread); PIECES[ITEMS[id].slot](kind, ITEMS[id].tier, d); return d.done(); })();
   // a suit on a hero. joints: see the list at the top
   function fit(kind, root, joints) {
-    const hidden = Object.fromEntries(WEAR.map(s => [s, []])); root.traverse(o => { if (o.userData.slot) hidden[o.userData.slot].push(o); });
+    const hidden = Object.fromEntries(WEAR.map(s => [s, []])), over = []; root.traverse(o => { if (o.userData.slot) (hidden[o.userData.slot] ?? over).push(o); }); // over: what only goes with a worn top
     const bones = new THREE.Skeleton(joints, joints.map(() => new THREE.Matrix4())), mesh = (mat, shadow) => { const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = shadow; m.visible = false; m.userData.suit = true; root.add(m); m.bind(bones, new THREE.Matrix4()); return m; };
     const body = mesh(solid, true), line = mesh(ink, false), glow = mesh(bright, false), halo = new THREE.Sprite(), sparks = new THREE.Points(new THREE.BufferGeometry(), light[4].spark); halo.visible = sparks.visible = false; halo.position.y = .3; const away = new THREE.Vector3(), here = new THREE.Vector3(); halo.onBeforeRender = (r, s, camera) => { here.setFromMatrixPosition(halo.matrixWorld); away.copy(here).sub(camera.position).setLength(.55); halo.matrixWorld.setPosition(here.add(away)); };
-    /* the glow above stays behind the body, from wherever it is seen */ halo.scale.setScalar(1.15); joints[CHEST].add(halo); joints[HIPS].add(sparks); sparks.renderOrder = halo.renderOrder = 2; let now = ''; sparks.frustumCulled = false;
+    /* the glow above stays behind the body, from wherever it is seen */ halo.scale.setScalar(1.15); joints[CHEST].add(halo); joints[HIPS].add(sparks); sparks.renderOrder = halo.renderOrder = 2; let now = null; sparks.frustumCulled = false;
     { const p = [], q = []; for (let i = 0; i < 16; i++) { const a = i * 2.4; p.push(Math.sin(a) * .36, -.75 + i * .1, Math.cos(a) * .32); q.push((i * .618) % 1); } sparks.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sparks.geometry.setAttribute('seed', new THREE.Float32BufferAttribute(q, 1)); }
     sparks.onBeforeRender = () => { sparks.geometry.setDrawRange(0, rich() ? 16 : 0); };
     return { dress(worn = {}) {
-      const ids = WEAR.map(s => worn[s]).filter(Boolean), key = ids.join(); if (key === now) return; now = key; for (const s of WEAR) for (const o of hidden[s]) o.visible = !worn[s];
+      const ids = WEAR.map(s => worn[s]).filter(Boolean), key = ids.join(); if (key === now) return; now = key; for (const s of WEAR) for (const o of hidden[s]) o.visible = !worn[s]; for (const o of over) o.visible = !!worn.top;
       const parts = ids.map(id => piece(kind, id)), join = n => { const l = parts.map(p => p[n]).filter(Boolean); return l.length ? merge(l) : null; }, a = join(0), b = join(1); body.geometry.dispose(); glow.geometry.dispose(); body.visible = line.visible = !!a; glow.visible = !!b; if (a) body.geometry = line.geometry = a; if (b) glow.geometry = b;
       const best = Math.max(-1, ...ids.map(id => ITEMS[id].tier)), fine = ids.filter(id => ITEMS[id].tier > 2).length; halo.visible = fine > 0; if (fine) { halo.material = light[best].halo; halo.scale.setScalar(.75 + fine * .09); } sparks.visible = best > 3; if (best > 3) sparks.material = light[best].spark;
     } };
