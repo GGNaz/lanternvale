@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { KIND } from './paint.js';
 import { ink } from './figure.js';
+import { Rig } from './rig.js';
 import { pen } from './arms.js';
 import { snapshots } from './portraits.js';
 import { ITEMS, WEAR } from './loot.js';
@@ -201,7 +202,7 @@ export function makeTailor({ Batch, solid, bright, light, rich, sky }) {
   // a suit on a hero. joints: see the list at the top
   function fit(kind, root, joints) {
     const hidden = Object.fromEntries(WEAR.map(s => [s, []])), over = []; root.traverse(o => { if (o.userData.slot) (hidden[o.userData.slot] ?? over).push(o); }); // over: what only goes with a worn top
-    const bones = new THREE.Skeleton(joints, joints.map(() => new THREE.Matrix4())), mesh = (mat, shadow) => { const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = shadow; m.visible = false; m.userData.suit = true; root.add(m); m.bind(bones, new THREE.Matrix4()); return m; };
+    const bones = new Rig(joints), mesh = (mat, shadow) => { const m = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = shadow; m.visible = false; m.userData.suit = true; root.add(m); m.bind(bones, new THREE.Matrix4()); return m; };
     const body = mesh(solid, true), line = mesh(ink, false), glow = mesh(bright, false), halo = new THREE.Sprite(), sparks = new THREE.Points(new THREE.BufferGeometry(), light[4].spark); halo.visible = sparks.visible = false; halo.position.y = .3; const away = new THREE.Vector3(), here = new THREE.Vector3(); halo.onBeforeRender = (r, s, camera) => { here.setFromMatrixPosition(halo.matrixWorld); away.copy(here).sub(camera.position).setLength(.55); halo.matrixWorld.setPosition(here.add(away)); };
     /* the glow above stays behind the body, from wherever it is seen */ halo.scale.setScalar(1.15); joints[CHEST].add(halo); joints[HIPS].add(sparks); sparks.renderOrder = halo.renderOrder = 2; let now = null; sparks.frustumCulled = false;
     { const p = [], q = []; for (let i = 0; i < 16; i++) { const a = i * 2.4; p.push(Math.sin(a) * .36, -.75 + i * .1, Math.cos(a) * .32); q.push((i * .618) % 1); } sparks.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); sparks.geometry.setAttribute('seed', new THREE.Float32BufferAttribute(q, 1)); }

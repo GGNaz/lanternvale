@@ -77,4 +77,5 @@ Triangles, counted on the detailed model:
 - Every plant type over 200 triangles has a distant model.
 - No image files in the world: textures share one set of painted layers, so a new material costs no download. Only the loading screen uses pictures (`loading/`): one painted scene and the logo, which the login page uses too. Keep them under 300 KB together.
 - Large still models are cut into 40 m pieces, loaded, unloaded and thinned out far away by themselves (`cull.js`), as long as they are built with `Batch`, use `painted()` and sit directly in the scene. What each graphics level draws is set in `LEVELS` in `game.js`.
+- Build figures with `part()` and monsters from named parts as before; `rig.js` joins them. A figure can have at most 32 turning groups, and every corner follows one of them.
 - Check new work on **Low**, **Medium** and **High**, and on a phone-sized screen.

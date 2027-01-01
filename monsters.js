@@ -6,6 +6,7 @@ import { DESERT } from './desert.js';
 import { landOf } from './lands.js';
 import { CANOPY, PALACE, PERCH, TUNDRA } from './tundra.js';
 import { kapreParts, pugotParts } from './winter.js';
+import { rigMonster, rigParts } from './rig.js';
 
 const FOLK = { speed: 3.3, sight: 9, reach: 1.7, core: '#c9f27a' }, KINDS = [
   { ...FOLK, look: 'brown', body: '#a9683a', cloth: '#7d4a3c', size: .95, hp: 30 },
@@ -402,16 +403,17 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
   const all = [];
   const forms = {}, form = (type, boss, kind, B = Batch) => forms[type + boss + (kind.look || '') + (B === LiteBatch)] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, tiyanak: tiyanakParts, tikbalang: tikbalangParts, shokoy: shokoyParts, kapre: kapreParts, pugot: pugotParts }[type](B, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
+  const wholes = {}, whole = (type, boss, kind, B = Batch) => wholes[type + boss + (kind.look || '') + (B === LiteBatch)] ??= (f => rigParts(f, Object.keys(form(type, boss, kind))))(form(type, boss, kind, B)); // all parts in one mesh
   // where a monster's feet are: on the ground, or hanging in the water for one that swims
   const stand = (kind, x, z) => kind.sink ? Math.max(ground(x, z), surface(x, z) - kind.sink) : ground(x, z), ripples = new THREE.RingGeometry(.86, 1, 30).rotateX(-Math.PI / 2);
   const spawn = (type, kind, x, z, level, i, tagMat, boss = null) => {
-    const { root, body, mat, joints } = jointedBody(type, !!boss, kind), models = [Batch, LiteBatch].map(B => form(type, !!boss, kind, B)); /* seen from afar it wears the simpler model */ scene.add(root); let wake; if (kind.sink) { mat.roughness = .38; wake = [0, 1].map(() => { const m = new THREE.Mesh(ripples, new THREE.MeshBasicMaterial({ color: '#eafffb', transparent: true, depthWrite: false })); m.renderOrder = 2; root.add(m); return m; }); } const ring = boss && aura(root, boss.aura, 2.5, type === 'tiyanak');
+    const { root, body, mat, joints, whole: skin } = jointedBody(type, !!boss, kind), models = [Batch, LiteBatch].map(B => whole(type, !!boss, kind, B)); /* seen from afar it wears the simpler model */ scene.add(root); let wake; if (kind.sink) { mat.roughness = .38; wake = [0, 1].map(() => { const m = new THREE.Mesh(ripples, new THREE.MeshBasicMaterial({ color: '#eafffb', transparent: true, depthWrite: false })); m.renderOrder = 2; root.add(m); return m; }); } const ring = boss && aura(root, boss.aura, 2.5, type === 'tiyanak');
     const bar = new THREE.Group(); mesh(bar, new THREE.PlaneGeometry(1, .13), new THREE.MeshBasicMaterial({ color: '#1d2b3a' }), 0, 0, 0, 1); const fill = mesh(bar, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffc53d' }), 0, 0, .01, .94, .07); bar.visible = false; scene.add(bar);
     const tag = new THREE.Sprite(tagMat), max = Math.round(kind.hp * (1 + .35 * (level - 1))), size = kind.size * (type === 'duwende' && !boss ? 1 + .05 * (level - 1) : 1); const tall = boss ? .62 : .34; tag.scale.set(tall * tagMat.userData.wide, tall, 1); tag.visible = false; scene.add(tag);
-    all.push(world.actor({ r: .32 * size, h: kind.top ?? 1.3 * size, mass: ({ tikbalang: 160, shokoy: 65, kapre: 130, pugot: 30 }[type] ?? 40) * size ** 2, speed: 0, active: false, type, boss, x, z, y: stand(kind, x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, models, far: false, wake, ring, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 }));
+    all.push(world.actor({ r: .32 * size, h: kind.top ?? 1.3 * size, mass: ({ tikbalang: 160, shokoy: 65, kapre: 130, pugot: 30 }[type] ?? 40) * size ** 2, speed: 0, active: false, type, boss, x, z, y: stand(kind, x, z), hx: x, hz: z, vx: 0, vz: 0, vy: 0, a: i * 2, hp: max, max, level, exp: expFor(level, kind), tag, kind, root, body, mat, joints, skin, models, far: false, wake, ring, bar, fill, wait: i * .5, squash: 0, flash: 0, dead: 0, size, top: kind.top ?? 1.3 * size, state: 'idle', st: 0, phase: 0, skill: 3, turn: 0 }));
   };
   function jointedBody(type, boss, kind) {
-    const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body);
+    const root = new THREE.Group(), body = new THREE.Group(), joints = {}, mat = painted({ vertexColors: true, emissive: '#ff7a4a', emissiveIntensity: 0 }); root.add(body); const names = Object.keys(form(type, boss, kind));
     for (const [k, [g, x, y, z]] of Object.entries(form(type, boss, kind))) { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = true; if (type === 'tikbalang' && k === 'head') m.scale.setScalar(1.14); body.add(m); joints[k] = m; }
     if (joints.shinL) { joints.legL.add(joints.shinL); joints.legR.add(joints.shinR); if (boss) for (const x of [-1, 1]) mesh(joints.head, ball, new THREE.MeshBasicMaterial({ color: '#ff8a1e', transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending }), x * .088, .347, .18, .04); } // the king's burning eyes
     if (joints.staff) { joints.armR.add(joints.staff); if (boss) for (const [q, o] of [[.24, .22], [.12, .4]]) mesh(joints.staff, ball, new THREE.MeshBasicMaterial({ color: type === 'shokoy' ? '#4fc8ff' : '#8dff5a', transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), 0, type === 'shokoy' ? .95 : .72, 0, q * (type === 'shokoy' ? .5 : 1.25), q * (type === 'shokoy' ? .62 : 1.25), q * .4).renderOrder = 2; } // the elder's staff glows
@@ -419,7 +421,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     const gleam = (o, c, a, ...q) => { const m = mesh(o, ball, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: a, depthWrite: false, blending: THREE.AdditiveBlending }), ...q); m.renderOrder = 2; return m; };
     if (type === 'kapre') { const k = boss ? 1.35 : 1; for (const x of [-1, 1]) gleam(joints.head, '#4fe8ff', .5, x * .078, .118, .18, .062, .05, .035); joints.bowl = gleam(joints.head, '#9ff4ff', .55, .115, .035 * k, .4 * k, .055 * k); } // eyes of cold fire, and the bowl of the pipe
     if (type === 'pugot') { mat.transparent = true; joints.mist = [gleam(body, '#6fe9ff', .5, 0, 1.3, 0, .1, .13, .1), gleam(body, '#a8f6ff', .32, 0, 1.38, -.01, .065, .2, .065), gleam(body, '#5fe0ff', .4, 0, 1, .12, .12, .13, .08)]; }
-    return { root, body, mat, joints };
+    return { root, body, mat, joints, whole: rigMonster(body, joints, names, whole(type, boss, kind), mat), names };
   }
   // every boss stands in a turning ring of light with embers rising round it
   const auraTime = { value: 0 }, seeds = new Float32Array(34 * 3).map(() => Math.random()), emberGeo = new THREE.BufferGeometry(); emberGeo.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
@@ -584,11 +586,11 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
       if (!s.active || s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
       between(s, k, at); if (s.wake) { const deep = surface(at.x, at.z) - at.y; s.wake.forEach((m, i) => { const u = (now * (.45 + s.speed * .12) + i * .5 + s.hx) % 1; m.position.y = deep + .05; m.scale.setScalar(s.size * (.3 + u * .55)); m.material.opacity = (1 - u) * .5; }); at.y += Math.sin(now * 1.8 + s.hx) * .05; }
       s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly || s.up > 0, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
-      const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; for (const n in s.models[0]) { s.joints[n].geometry = s.models[+far][n][0]; s.joints[n].castShadow = !far; } }
+      const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; s.skin.geometry = s.models[+far]; s.skin.castShadow = !far; }
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
       const wob = icy ? 0 : leap ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin((now + s.hx) * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));
       let turn = s.a - s.root.rotation.y; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); s.root.rotation.y += turn * (1 - Math.exp(-9 * dt)); s.root.position.set(at.x, at.y, at.z); if (s.ring) s.ring.position.y = surface(at.x, at.z) - at.y + .13; s.mat.emissiveIntensity = s.flash * .55 + (s.boss && s.hp < s.max / 2 ? .07 : 0);
-      if (s.type === 'pugot') { const f = s.boss ? s.veil || s.gone ? .12 : 1 : s.fade ?? 0, o = s.mat.opacity = s.boss ? s.mat.opacity + (f * .94 - s.mat.opacity) * (1 - Math.exp(-9 * dt)) : .94 * f; s.root.visible = o > .02; s.joints.mist.forEach((m, i) => { m.material.opacity = [.5, .32, .4][i] * Math.max(.12, o); }); for (const n in s.models[0]) s.joints[n].castShadow = o > .5; }
+      if (s.type === 'pugot') { const f = s.boss ? s.veil || s.gone ? .12 : 1 : s.fade ?? 0, o = s.mat.opacity = s.boss ? s.mat.opacity + (f * .94 - s.mat.opacity) * (1 - Math.exp(-9 * dt)) : .94 * f; s.root.visible = o > .02; s.joints.mist.forEach((m, i) => { m.material.opacity = [.5, .32, .4][i] * Math.max(.12, o); }); s.skin.castShadow = o > .5; }
       s.tag.visible = s !== foe && !(s.fade < .5) && d < (s.boss ? 45 : 24) && camera.position.distanceTo(s.root.position) > 3.5; s.tag.position.set(at.x, at.y + s.top + .4, at.z);
       s.bar.visible = s.hp < s.max && !s.boss; if (s.bar.visible) { s.bar.position.set(at.x, at.y + s.top + .12, at.z); s.bar.quaternion.copy(camera.quaternion); const f = Math.max(0, s.hp / s.max); s.fill.scale.x = .94 * f; s.fill.position.x = -.47 * (1 - f); }
     }

@@ -1241,7 +1241,7 @@ globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; ride.waitAt(landOf(me.p.x)); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
-  hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); // so the first glowing weapon or armour does not make a phone stutter
+  hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); renderer.compile(scene, camera); // everything is prepared now, so the first skill, drop or piece of armour does not make a phone stop for a moment
   window.lanternReady = true; account.begin(); $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;

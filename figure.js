@@ -115,6 +115,7 @@ export function makeFigure(look) {
     }
     if (lined.length) { const line = new THREE.Mesh(join(lined), ink); line.userData.slot = slot; o.add(line); }
   }
+  return groups.filter(o => o.children.some(m => m.isMesh)); // the joints that carry something
   }
   return { root, tag, grp, part, turned, lock, join, ring, soft, S, wearFace, hips, chest, fuse };
 }

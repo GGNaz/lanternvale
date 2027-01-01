@@ -120,27 +120,28 @@ const ONE_SIDED = 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 no
 
 /* mode: 'batch' reads its surface from the geometry, 'part' is one surface using the shape's own uv */
 export function painted(o = {}, { mode = 'batch', kind = 0, wind = null, strength = 1, shine = .75 } = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, ...o });
-  made.push(m); const light = () => plain > (mode === 'batch' ? 0 : 1); m.customProgramCacheKey = () => 'painted' + mode + !!wind + shine + light();
+  // mode: 'batch' for shapes built with Batch, 'part' for one part of a figure in one colour, 'rig' and 'crowd' for a whole figure in one mesh (rig.js)
+  const m = new THREE.MeshStandardMaterial({ roughness: .85, metalness: 0, ...o }), rig = mode === 'rig' || mode === 'crowd', K = rig ? 'vLook.x' : 'strength'; if (mode === 'part') m.userData.figure = [kind, strength, m.roughness];
+  made.push(m); const light = () => plain > (mode === 'batch' || mode === 'crowd' ? 0 : 1); m.customProgramCacheKey = () => 'painted' + mode + !!wind + shine + light();
   m.onBeforeCompile = s => {
     const lite = light(); if (lite) { s.uniforms.skyUp = ambient.up; s.uniforms.skyDown = ambient.down; }
     Object.assign(s.uniforms, { art: { value: art }, partKind: { value: kind }, strength: { value: strength } }); if (wind) s.uniforms.time = wind;
-    s.vertexShader = (mode === 'batch' ? 'attribute vec3 skin;attribute vec2 edge;' : 'uniform float partKind;') + 'varying vec3 vSkin;varying vec2 vEdge;' + (wind ? 'uniform float time;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      ${mode === 'batch' ? 'vSkin=skin;vEdge=edge;' : 'vSkin=vec3(uv*vec2(1.4,.9),partKind);vEdge=vec2(0.);'}
+    s.vertexShader = (mode === 'batch' ? 'attribute vec3 skin;attribute vec2 edge;' : rig ? 'attribute vec3 part;varying vec2 vLook;' : 'uniform float partKind;') + 'varying vec3 vSkin;varying vec2 vEdge;' + (wind ? 'uniform float time;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      ${mode === 'batch' ? 'vSkin=skin;vEdge=edge;' : rig ? 'vSkin=vec3(uv*vec2(1.4,.9),part.x);vEdge=vec2(0.);vLook=part.yz;' : 'vSkin=vec3(uv*vec2(1.4,.9),partKind);vEdge=vec2(0.);'}
       ${wind ? `#ifdef USE_INSTANCING
       transformed.xz+=vec2(sin(time*1.4+instanceMatrix[3].x+position.y),cos(time*1.1+instanceMatrix[3].z))*.012*position.y;
       #endif` : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vSkin;varying vec2 vEdge;uniform float strength;${lite ? 'uniform vec3 skyUp,skyDown;' : ''}${COMMON}
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vSkin;varying vec2 vEdge;${rig ? 'varying vec2 vLook;' : 'uniform float strength;'}${lite ? 'uniform vec3 skyUp,skyDown;' : ''}${COMMON}
       const float SIZE[12]=float[12](.45,.55,.28,.42,.42,.55,.5,.3,.3,.13,.3,.5);
-      void main() {float kd=floor(vSkin.z+.1);bool big=fract(vSkin.z+.1)>.4;vec2 uvA=(vSkin.xy+fract(vEdge*7.31)*3.)*(vEdge==vec2(0.)&&${mode === 'part'}?1.:SIZE[int(kd)])*(big?.5:1.);vec4 tx=texture(art,vec3(uvA,kd));`)
+      void main() {float kd=floor(vSkin.z+.1);bool big=fract(vSkin.z+.1)>.4;vec2 uvA=(vSkin.xy+fract(vEdge*7.31)*3.)*(vEdge==vec2(0.)&&${mode !== 'batch'}?1.:SIZE[int(kd)])*(big?.5:1.);vec4 tx=texture(art,vec3(uvA,kd));`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      diffuseColor.rgb=painted(diffuseColor.rgb,tx.r,strength*(kd<.5||kd>10.5?.55:kd==2.?.75:1.));
+      diffuseColor.rgb=painted(diffuseColor.rgb,tx.r,${K}*(kd<.5||kd>10.5?.55:kd==2.?.75:1.));
       if(vEdge.x>0.){vec2 e=vEdge-abs(vSkin.xy);float w=min(.07,min(vEdge.x,vEdge.y)*.35);float worn=1.-smoothstep(w*.25,w,min(e.x,e.y)+(tx.r-.5)*w*1.6);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.5,1.42,1.25)+.02,worn*.55*(1.-smoothstep(25.,70.,length(vViewPosition))));}`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(.5-tx.r)*.35-(kd==4.?.18:kd==1.?.08:kd>10.5?.5:0.),.2,1.);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (rig ? 'roughnessFactor=vLook.y;' : '') + 'roughnessFactor=clamp(roughnessFactor+(.5-tx.r)*.35-(kd==4.?.18:kd==1.?.08:kd>10.5?.5:0.),.2,1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(kd>10.5)metalnessFactor='+shine.toFixed(2)+';')
       .replace('#include <normal_fragment_begin>', wind ? ONE_SIDED : '#include <normal_fragment_begin>')
-      .replace('#include <normal_fragment_maps>', lite ? '' : '#include <normal_fragment_maps>\nnormal=tilted(normal,uvA,tx.gb*2.-1.,strength*(kd<.5||kd>10.5?.35:.75));')
+      .replace('#include <normal_fragment_maps>', lite ? '' : '#include <normal_fragment_maps>\nnormal=tilted(normal,uvA,tx.gb*2.-1.,' + K + '*(kd<.5||kd>10.5?.35:.75));')
       .replace('#include <lights_physical_pars_fragment>', lite ? PLAIN : SOFT).replace('#include <lights_fragment_maps>', lite ? AMBIENT : '#include <lights_fragment_maps>');
   };
   return m;
@@ -158,8 +159,11 @@ export function landscape(map, splat, sand = false) {
     Object.assign(s.uniforms, { art: { value: art }, splat: { value: splat } });
     s.vertexShader = 'varying vec3 vLand;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position;');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vLand;uniform sampler2D splat;${lite ? 'uniform vec3 skyUp,skyDown;' : ''}${COMMON}
-      void main() {vec2 xz=vLand.xz;vec4 sp=texture2D(splat,vMapUv);vec4 a=texture(art,vec3(xz*${sand || cold ? '.09,0.' : '.21,7.'})),b=texture(art,vec3(xz.yx*.053+.37,0.)),d=texture(art,vec3(xz*.19,8.)),r=texture(art,vec3(vec2(vLand.x+vLand.z*.8,vLand.y*1.3)*.045,9.)),c=texture(art,vec3(xz*.3,10.));
+      void main() {vec2 xz=vLand.xz;vec4 sp=texture2D(splat,vMapUv);vec4 a=texture(art,vec3(xz*${sand || cold ? '.09,0.' : '.21,7.'})),b=texture(art,vec3(xz.yx*.053+.37,0.));vec2 cliff=vec2(vLand.x+vLand.z*.8,vLand.y*1.3)*.045;${lite ? `
+      vec4 d=a,r=vec4(.5),c=a;vec2 gx=dFdx(xz),gy=dFdy(xz),rx=dFdx(cliff),ry=dFdy(cliff); // rock, path and cobbles are only looked up where they show
+      if(sp.g>.02)r=textureGrad(art,vec3(cliff,9.),rx,ry);` : `vec4 d=texture(art,vec3(xz*.19,8.)),r=texture(art,vec3(cliff,9.)),c=texture(art,vec3(xz*.3,10.));`}
       float way=smoothstep(.34,.62,sp.r+(a.r-.5)*.55+(b.r-.5)*.5),stone=smoothstep(.3,.7,sp.g+(r.r-.5)*.5),pave=step(.5,sp.b);
+      ${lite ? `if(way>.001)d=textureGrad(art,vec3(xz*.19,8.),gx*.19,gy*.19);${cold ? '' : 'if(pave>.5)c=textureGrad(art,vec3(xz*.3,10.),gx*.3,gy*.3);'}` : ''}
       vec4 tx=mix(mix(mix(a,r,stone),d,way),${cold ? 'a' : 'c'},pave);`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 path=mix(${sand ? 'vec3(.76,.48,.235),vec3(.60,.35,.16)' : cold ? 'vec3(.47,.38,.36),vec3(.33,.25,.24)' : 'vec3(.70,.46,.235),vec3(.53,.31,.145)'},smoothstep(.35,.65,b.r));

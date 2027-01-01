@@ -231,6 +231,7 @@ Players can go on with the same characters on every device by logging in with Go
 - `tuner.js`: watches the frame rate and softens or sharpens the 3D picture to keep it smooth
 - `tests/tuner.test.mjs`: its checks, run with `node --test tests/tuner.test.mjs`
 - `cull.js`: cuts the land and the buildings into pieces, so only those in view are drawn, leaves out detail too small to see from far away, gets the pieces ahead ready early, and takes models the player has left behind off the graphics chip
+- `rig.js`: joins all parts of a hero, villager or monster into one mesh that follows its joints, and shares equal corners
 - `blobs.js`: the soft spots under everyone that take the place of shadows on Low graphics
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move

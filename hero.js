@@ -1,6 +1,7 @@
 // The three heroes and how they move. The wizard's body is built here, the swordsman's in swordsman.js, the archer's in archer.js. Faces, hair, skin colours, shirt and shorts come from looks.js, weapons from arms.js.
 import * as THREE from 'three';
 import { makeFigure, learn, mat, ink } from './figure.js';
+import { rigFigure } from './rig.js';
 import { SKINS, FACES, HAIRS, OWN, CLOTH, ALL_HAIR, makeHair, dressPlain } from './looks.js';
 import { ITEMS } from './loot.js';
 import { SWORDSMAN, makeSwordsman } from './swordsman.js';
@@ -57,18 +58,18 @@ export function makeHero(scene, type, armory) {
     fragmentShader: `varying vec2 p;uniform float u,dir,fade;uniform vec3 c1,c2;void main(){float a=atan(p.x,p.y)*dir,r=length(p)/.86;float lead=mix(-1.9,1.7,u),t=(a-lead+1.9)/1.9;if(t<0.||t>1.)discard;
       float edge=smoothstep(.75,2.,r)*smoothstep(2.35,2.2,r);float k=t*t*smoothstep(1.,.94,t)*edge*fade;gl_FragColor=vec4(mix(c1,c2,k)*1.15,min(1.,k*1.5));}` });
   const arc = new THREE.Mesh(new THREE.RingGeometry(.7, 2.4, 48, 1).scale(.86, .86, 1), arcMat); arc.visible = false; root.add(arc);
-  dressPlain(type, kit, { A, L }); kit.fuse(); scene.add(root); const suit = armory.tailor.fit(type, root, [hips, chest, head, ...[0, 1, 2].flatMap(j => [A[0][j], A[1][j]]), ...[0, 1].flatMap(j => [L[0][j], L[1][j]]), ...skirts]);
+  dressPlain(type, kit, { A, L }); const moving = kit.fuse(); scene.add(root); const suit = armory.tailor.fit(type, root, [hips, chest, head, ...[0, 1, 2].flatMap(j => [A[0][j], A[1][j]]), ...[0, 1].flatMap(j => [L[0][j], L[1][j]]), ...skirts]);
 
   // what the player chose: { face, hair, skin }, each a number from 0 to 5
   const bare = []; root.traverse(o => { if (o.isMesh && o.material === mat(look.skin)) bare.push(o); }); const skull = head.children.filter(o => o.isMesh && (o.material === ink || bare.includes(o)));
   const own = OWN[type], brow = i => HAIRS[type][i].brow, features = (face, hair) => { const { brow: mood, mouth } = FACES[face]; return { mood, mouth, brow: brow(hair) }; }; let now = { ...own, hair: -1 }, hair = null, worn = {}, faceNow = own.face + brow(own.hair);
-  function cover() { if (!hair) return; const h = worn.helmet, shut = h && type === 'sword', low = h && (wizard || ITEMS[h].tier < 2); hair.root.visible = !shut; hair.high.visible = !low; } // a helmet hides the hair, a hat only what would come through it
+  function cover() { if (!hair) return; const h = worn.helmet, shut = h && type === 'sword', low = h && (wizard || ITEMS[h].tier < 2); hair.root.visible = !shut; hair.high.visible = !low; join(); } // a helmet hides the hair, a hat only what would come through it
   function setLook(l) {
     const painted = l.face + brow(l.hair); if (painted !== faceNow) mood.paint(features(l.face, l.hair)); faceNow = painted;
     if (l.skin !== now.skin) for (const m of bare) m.material = mat(SKINS[l.skin]);
-    if (l.hair !== now.hair) { hair?.root.removeFromParent(); hair = makeHair(type, l.hair, { mat, ink }); head.add(hair.root); } now = { ...l }; cover();
+    if (l.hair !== now.hair) { hair?.root.removeFromParent(); hair = makeHair(type, l.hair, { mat, ink }); head.add(hair.root); } now = { ...l }; cover(); join();
   }
-  setLook(own);
+  let refresh = null; const join = () => { refresh?.(); }; setLook(own); refresh = rigFigure(root, moving, ink);
   // a head to take a picture of: what is 'face' or 'hair'
   function bust(what, i) {
     const g = new THREE.Group(), line = skull.map(o => { const m = new THREE.Mesh(o.geometry, o.material === ink ? ink : mat(SKINS[own.skin])); g.add(m); return m; }), f = what === 'face' ? mood.sample(features(i, own.hair)) : null; g.add(f ?? makeHair(type, i, { mat, ink }).root);
@@ -79,7 +80,7 @@ export function makeHero(scene, type, armory) {
   // tier: how rare the weapon in hand is, 0 to 5; see arms.js
   let gear = null; const hand = blade ?? bow ?? staff;
   function wear(tier = 0) {
-    if (gear?.tier === tier) return; gear?.root.removeFromParent(); gear = armory.make(type, tier); hand.add(gear.root); const [a, b] = armory.swing(tier); arcMat.uniforms.c1.value.set(a); arcMat.uniforms.c2.value.set(b); edgeMat.color.set(armory.glow(tier)); light?.color.set(armory.glow(tier));
+    if (gear?.tier === tier) return; gear?.root.removeFromParent(); gear = armory.make(type, tier); gear.root.userData.own = true; hand.add(gear.root); const [a, b] = armory.swing(tier); arcMat.uniforms.c1.value.set(a); arcMat.uniforms.c2.value.set(b); edgeMat.color.set(armory.glow(tier)); light?.color.set(armory.glow(tier));
   }
   /* swing: null, or { combo: 0|1|2, u: 0..1 }; cast: null, or { pose: 'aim'|'sky', u: 0..1 } */
   function act(swing, cast, ready, t, dt) {

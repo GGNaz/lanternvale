@@ -1,6 +1,7 @@
 // Draws less without showing it. Large still meshes are cut into square pieces, so only those in view (or in reach of the sun's shadow) are drawn;
 // inside each piece the big shapes come first, so that far away the smallest ones, a pixel or two across, can be left out. Distant land is made of fewer triangles.
 import * as THREE from 'three';
+import { weld } from './rig.js';
 
 const pieces = [], lands = [], queue = []; let warm = null; // warm: the piece being made ready
 const RANGE = 130, AWAY = 1000, // metres at which a piece is made ready, and at which another map begins
@@ -30,7 +31,7 @@ export function cutUp(mesh, cell = 40) {
     const q = new THREE.BufferGeometry(), around = new THREE.Box3(), v = new THREE.Vector3(), ids = new Uint32Array(list.length * 3); list.forEach((t, i) => { for (let k = 0; k < 3; k++) { const o = I ? I.getX(t * 3 + k) : t * 3 + k; ids[i * 3 + k] = o; around.expandByPoint(v.fromBufferAttribute(P, o)); } });
     if (I) { for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(new THREE.BufferAttribute(ids, 1)); } // corners are shared between pieces
     else for (const a in g.attributes) { const { array, itemSize, normalized } = g.attributes[a], out = new array.constructor(ids.length * itemSize); ids.forEach((o, i) => { for (let c = 0; c < itemSize; c++) out[i * itemSize + c] = array[o * itemSize + c]; }); q.setAttribute(a, normalized ? new THREE.BufferAttribute(out, itemSize, true) : pack(a, out, itemSize, ids.length)); }
-    q.boundingBox = around; q.boundingSphere = around.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mesh.material); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.matrixAutoUpdate = false; root.add(m);
+    if (!I) weld(q); q.boundingBox = around; q.boundingSphere = around.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mesh.material); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.matrixAutoUpdate = false; root.add(m);
     if (sizes) { // on phones only shapes larger than a hand's width or two throw a shadow
       const big = list.findIndex(t => sizes[t] < .4); if (big >= 0) fewShadows(m, q.drawRange, big * 3);
     }
@@ -83,7 +84,7 @@ export function cutLarge(scene, { side, least = 2500, wide = 45 } = {}) {
     if (side && m.geometry.index?.count === (side - 1) ** 2 * 6) { cutLand(m, side); continue; }
     m.geometry.computeBoundingBox(); const s = m.geometry.boundingBox.getSize(new THREE.Vector3()); if (Math.max(s.x, s.z) > wide) cutUp(m);
   }
-  for (const m of scene.children) if (m.geometry) delete m.geometry.userData.parts; // only needed for the cutting
+  for (const m of scene.children) if (m.geometry) { delete m.geometry.userData.parts; if (m.material.isMeshStandardMaterial && !m.geometry.isInstancedBufferGeometry) weld(m.geometry); } // the list of parts was only needed for the cutting
 }
 
 // tiny: shapes smaller than this many metres, for each metre of distance, are left out; land: metres at which the ground becomes simpler
