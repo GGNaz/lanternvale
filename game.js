@@ -11,7 +11,7 @@ import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeTutorial } from './tutorial.js';
-import { starter, makeLoot, ITEMS, SLOTS, WEAR, itemName, effect } from './loot.js';
+import { starter, makeLoot, ITEMS, SLOTS, WEAR, itemName, effect, placeOf } from './loot.js';
 import { makeBag } from './bag.js';
 import { makeArmory } from './arms.js';
 import { buildShop } from './shop.js';
@@ -713,7 +713,7 @@ const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9, free: 9, drag: 0 }; // free: seconds since the player last turned the view on purpose
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], held: -1, worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0), woes: {} }; // woes: what a boss has done to the hero, each { t: seconds left, k: strength }
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0), woes: {} }; // woes: what a boss has done to the hero, each { t: seconds left, k: strength }
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
 const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, painted, tell: (...a) => pop(...a), blind: () => fight.woes.miss ? .4 : 0, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
@@ -799,10 +799,10 @@ const accept = () => { const o = offer(); if (o === 'shop') bag.open('shop'); if
 const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
 function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; setPower(); }
 const defense = () => WEAR.reduce((sum, s) => sum + (ITEMS[fight.worn[s]]?.guard ?? 0), 0);
-const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.bag[fight.held]]?.bonus ?? 0)) * (1 + buff('power')), buff('crit'));
+const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.worn.weapon]?.bonus ?? 0)) * (1 + buff('power')), buff('crit'));
 // the weapon in hand and the bag button
 function showLoot() {
-  const w = ITEMS[fight.bag[fight.held]]; hero.wear(w?.tier); hero.dress(fight.worn); setPower(); bag.draw();
+  const w = ITEMS[fight.worn.weapon]; hero.wear(w?.tier); hero.dress(fight.worn); setPower(); bag.draw();
 }
 function gainExp(n) {
   fight.exp += n; const old = fight.level; while (fight.exp >= expNeeded()) { fight.exp -= expNeeded(); fight.level++; }
@@ -811,10 +811,12 @@ function gainExp(n) {
 }
 // one saved character of each kind, kept in this browser
 let heroName = '', saves = {};
-const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], held: fight.held, worn: { ...fight.worn }, pets: [...fight.pets], pet: fight.pet, quests: { ...fight.quests, done: [...fight.quests.done] } }; keep(); };
+const save = () => { saves[kind] = { name: heroName, level: fight.level, exp: fight.exp, gold: fight.gold, bag: [...fight.bag], worn: { ...fight.worn }, pets: [...fight.pets], pet: fight.pet, quests: { ...fight.quests, done: [...fight.quests.done] } }; keep(); };
 const OLD = ['mosscap', 'wailing', 'tidebreaker', 'stormhoof'];
-const packed = s => { // before the bag, a save only held the number of its one weapon
-  const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : OLD[s.weapon - 1] ? [OLD[s.weapon - 1]] : [], held = Array.isArray(s.bag) ? s.held : list.length - 1; return { bag: list, held: Number.isInteger(held) && list[held] && !ITEMS[list[held]].slot ? held : -1, worn: Object.fromEntries(WEAR.filter(slot => Object.hasOwn(ITEMS, s.worn?.[slot]) && ITEMS[s.worn[slot]].slot === slot).map(slot => [slot, s.worn[slot]])) };
+const packed = s => { // before the weapon slot, the weapon in hand lay in the bag at number `held`; before the bag, a save only held the number of its one weapon
+  const list = Array.isArray(s.bag) ? s.bag.filter(id => Object.hasOwn(ITEMS, id)).slice(0, SLOTS) : [], worn = Object.fromEntries(['weapon', ...WEAR].filter(slot => Object.hasOwn(ITEMS, s.worn?.[slot]) && placeOf(s.worn[slot]) === slot).map(slot => [slot, s.worn[slot]]));
+  if (!worn.weapon) { const held = list[s.held]; if (held && !ITEMS[held].slot) [worn.weapon] = list.splice(s.held, 1); else if (!Array.isArray(s.bag) && OLD[s.weapon - 1]) worn.weapon = OLD[s.weapon - 1]; }
+  return { bag: list, worn };
 };
 const keep = () => { try { localStorage.setItem('lanternvale-heroes', JSON.stringify(saves)); } catch {} };
 try {
@@ -975,7 +977,7 @@ addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
   kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter();
-  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], held: own.held ?? -1, worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', quests: questsFrom(s), t: -1, cast: null, mana: 100 }); quests.reset(); marks.clear(); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.quest = ''; drawn.mana = -1; showExp(); showHealth(); showLoot();
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', quests: questsFrom(s), t: -1, cast: null, mana: 100 }); quests.reset(); marks.clear(); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.quest = ''; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;

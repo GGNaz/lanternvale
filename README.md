@@ -87,7 +87,7 @@ Money is in pesos (₱). Every monster drops coins, and higher levels drop more:
 
 A new character starts with the Common (Worn) weapon in hand and the full Common armor set on.
 
-Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and take no slot. When the bag is full you cannot pick up more until you sell or throw something away. The **Equipment** column on its left shows the five pieces of armor you wear: helmet, gloves, top, bottom and shoes. Worn armor takes no bag slot. Something stronger than what you use is put on at once.
+Weapons and armor go into the **Bag** (B), which has 10 slots. Pesos are counted beside it and take no slot. When the bag is full you cannot pick up more until you sell or throw something away. The **Equipment** column on its left shows your weapon and the five pieces of armor you wear: helmet, gloves, top, bottom and shoes. What you use takes no bag slot. Something stronger than what you use is put on at once.
 
 **7 Evelyn**, the sari-sari store by the road into Lantern Village, buys and sells weapons and armor (press E or tap the button in front of it). It is the green house on the map. It buys at 40% of the price.
 
