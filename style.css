@@ -48,7 +48,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .pop.heal{font-size:36px;color:#9df07a}
 .pop.exp{font-size:24px;color:#ffe27a}
 .pop.ouch{font-size:36px;color:#ff6a55}
-#chart{position:absolute;top:calc(12px + var(--t));right:calc(14px + var(--r));width:var(--chart);height:var(--chart);pointer-events:none;filter:drop-shadow(0 4px 5px #0006)}
+#chart{position:absolute;top:calc(12px + var(--t));right:calc(14px + var(--r));width:var(--chart);height:var(--chart);padding:0;border:0;border-radius:50%;background:none;filter:drop-shadow(0 4px 5px #0006)}
 #chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #map{position:absolute;inset:12.5%;width:75%;height:75%;border-radius:50%}
 #place{position:absolute;top:calc(74px + var(--t));left:var(--from);right:var(--to);margin:0;text-align:center;text-wrap:balance;font:600 38px/1.05 "Grenze Gotisch",Georgia,serif;color:var(--cream);text-shadow:0 2px 0 var(--ink),0 0 14px #1d2b3a99;opacity:0;transition:opacity .6s;pointer-events:none}
@@ -128,9 +128,14 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 #bag{position:relative;display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px 0 9px;border:2px solid #2a1a12;border-radius:12px;background:#5a3622;box-shadow:inset 0 0 0 1.5px #b98a48;color:#ffe7b0;font-size:16px;white-space:nowrap}
 #bag svg{width:27px;height:27px}#bag kbd{margin:0;font-size:12px;line-height:1;padding:3px 6px}#bag.full{box-shadow:inset 0 0 0 2px #ff6a4a}#bag.full b{color:#ff9a80}
 #visit{position:absolute;left:0;right:0;bottom:calc(130px + var(--b));width:fit-content;margin:0 auto;background:var(--gold);box-shadow:0 4px 10px #0006}
-#panel,#ride,#home,#pets{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#1a0f0a8c;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
+#panel,#ride,#home,#pets,#atlas{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#1a0f0a8c;padding:calc(8px + var(--t)) calc(12px + var(--r)) calc(8px + var(--b)) calc(12px + var(--l))}
 .sheet{width:min(430px,100%);padding:14px 16px 12px;border:2px solid #2a1a12;border-radius:16px;background:#3b2416;box-shadow:inset 0 0 0 2px #b98a48,0 10px 30px #0008;color:#fff1d3;font-variant-numeric:lining-nums}
 .shop .sheet{width:min(820px,100%)}
+/* the large map: a square as tall as the screen allows, and the places beside it */
+#stage{container-type:size}
+#atlas{grid-template-columns:100%}#atlas .sheet{--m:min(600px,56cqw,calc(100cqh - 48px - var(--t) - var(--b)));display:flex;gap:16px;width:auto;max-width:100%}#atlasPic{flex:none;width:var(--m);height:var(--m);border:2px solid #2a1a12;border-radius:10px;cursor:pointer}
+#atlas .sheet>div{display:flex;flex-direction:column;width:330px;min-width:0;height:var(--m)}#atlasTitle{flex:1}#atlasClose{width:44px;padding:0;font-size:18px}
+#atlasList{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:6px;margin-top:10px;overflow:auto;touch-action:pan-x pan-y}#atlasList button{display:flex;align-items:center;gap:8px;min-height:50px;padding:4px 8px;background:#5a3a24;color:#fff1d3;font-size:16px;text-align:left;touch-action:pan-x pan-y}#atlasList [aria-pressed=true]{background:#fff1d3;color:#2a1a12}#atlasList svg{flex:none;width:24px;height:20px}#atlasList small{display:block;font-size:14px;font-weight:500;opacity:.85}#atlasList button:focus-visible{outline-offset:-3px}
 /* the bag, with the equipment column joined to its left side */
 .pair{display:flex;justify-content:center;align-items:stretch;max-width:100%;width:590px}.pair .sheet{flex:1;min-width:0;width:auto}.shop .pair{width:min(820px,100%)}#kit:not([hidden])+.sheet{border-radius:0 16px 16px 0}
 #kit{display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:10px 12px 10px 14px;border:2px solid #2a1a12;border-right:0;border-radius:16px 0 0 16px;background:#2d1b11;box-shadow:inset 0 0 0 2px #b98a48,0 10px 30px #0008;color:#fff1d3}#kit[hidden]{display:none}
@@ -138,7 +143,7 @@ h1{font:600 clamp(54px,11vmin,112px)/.95 "Grenze Gotisch",Georgia,serif;margin:0
 #aisles{display:flex;gap:4px}#aisles[hidden]{display:none}#aisles button{padding:0 12px;background:none;border-color:#b98a48;color:#fff1d3}#aisles [aria-pressed=true]{background:var(--cream);color:var(--ink);border-color:var(--ink)}
 #goods.rack{grid-template-columns:repeat(5,1fr);gap:6px}.slot.dear small{color:#ff9a80}#use.buy{display:flex;align-items:center;justify-content:center;gap:5px;background:var(--gold)}#use.poor{background:#8b7558;color:#1d120b}#use svg{width:19px;height:19px}#use[hidden]{display:none}
 .sheet p{margin:0}.sheet header{display:flex;align-items:center;gap:12px}
-#panelTitle,#rideTitle,#homeTitle,#petsTitle{margin:0;font:600 32px/1 "Grenze Gotisch",Georgia,serif;color:var(--gold)}
+#panelTitle,#rideTitle,#homeTitle,#petsTitle,#atlasTitle{margin:0;font:600 32px/1 "Grenze Gotisch",Georgia,serif;color:var(--gold)}
 #shopLogo{display:none}.shop #shopLogo{display:block}#shopLogo canvas{display:block;width:60px;height:60px;border-radius:6px}
 #purse{display:flex;align-items:center;gap:5px;margin-left:auto!important;white-space:nowrap}#purse svg,.good button svg{width:19px;height:19px;flex:none}
 #purse[hidden]+#close{margin-left:auto}#close{width:44px;padding:0;font-size:18px}
@@ -171,8 +176,9 @@ button.slot{background:#5a3a24;border-color:var(--glow)}.slot.held::after{conten
 /* small screens: the card takes the panel's place, so it never covers the buttons it talks about */
 @media(max-height:480px),(max-width:480px){
 #visit{left:calc(166px + var(--l));right:326px;bottom:calc(20px + var(--b));font-size:16px;padding:0 14px}
-.sheet{padding:8px 12px 6px;width:min(400px,100%)}.shop .sheet{width:min(720px,100%)}#panelTitle,#rideTitle,#homeTitle,#petsTitle{font-size:26px}#home ol{margin:4px 0;font-size:16px}#home p{font-size:15px}#stops,#maps{gap:6px;margin-top:6px}#maps button{min-height:46px;padding:3px 8px;font-size:15px}#maps small{font-size:13px}#maps i{width:36px;height:30px}#stops button{min-height:44px;padding:0 10px;font-size:16px}#shopLogo canvas{width:42px;height:42px}.cols{gap:14px;margin-top:5px}
+.sheet{padding:8px 12px 6px;width:min(400px,100%)}.shop .sheet{width:min(720px,100%)}#panelTitle,#rideTitle,#homeTitle,#petsTitle,#atlasTitle{font-size:26px}#home ol{margin:4px 0;font-size:16px}#home p{font-size:15px}#stops,#maps{gap:6px;margin-top:6px}#maps button{min-height:46px;padding:3px 8px;font-size:15px}#maps small{font-size:13px}#maps i{width:36px;height:30px}#stops button{min-height:44px;padding:0 10px;font-size:16px}#shopLogo canvas{width:42px;height:42px}.cols{gap:14px;margin-top:5px}
 #goods{gap:4px}.good{padding:1px 6px;gap:7px;font-size:16px;line-height:1.12}.good>img{width:42px;height:42px}.tier{font-size:12px;padding:0 5px}.good span,.item span{font-size:14px}.good button{font-size:15px;padding:0 9px}
+#atlas .sheet{--m:min(50cqw,calc(100cqh - 34px - var(--t) - var(--b)));gap:10px;padding:7px}#atlas .sheet>div{width:400px}#atlasList{gap:4px;margin-top:4px;grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}#atlasList button{min-height:44px;padding:2px 6px;gap:6px;font-size:14.5px;border-radius:9px}#atlasList svg{width:20px;height:17px}#atlasList small{font-size:12.5px}
 #pets .sheet{width:min(700px,100%)}#petList{gap:5px}#petList button{padding:3px 2px 3px;border-radius:28px 28px 8px 8px}#petList img{aspect-ratio:auto;width:calc(100% - 6px);height:clamp(34px,calc((100vh - 235px)/2),74px);border-radius:24px 24px 5px 5px}.turned #petList img{height:clamp(34px,calc((100vw - 235px)/2),74px)}#petList b{font-size:13px;min-height:2.1em}#petList small{font-size:12px;padding:0 6px}#petCard{padding:7px;gap:5px}#petPic{border-radius:50px 50px 6px 6px}#petName{font-size:20px}#petRole{font-size:13px}#petBuff{font-size:15px;line-height:1.15;margin-top:2px!important}#petGo{font-size:15px;padding:0 6px}
 #kit{padding:7px 9px 6px 11px;gap:3px}#kit h3{font-size:19px}#worn{gap:4px}#worn>div{gap:7px}#worn b{font-size:14px}#worn span small{font-size:12px}#worn .slot{width:44px;height:44px}#worn .slot small{font-size:11px;padding:1px 0}#defense{font-size:14px;line-height:1.1}.pair{width:545px}.shop .pair{width:min(720px,100%)}#aisles button{padding:0 9px;font-size:15px}#goods.rack{gap:4px}#panelCount{display:none}#slots{gap:5px;margin-top:0}.slot{aspect-ratio:1.18}.item{margin-top:5px;min-height:87px;font-size:16px}.item .row{margin-top:5px}.item .row button{font-size:15px}#panelSay{margin-top:1px!important;font-size:15px}
 .learn:not(.bars,.hunt) #vitals,.bars #joy,.bars #spells,.bars #acts{visibility:hidden}

@@ -27,6 +27,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Shop | E near 7 Evelyn | Shop button |
 | Pets | P, or E at the pet shop | Pets in the bag |
 | Jeepney | E next to it, and E again to get off early | Ride and Para po! buttons |
+| Large map | Click the map, or N | Tap the map |
 | Sound | M | Gear, then Sound |
 | Full screen, change character | Gear beside the map | Gear beside the map |
 
@@ -144,6 +145,8 @@ The **Jeepney Public Terminal** stands beside the first road (the blue house on 
 
 ## Maps
 
+Click or tap the round map to open the large one. It shows where you are, every place and boss, and how far away each is. Choose a place in the list to find it on the map. The game waits while it is open.
+
 The jeepney also travels between two maps. Choose one at the top of the fare board.
 
 | Map | Needs | Fare | Monsters |
@@ -182,6 +185,7 @@ Sunfall Wastes has dunes, red mesas, cactus and lizards, with the Stone Arch to 
 - `arms.js`: the 18 weapon models, their glow and their pictures
 - `armor.js`: the armor of all three characters, and fitting it to the body
 - `rarity.js`: the six rarities and their colors
+- `map.js`: the large map window, and the signs both maps share
 - `portraits.js`: small pictures of 3D models for the bag and the shops
 - `loot.js`: pesos, weapons and picking them up
 - `bag.js`: the bag, and buying and selling

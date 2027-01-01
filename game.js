@@ -20,6 +20,7 @@ import { makeFlourish } from './flourish.js';
 import { TERMINAL } from './route.js';
 import { makeJeep, buildTerminal, buildStop } from './jeepney.js';
 import { makeRide, farePlan } from './ride.js';
+import { makeChart, drawSign, drawHero } from './map.js';
 import { DESERT, SPAWN, SIGHTS, MESAS, inDesert, road, dunes, buildDesert } from './desert.js';
 import { ICONS } from './icons.js';
 import { makeTuner } from './tuner.js';
@@ -732,7 +733,10 @@ function showPet(dt, k, t) {
   const p = petBodies[fight.pet] ??= petModels.live(fight.pet); if (!p.root.parent) scene.add(p.root); between(follower, k, p.root.position); p.root.rotation.y = follower.face; p.move(dt, t, follower.speed, PETS[fight.pet].fly ?? 0);
   if (petNew && !paused()) { petNew = false; const q = p.root.position; spells.fx.burst(q.x, q.y + .6, q.z, PETS[fight.pet].color, 3); spells.fx.ring(q.x, q.y, q.z, PETS[fight.pet].color, 4); say(PETS[fight.pet].text, 4000); }
 }
-const paused = () => bag.mode || ride.open || petBoard.open;
+const atlas = makeChart({ $, size: SIZE, me, onToggle(open) { letGo(); hud.inert = open; },
+  land: () => ({ name: there ? DESERT.name : 'Lanternvale', img: there ? sandImg : mapImg, x: there ? DESERT.x : 0, places: PLACES.filter(p => inDesert(p[1]) === there).map(([name, x, z, , kind]) => { const b = kind === true && BOSSES.find(b => Math.hypot(b.x - x, b.z - z) < 20); return b ? { name: b.name, level: b.level, x, z, kind } : { name, x, z, kind }; }).sort((a, b) => (a.level ?? 0) - (b.level ?? 0)) }) });
+$('chart').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(false); atlas.show(); });
+const paused = () => bag.mode || ride.open || petBoard.open || atlas.open;
 const atPets = () => !ride.riding && Math.hypot(me.p.x - petShop.front.x, me.p.z - petShop.front.z) < 4.2;
 const atShop = () => !ride.riding && Math.hypot(me.p.x - shop.front.x, me.p.z - shop.front.z) < 3.2;
 // the button that offers whatever is close by; E does the same
@@ -874,7 +878,8 @@ addEventListener('keydown', e => {
   if (bag.mode) { if (['Escape', 'KeyB', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); bag.close(); } return; }
   if (ride.open) { if (['Escape', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); ride.hide(); } return; }
   if (petBoard.open) { if (['Escape', 'KeyP', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); petBoard.close(); } return; }
-  if (e.code === 'KeyP' && !e.repeat) return petBoard.show(); if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && offer()) { e.preventDefault(); return accept(); }
+  if (atlas.open) { if (['Escape', 'KeyN'].includes(e.code) && !e.repeat) { e.preventDefault(); atlas.close(); } return; }
+  if (e.code === 'KeyN' && !e.repeat) return atlas.show(); if (e.code === 'KeyP' && !e.repeat) return petBoard.show(); if (e.code === 'KeyB' && !e.repeat) return bag.open('bag'); if (e.code === 'KeyE' && !e.repeat && offer()) { e.preventDefault(); return accept(); }
   if (!GAME.has(e.code)) return;
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
   e.preventDefault(); if (e.code === 'KeyJ' && !e.repeat) attack(); if (e.code.startsWith('Digit') && !e.repeat) castSpell(e.code.at(-1) - 1); if (e.code === 'Space' && !e.repeat) input.jump = true; input.keys.add(e.code);
@@ -1070,12 +1075,10 @@ const mapCtx = $('map').getContext('2d'), mapImg = document.createElement('canva
 function drawMap() {
   const s = 360, z = 3.4, k = MAP / SIZE, mid = s / 2, rim = mid - 36, c = mapCtx; c.fillStyle = '#7a8782'; c.fillRect(0, 0, s, s);
   const span = s / z; c.drawImage(there ? sandImg : mapImg, (me.p.x - (there ? DESERT.x : 0) + HALF - span / 2) * k, (me.p.z + HALF - span / 2) * k, span * k, span * k, 0, 0, s, s);
-  c.strokeStyle = '#33241a'; c.lineWidth = 5; c.lineJoin = 'round';
-  for (const [, x, y, , boss] of PLACES) { // places are gold houses, the shop a green one, the jeepney terminal a blue one, the pet shop a purple one, bosses are red crowns; far ones wait at the rim
-    if (inDesert(x) !== there) continue; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; }
-    c.save(); c.translate(mid + dx, mid + dy); c.scale(1.3, 1.3); c.beginPath(); for (const [u, v] of boss === true ? [[-13, 10], [-15, -8], [-6, 0], [0, -13], [6, 0], [15, -8], [13, 10]] : [[-10, 11], [-10, 0], [-14, 0], [0, -13], [14, 0], [10, 0], [10, 11]]) c.lineTo(u, v); c.closePath(); c.stroke(); c.fillStyle = { shop: '#2fae6a', jeep: '#3f8fe8', pets: '#b06fd0' }[boss] ?? (boss ? '#f0503f' : '#ffc53d'); c.fill(); c.fillStyle = boss === true ? '#ffd9a0' : boss ? '#fff' : '#7a4a12'; if (boss === true) c.fillRect(-11, 5, 22, 3); else c.fillRect(-3, 3, 6, 8); c.restore();
+  for (const [, x, y, , kind] of PLACES) { // far ones wait at the rim
+    if (inDesert(x) !== there) continue; let dx = (x - me.p.x) * z, dy = (y - me.p.z) * z; const d = Math.hypot(dx, dy); if (d > rim) { dx *= rim / d; dy *= rim / d; } drawSign(c, mid + dx, mid + dy, 1.3, kind);
   }
-  c.save(); c.translate(mid, mid); c.rotate(Math.PI - me.face); c.beginPath(); c.moveTo(0, -30); c.lineTo(21, 22); c.lineTo(0, 11); c.lineTo(-21, 22); c.closePath(); c.fillStyle = '#fff'; c.stroke(); c.fill(); c.restore();
+  drawHero(c, mid, mid, 1, me.face);
 }
 
 // ───────── main loop ─────────
@@ -1111,5 +1114,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

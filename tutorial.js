@@ -14,7 +14,7 @@ export function makeTutorial({ $, touch, me, cam, fight, monsters, move, sound, 
     { title: 'Jump', glow: ['jump'], text: () => touch ? 'Tap Jump.' : `Press ${k('Space')}.`, done: () => !me.ground && me.vy > 0 },
     { title: 'Attack', glow: ['hit'], text: () => (touch ? 'Tap Attack' : `Click or press ${k('J')}`) + (kind() === 'wizard' ? ' to shoot sparks from your staff.' : kind() === 'archer' ? ' to shoot arrows of light.' : ' to swing your sword. Keep going for a combo.'), done: () => fight.t >= 0 },
     { title: 'Use a skill', glow: ['spells'], text: () => (touch ? 'Tap one of the four round skill buttons.' : `Press ${k('1')}, ${k('2')}, ${k('3')} or ${k('4')}.`) + ' Skills are strong, but they use mana.', done: () => !!fight.cast },
-    { title: 'Your bars and map', look: 'bars', glow: ['vitals', 'chart'], text: () => 'Red is health, blue is mana and gold is experience. On the map, red crowns are bosses. Grow stronger before you fight them.' },
+    { title: 'Your bars and map', look: 'bars', glow: ['vitals', 'chart'], text: () => `Red is health, blue is mana and gold is experience. ${touch ? 'Tap' : 'Click'} the map to see all of it. Red crowns are bosses: grow stronger before you fight them.` },
     { title: 'Defeat a Duwende', look: 'hunt', glow: [], hunt: true, text: () => 'Follow the arrow to the nearest one and defeat it to earn experience.', done: () => won() > mark },
   ];
   let i = -1, rest = 0, shown = '';
