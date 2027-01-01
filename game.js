@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { KIND, painted, landscape } from './paint.js';
 import { makeHero } from './hero.js';
 import { makePerson } from './folk.js';
+import { LAIR, buildLair, level as levelled, lift as dais, gloom } from './lair.js';
 import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
@@ -92,14 +93,15 @@ function shape(x, z) {
   const pond = Math.hypot(x - POND.x, z - POND.z);
   h = mix(h, .95, 1 - smooth(13, 20, pond));
   h -= (1 - smooth(6, 10.5, pond)) * 1.1;
-  h = mix(h, TERMINAL.y, 1 - smooth(1, 12, yard(x, z)));
+  h = levelled(x, z, mix(h, TERMINAL.y, 1 - smooth(1, 12, yard(x, z))));
   h = mix(h, -4.2, Math.max(1 - smooth(4, 11, river), 1 - smooth(19, 30, Math.hypot(x - LAKE.x, z - LAKE.z))));
   return h;
 }
 const heights = new Float32Array(N * N), sands = new Float32Array(N * N); // the ground of Lanternvale and of the desert
 for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { heights[j * N + i] = shape(i * CELL - HALF, j * CELL - HALF); sands[j * N + i] = dunes(i * CELL - HALF, j * CELL - HALF); }
-// Height of the drawn ground, using the same triangles as the mesh.
-function ground(x, z) {
+// Height of the drawn ground, using the same triangles as the mesh, and the dais in the lair of King Tiyanak.
+function ground(x, z) { return land(x, z) + dais(x, z); }
+function land(x, z) {
   const far = inDesert(x), H = far ? sands : heights; if (far) x -= DESERT.x;
   const u = clamp((x + HALF) / CELL, 0, N - 1.001), v = clamp((z + HALF) / CELL, 0, N - 1.001);
   const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, o = j * N + i;
@@ -245,7 +247,7 @@ const field = new Float32Array(N * N * 4); // height and grass amount, read by t
 {
   const rgb = h => [h >> 16, h >> 8 & 255, h & 255];
   const G1 = rgb(0x7cbf45), G2 = rgb(0x5aa63c), DIRT = rgb(0xd9b27c), DIRT2 = rgb(0xc79a63), SAND = rgb(0xe6d3a0), ROCK = rgb(0x8f9a94),
-    ROCK2 = rgb(0x7a8782), PAVE = rgb(0xd8d2c0), PAVE2 = rgb(0xc4bdaa), RICE = rgb(0x8fce4e), WET = rgb(0x6fb79c), BANK = rgb(0x9a7447), MUD = rgb(0x8a6a48);
+    ROCK2 = rgb(0x7a8782), PAVE = rgb(0xd8d2c0), PAVE2 = rgb(0xc4bdaa), SHADE = rgb(0x2f5a30), RICE = rgb(0x8fce4e), WET = rgb(0x6fb79c), BANK = rgb(0x9a7447), MUD = rgb(0x8a6a48);
   const blend = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
   for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) {
     const x = (i + .5) / TEX * SIZE - HALF, z = (j + .5) / TEX * SIZE - HALF, h = ground(x, z);
@@ -259,6 +261,8 @@ const field = new Float32Array(N * N * 4); // height and grass amount, read by t
     const path = wayDist(x, z) + wob * .7, o = (j * TEX + i) * 4, yard = inCastle(x, z), b = yard ? PAVE : c;
     base.set([b[0], b[1], b[2], 255], o); splat.set([255 * (1 - smooth(1.9, 4.3, path)), 255 * cliff, yard ? 255 : 0, 255], o);
     c = blend(blend(DIRT, DIRT2, smooth(-.3, .8, wob)), c, smooth(2.6, 3.5, path));
+    const den = Math.hypot(x - LAIR.x, z - LAIR.z); if (den < 30) { const k = .72 * (1 - smooth(17, 30, den + wob * 2)); c = blend(c, SHADE, k); for (let q = 0; q < 3; q++) base[o + q] += (SHADE[q] - base[o + q]) * k; } // dark moss under the trees of the lair
+    if (den < 14) { base.set([70, 78, 48, 255], o); splat.set([0, 0, 0, 255], o); c = [128, 130, 112]; }
     if (yard) c = (Math.floor(x / 2) + Math.floor(z / 2)) & 1 ? PAVE : PAVE2;
     paint[o] = c[0]; paint[o + 1] = c[1]; paint[o + 2] = c[2]; paint[o + 3] = 255;
   }
@@ -427,14 +431,7 @@ const sails = new THREE.Group();
 }
 { // arena dressing: old stumps and thorny roots, mushrooms in the hollow, balete trees at the grove
   const [apo, datu, king] = BOSSES;
-  for (let i = 0; i < 13; i++) {
-    const a = i * .483, x = datu.x + Math.cos(a) * 14, z = datu.z + Math.sin(a) * 14, y = ground(x, z), s = .8 + (i % 3) * .25; town.at(x, y, z, a);
-    if (i % 3 === 0) { // a hollow stump with shelf mushrooms
-      town.cyl('#6b4a30', .85 * s, 1.15 * s, 1.5 * s, 0, -.2, 0, 11).cyl('#2e1d14', .6 * s, .6 * s, .06, 0, 1.28 * s, 0, 11); for (let k = 0; k < 7; k++) { const b = k * .898; town.ball('#6b4a30', .42 * s, Math.cos(b) * 1.25 * s, .02, Math.sin(b) * 1.25 * s, .5, 1.5, 1); } for (let k = 0; k < 4; k++) town.ball('#d9773f', .26 * s, Math.cos(k * 1.3) * 1.02 * s, (.45 + k * .2) * s, Math.sin(k * 1.3) * 1.02 * s, .35); town.ball('#7da344', .5 * s, .5 * s, 1.24 * s, .3 * s, .3); post(x, z, 1.15 * s);
-    } else { // roots clawing out of the ground
-      for (let k = 0; k < 5; k++) { const b = (k - 2) * .55, h = (1.5 - Math.abs(k - 2) * .3) * s; town.cone(k % 2 ? '#5a3a26' : '#6f4a30', .2 * s, h * 1.35, b * s, -.2, (k % 2) * .4, 6).box('#5a3a26', .1, .7 * s, .1, b * s + .12, h * .45, (k % 2) * .4, 0, 0, -.8); } town.ball('#7da344', .5 * s, 0, 0, .3, .4, 1.8, 1); post(x, z, 1.05 * s);
-    }
-  }
+  for (let i = 0; i < 13; i++) { const a = i * .483, s = .8 + (i % 3) * .25; post(datu.x + Math.cos(a) * 14, datu.z + Math.sin(a) * 14, (i % 3 ? 1.05 : 1.15) * s); } // the stumps and stakes of lair.js
   for (let i = 0; i < 12; i++) { const a = i * .52, r = 14 + (i % 3), s = .6 + (i % 4) * .3, x = apo.x + Math.cos(a) * r, z = apo.z + Math.sin(a) * r; town.at(x, ground(x, z), z).cyl('#fff1d6', .22 * s, .3 * s, 1.5 * s, 0, -.2, 0, 9).ball(i % 2 ? '#d8503a' : '#3fa894', .85 * s, 0, 1.35 * s, 0, .55); for (let k = 0; k < 4; k++) town.ball('#fff1d6', .12 * s, Math.cos(k * 1.7) * .5 * s, 1.68 * s, Math.sin(k * 1.7) * .5 * s, .6); post(x, z, .85 * s); }
   for (let i = 0; i < 11; i++) { // mossy boulders, ferns and old balete trees, where tikbalangs are said to live
     const a = i * .57, x = king.x + Math.cos(a) * 14, z = king.z + Math.sin(a) * 14, s = 1 + (i % 3) * .4, y = ground(x, z); town.at(x, y, z, a);
@@ -674,10 +671,19 @@ await part(.75, 'Warming the desert sand…');
 
 // ───────── Sunfall Wastes, the second map ─────────
 const desert = buildDesert({ THREE, KIND, painted, leafy, landscape, Batch, LiteBatch, scene, ground, world, scatter, beast, makePerson, buildStop, size: SIZE, half: HALF, cell: CELL, n: N, heights: sands, tex: 512 }); folk.push(desert.guide);
+// the lair of King Tiyanak; the stump that stood before the hollow gives its place to the great tree
+const lair = buildLair({ Batch, LiteBatch, KIND, painted, leafy, scene, ground, world, small: touch, posts: Array.from({ length: 13 }, (_, i) => [i * .483, .8 + (i % 3) * .25]) });
+{ const o = solids.find(o => Math.hypot(o.x - LAIR.x - 14, o.z - LAIR.z) < .01); o.x = LAIR.x + LAIR.tree; o.r = 5.4; }
+// under those trees the light fades and the mist comes in
+const DAY = { haze: new THREE.Color(), sky: new THREE.Color('#cfe2ff') }, DIM = { haze: new THREE.Color('#5d9085'), sky: new THREE.Color('#a8dccb') }; let dim = 0;
+function shade(k) {
+  if (Math.abs(k - dim) < .002 && (k || !dim)) return; dim = k; HAZE.copy(DAY.haze).lerp(DIM.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(130, 10, k); scene.fog.far = mix(640, 78, Math.sqrt(k));
+  sun.intensity = mix(3.5, 1.9, k); skylight.intensity = mix(1.05, .82, k); skylight.color.copy(DAY.sky).lerp(DIM.sky, k); scene.environmentIntensity = mix(.5, .34, k);
+}
 // the light and the air of the map the player is in
 let there = null;
 function setMap(far) {
-  there = far; HAZE.set(far ? '#dde6e2' : '#cfe5e6'); scene.fog.color.copy(HAZE); skylight.groundColor.set(far ? '#d9a866' : '#a9a36a'); grass.visible = !far; drift.clouds.position.x = far ? DESERT.x : 0; sorted.x = 1e9;
+  there = far; DAY.haze.set(far ? '#dde6e2' : '#cfe5e6'); dim = -1; shade(0); skylight.groundColor.set(far ? '#d9a866' : '#a9a36a'); grass.visible = !far; drift.clouds.position.x = far ? DESERT.x : 0; sorted.x = 1e9;
 }
 
 await part(.82, 'Waking the monsters…');
@@ -1124,7 +1130,7 @@ function frame(ms) {
   bag.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  { const k = there ? 0 : gloom(shown.p.x, shown.p.z); shade(k); lair.update(t, k, level !== 'low', renderer.domElement.height); } sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1146,5 +1152,5 @@ function start(saved) {
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));
-window.lantern = { quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
+window.lantern = { lair, gloom, quests, questBoard, boards, marks, atlas, ground, ride, jeep, loot, bag, shop, petShop, petBoard, petModels, follower, armory, get quality() { return quality; }, tutorial, world, step, me, cam, renderer, fight, monsters, sound, castSpell, choose, get hero() { return hero; }, get kind() { return kind; }, get level() { return level; }, folk, scene }; // handy in the console
 if (hot?.ready) hot.ready(start); else start(hot?.data);

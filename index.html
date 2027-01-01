@@ -71,7 +71,7 @@ body{margin:0;background:#2c3a22}
 <script>
 // loading(part, text) moves the bar, loading(1) takes the screen away. Files arriving fill the first 40%, building the world the rest (game.js).
 (()=>{
-  const box=document.getElementById('load'),say=document.getElementById('loadSay'),bar=document.getElementById('loadBar'),FILES=38;let at=.02,files=0;
+  const box=document.getElementById('load'),say=document.getElementById('loadSay'),bar=document.getElementById('loadBar'),FILES=39;let at=.02,files=0;
   const TIPS=['Explore the paths around the village to find Duwendes hiding near the trees.','Meet the companion pets beside the fountain inside Highspire Castle. Each one helps you in its own way.','Shokoys never leave the water. Fight them from the shore.','Reach level 20 to ride the jeepney to Sunfall Wastes.','Monsters drop pesos. Spend them on better weapons at 7 Evelyn.','Your bag holds 10 items. Throw away what you do not need.','Red crowns on the map are bosses. Grow stronger before you fight them.','King Duwende waits in Kabute Hollow.'];
   document.querySelector('#loadTip span').textContent=TIPS[Math.random()*TIPS.length|0];
   window.loading=(to,text)=>{if(box.hidden||box.classList.contains('bad'))return;at=Math.max(at,to);box.style.setProperty('--at',at);bar.setAttribute('aria-valuenow',Math.round(at*100));if(text)say.textContent=text;if(to>=1){watch?.disconnect();box.classList.add('gone');setTimeout(()=>{box.hidden=true},500)}};
