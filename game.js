@@ -6,7 +6,7 @@ import { makeWorld, makeClock, between, GRAVITY } from './physics.js';
 import { makeMonsters, BOSSES } from './monsters.js';
 import { sound } from './sound.js';
 import { makeTutorial } from './tutorial.js';
-import { makeLoot, ITEMS, SLOTS, WEAR, itemName, effect } from './loot.js';
+import { starter, makeLoot, ITEMS, SLOTS, WEAR, itemName, effect } from './loot.js';
 import { makeBag } from './bag.js';
 import { makeArmory } from './arms.js';
 import { buildShop } from './shop.js';
@@ -909,8 +909,8 @@ addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
-  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k];
-  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...s?.bag ?? []], held: s?.held ?? -1, worn: { ...s?.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
+  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter();
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], held: own.held ?? -1, worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', t: -1, cast: null, mana: 100 }); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
