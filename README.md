@@ -90,13 +90,15 @@ Weapons go into the **Bag** (B), which has 10 slots. Pesos are counted beside it
 
 | Chance | Uncommon | Rare | Epic | Legendary | Mythical |
 |---|---|---|---|---|---|
-| Normal monster, level 1 | 3% | 0.6% | | | |
-| Normal monster, level 10 | 4.5% | 1.5% | | | |
-| Normal monster, level 20 | 6% | 2.5% | | | |
-| King Duwende | | | 30% | 5% | 1% |
-| King Tiyanak | | | 35% | 8% | 2% |
-| King Shokoy | | | 40% | 12% | 3% |
-| King Tikbalang | | | 45% | 18% | 5% |
+| Normal monster, level 1 | 3.8% | 0.7% | | | |
+| Normal monster, level 10 | 5.4% | 1.8% | | | |
+| Normal monster, level 20 | 7.2% | 3% | | | |
+| King Duwende | | | 36% | 6% | 1.2% |
+| King Tiyanak | | | 42% | 9.6% | 2.4% |
+| King Shokoy | | | 48% | 14.4% | 3.6% |
+| King Tikbalang | | | 54% | 21.6% | 6% |
+
+These chances are 20% higher than planned for the beta test: `BETA` in `loot.js`.
 
 Every rarity has its own model for each character. Uncommon and up glow; Epic crackles with lightning; Legendary and Mythical have ribbons of light and sparks. On Low graphics the lightning, ribbons and sparks are left out.
 

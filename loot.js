@@ -18,10 +18,11 @@ export const ITEMS = {
 };
 for (const o of Object.values(ITEMS)) Object.assign(o, { rarity: RARITY[o.tier].name, color: RARITY[o.tier].color });
 export const SLOTS = 10, STOCK = Object.keys(ITEMS).filter(id => ITEMS[id].shop), PRIZES = Object.keys(ITEMS).filter(id => ITEMS[id].tier);
+const BETA = 1.2; // beta test: every weapon chance below is multiplied by this; set it to 1 for the real game
 // how often each boss drops an epic, a legendary and a mythical weapon
 const BOSS = { duwende: [.3, .05, .01], tiyanak: [.35, .08, .02], shokoy: [.4, .12, .03], tikbalang: [.45, .18, .05] };
 // a normal monster: uncommon 3% and rare 0.6% at level 1, 6% and 2.5% at level 20
-export const oddsFor = (type, level, boss) => { const l = Math.min(level, 30); return boss ? [0, 0, 0, ...BOSS[type]] : [0, .03 + .0015 * l, .005 + .001 * l]; };
+export const oddsFor = (type, level, boss) => { const l = Math.min(level, 30); return (boss ? [0, 0, 0, ...BOSS[type]] : [0, .03 + .0015 * l, .005 + .001 * l]).map(v => v * BETA); };
 const NOUN = { sword: 'Blade', archer: 'Bow', wizard: 'Staff' };
 export const itemName = (kind, id) => `${ITEMS[id].name} ${NOUN[kind]}`, sellPrice = id => Math.round(ITEMS[id].price * .4);
 const rand = (a, b) => a + Math.random() * (b - a);
