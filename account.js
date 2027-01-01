@@ -11,7 +11,7 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)) ?? null
 // put(kind, hero or null): the game takes this one over. swap(all): the game takes over another set. busy(): being played now. leave(): back to the start screen
 export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy, leave, onToggle }) {
   const on = !!(ACCOUNTS.url && ACCOUNTS.key) && window.top === window, sheet = $('account'), button = $('login');
-  let who = on ? read(WHO) : null, base = {}, online = null, state = '', timer = 0, running = null, again = false, creating = false, asking = null, sure = false, working = false, back = null;
+  let who = on ? read(WHO) : null, base = {}, online = null, state = '', timer = 0, running = null, again = false, asking = null, sure = false, working = false, back = null;
   const clean = all => { const out = Object.fromEntries(kinds.map(k => [k, all?.[k] && heroOf(k, all[k])]).filter(([, s]) => s)); if (out[all?.last]) out.last = all.last; return out; };
   const stored = () => { if (!who) { const all = read(GUEST) ?? {}, old = read('lanternvale-hero'); if (old && !all.sword) all.sword = { ...old, name: '' }; return all; } /* progress from before characters had names */ const box = read(boxOf(who.id)); base = box?.base ?? {}; return box?.heroes ?? {}; };
   const store = () => who ? write(boxOf(who.id), { heroes: { ...heroes() }, base }) : write(GUEST, heroes());
@@ -81,12 +81,13 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
     await running; if (who?.id === user.id) { who.name = nameOf(user); write(WHO, who); } else { if (busy()) leave(); who = { id: user.id, name: nameOf(user) }; write(WHO, who); swap(clean(stored())); }
     say('Loading your characters…'); draw(); await sync(); show(state === 'Saved online' ? 'You are logged in. Your characters are saved online.' : '');
   }
-  async function byName() {
-    const name = $('userName').value.trim().toLowerCase(), password = $('userPass').value;
-    if (!NAME.test(name)) return fault('Usernames have 3 to 20 letters, numbers or _.', 'userName'); if (password.length < 8 && (creating || !password)) return fault(creating ? 'Use at least 8 characters for the password.' : 'Type your password.', 'userPass');
-    await work(creating ? 'Creating…' : 'Logging in…', async () => {
-      const email = addressOf(name); await load(); const { user, session } = check(creating ? await online.auth.signUp({ email, password }) : await online.auth.signInWithPassword({ email, password }));
-      if (!session) throw new Error('"Confirm email" is still on in Supabase'); $('userPass').value = ''; await enter(user);
+  async function byName(make) { // make: a new account
+    const name = $(make ? 'newName' : 'userName').value.trim().toLowerCase(), password = $(make ? 'newPass' : 'userPass').value;
+    if (!NAME.test(name)) return fault('Usernames have 3 to 20 letters, numbers or _.', make ? 'newName' : 'userName'); if (make ? password.length < 8 : !password) return fault(make ? 'Use at least 8 characters for the password.' : 'Type your password.', make ? 'newPass' : 'userPass');
+    if (make && password !== $('newPass2').value) return fault('The two passwords are not the same.', 'newPass2');
+    await work(make ? 'Creating…' : 'Logging in…', async () => {
+      const email = addressOf(name); await load(); const { user, session } = check(make ? await online.auth.signUp({ email, password }) : await online.auth.signInWithPassword({ email, password }));
+      if (!session) throw new Error('"Confirm email" is still on in Supabase'); for (const id of SECRET) $(id).value = ''; await enter(user);
     });
   }
   const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join(''), random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -109,22 +110,24 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
   async function work(text, job) { if (working) return; working = true; sure = false; say(text); draw(); try { await job(); } catch (e) { console.warn('account:', e); say(words(e)); } finally { working = false; draw(); } }
 
   // ── the window ──
-  const say = t => { $('accountSay').textContent = t; }, fault = (t, id) => { say(t); $(id).setAttribute('aria-invalid', 'true'); $(id).focus(); };
+  const say = t => { $('accountSay').textContent = t; }, FIELDS = ['userName', 'userPass', 'newName', 'newPass', 'newPass2'], SECRET = ['userPass', 'newPass', 'newPass2'], fault = (t, id) => { say(t); $(id).setAttribute('aria-invalid', 'true'); $(id).focus(); };
   const line = s => `${s.name}, Level ${s.level}, ₱${s.gold.toLocaleString('en-US')}`;
   function draw() {
     if (!on) return; button.lastElementChild.textContent = who ? /again|only/.test(state) ? 'Not online' : 'Account' : 'Log in'; button.title = who ? `${who.name}: ${state}` : 'Save your progress online';
-    const view = asking ? 'ask' : who && !/again/.test(state) ? 'in' : who ? 'again' : 'out'; sheet.dataset.view = view; $('accountTitle').textContent = asking ? 'Which one do you want to keep?' : who ? 'Your account' : creating ? 'Create an account' : 'Log in';
+    const view = asking ? 'ask' : who && !/again/.test(state) ? 'in' : who ? 'again' : 'out'; sheet.dataset.view = view; $('accountTitle').textContent = asking ? 'Which one do you want to keep?' : who ? 'Your account' : 'Log in or create an account';
     if (asking) { const { kind, here, there, guest } = asking; $('askText').textContent = guest ? `This device and your account both have a ${titles[kind]}. If you choose this device, it replaces the one in your account. If you choose your account, the other one waits on this device until you log out.` : `Your ${titles[kind]} was played on two devices. The one you do not choose is replaced.`; $('keepHere').lastElementChild.textContent = line(here); $('keepThere').lastElementChild.textContent = line(there); $('keepThere').firstElementChild.textContent = guest ? 'Your account' : 'Other device'; }
-    $('whoName').textContent = who?.name ?? ''; $('whoState').textContent = state; $('enterGo').textContent = creating ? 'Create account' : 'Log in'; $('enterSwap').textContent = creating ? 'I have an account' : 'Create an account'; $('userPass').autocomplete = creating ? 'new-password' : 'current-password'; $('enterNote').hidden = !creating;
+    $('whoName').textContent = who?.name ?? ''; $('whoState').textContent = state;
     $('eraseAccount').textContent = sure ? 'Yes, delete all' : 'Delete my account'; for (const b of sheet.querySelectorAll('button')) b.disabled = working && !asking; $('accountClose').hidden = !!asking;
   }
-  function show(text = '') { back ??= document.activeElement; sheet.hidden = false; sure = false; say(text); draw(); onToggle(true); ($(asking ? 'keepHere' : 'accountClose')).focus(); }
-  function close() { if (sheet.hidden || asking) return; sheet.hidden = true; sure = false; onToggle(false); back?.focus?.(); back = null; }
+  function show(text = '') { back ??= document.activeElement; sheet.hidden = false; sure = false; say(text); draw(); onToggle(true); $(asking ? 'keepHere' : sheet.dataset.view === 'out' && !text && !matchMedia('(pointer:coarse)').matches ? 'userName' : 'accountClose').focus(); } // on a phone the keyboard waits until a field is touched
+  function hidePass() { for (const b of sheet.querySelectorAll('.eye')) peek(b, false); }
+  function peek(b, open) { $(b.getAttribute('aria-controls')).type = open ? 'text' : 'password'; b.setAttribute('aria-pressed', open); b.setAttribute('aria-label', open ? 'Hide password' : 'Show password'); }
+  function close() { if (sheet.hidden || asking) return; sheet.hidden = true; sure = false; hidePass(); onToggle(false); back?.focus?.(); back = null; }
   if (on) {
     button.hidden = false; button.addEventListener('click', () => show()); $('accountClose').addEventListener('click', close); sheet.addEventListener('click', e => { if (e.target === sheet) close(); });
     sheet.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); if (e.key !== 'Tab') return; const all = [...sheet.querySelectorAll('a, button, input')].filter(b => b.offsetParent && !b.disabled), a = all[0], z = all.at(-1); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } });
-    $('google').addEventListener('click', byGoogle); $('enter').addEventListener('submit', e => { e.preventDefault(); byName(); }); $('enterSwap').addEventListener('click', () => { creating = !creating; say(''); draw(); });
-    for (const id of ['userName', 'userPass']) $(id).addEventListener('input', e => e.target.removeAttribute('aria-invalid')); $('peek').addEventListener('click', () => { const open = $('userPass').type === 'password'; $('userPass').type = open ? 'text' : 'password'; $('peek').textContent = open ? 'Hide' : 'Show'; });
+    $('google').addEventListener('click', byGoogle); $('enter').addEventListener('submit', e => { e.preventDefault(); hidePass(); byName(false); }); $('join').addEventListener('submit', e => { e.preventDefault(); hidePass(); byName(true); });
+    for (const id of FIELDS) $(id).addEventListener('input', e => e.target.removeAttribute('aria-invalid')); for (const b of sheet.querySelectorAll('.eye')) b.addEventListener('click', () => peek(b, b.getAttribute('aria-pressed') !== 'true'));
     $('logout').addEventListener('click', logout); $('eraseAccount').addEventListener('click', () => { if (sure) return erase(); sure = true; draw(); say('This deletes your login and every character in it, on all devices. It cannot be undone.'); });
     $('keepHere').addEventListener('click', () => { const { done } = asking; asking = null; close(); done('here'); }); $('keepThere').addEventListener('click', () => { const { done } = asking; asking = null; close(); done('there'); });
     document.addEventListener('visibilitychange', () => document.hidden ? hide() : sync()); addEventListener('online', () => sync());
