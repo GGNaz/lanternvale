@@ -1032,6 +1032,7 @@ async function fullscreen(quiet) {
 }
 $('full').addEventListener('click', e => { e.currentTarget.blur(); settings(false); fullscreen(false); });
 // the gear beside the map opens full screen, sound and characters
+$('build').textContent = `Version ${$('version').textContent.slice(1)}`;
 function settings(on) { $('tools').classList.toggle('open', on); $('gear').setAttribute('aria-expanded', on); }
 $('gear').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(!$('tools').classList.contains('open')); });
 addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear')) settings(false); }, true);

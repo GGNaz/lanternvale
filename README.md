@@ -205,6 +205,7 @@ Players can go on with the same characters on every device by logging in with Go
 ## Files
 
 - `index.html`, `style.css`: page, loading screen and on-screen controls
+- the version number is the `version` line in `index.html`; raise it with every release (1.0.1 for fixes, 1.1.0 for new things)
 - `loading/`: the painted scene of the loading screen, and the logo
 - `manifest.json`, `icon-*.png`: name and icon for the Home Screen
 - `game.js`: world, input, camera, combat and main loop
