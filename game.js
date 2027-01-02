@@ -3,6 +3,7 @@ import { KIND, painted, landscape, setPlain, ambient } from './paint.js';
 import { makeHero } from './hero.js';
 import { FRESH, lookFrom, makeGhost } from './looks.js';
 import { makeAccount } from './account.js';
+import { makeReport } from './report.js';
 import { buildFesta } from './festa.js';
 import { makeCustomizer } from './customize.js';
 import { makeStance } from './stance.js';
@@ -818,7 +819,7 @@ function showPet(dt, k, t) {
 const atlas = makeChart({ $, size: SIZE, me, onToggle(open) { letGo(); hud.inert = open; },
   land: () => ({ name: there.name, img: charts[there.id], x: there.x, goal: questGoal(), places: PLACES.filter(p => landOf(p[1]) === there).map(([name, x, z, , kind]) => { const b = kind === true && BOSSES.find(b => Math.hypot(b.x - x, b.z - z) < 20); return b ? { name: b.name, level: b.level, x, z, kind } : { name, x, z, kind }; }).sort((a, b) => (a.level ?? 0) - (b.level ?? 0)) }) });
 $('chart').addEventListener('click', e => { if (e.detail) e.currentTarget.blur(); settings(false); atlas.show(); });
-const paused = () => account.open || bag.mode || ride.open || petBoard.open || atlas.open || questBoard.open;
+const paused = () => account.open || report.open || bag.mode || ride.open || petBoard.open || atlas.open || questBoard.open;
 // ───────── town festivals: quests from the boards (rules in quests.js) ─────────
 const quests = makeQuests({ fight, me, monsters, needed: () => expNeeded(), riding: () => ride.riding, on: {
   step(q, text) { sound.spark(); spells.fx.burst(me.p.x, me.p.y + 1.6, me.p.z, FIESTAS[q.fiesta].color, 3); if (text) say(text, 2600); save(); },
@@ -878,6 +879,9 @@ const redraw = k => { for (const q in drafts) delete drafts[q]; if (!playing) ch
 const account = makeAccount({ $, kinds: Object.keys(CLASSES), titles: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.title])), heroOf: heroFrom, heroes: () => saves, busy: () => playing && kind, leave: () => leave(),
   put(k, hero) { if (hero) saves[k] = hero; else { delete saves[k]; if (saves.last === k) delete saves.last; } redraw(kind); }, swap(all) { saves = all; redraw(saves.last || kind); }, onToggle(open) { letGo(); hud.inert = $('title').inert = open; } });
 const keep = () => account.keep(); saves = account.first();
+let pace = 0; // seconds a frame takes, smoothed: the speed told in a player's message
+const report = makeReport({ $, account, state: () => ({ playing, kind, level: fight.level, graphics: level }), onToggle(open) { settings(false); letGo(); hud.inert = $('title').inert = open; },
+  details: () => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return { graphics: level, sharpness: +quality.toFixed(2), fps: pace ? Math.round(1 / pace) : null, gpu: String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '').slice(0, 120), kind, level: fight.level, place: playing ? `${landOf(me.p.x).name} ${Math.round(me.p.x - landOf(me.p.x).x)}, ${Math.round(me.p.z)}` : 'First screen' }; } });
 showExp(); showHealth();
 function landed(h) { // any hit, from sword or spell
   if (!playing) return; // something still in flight when the player left
@@ -998,7 +1002,7 @@ stage.addEventListener('contextmenu', e => e.preventDefault());
 const GAME = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyJ', 'Digit1', 'Digit2', 'Digit3', 'Digit4']);
 addEventListener('keydown', e => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (account.open) { if (e.code === 'Escape') account.close(); return; }
+  if (account.open) { if (e.code === 'Escape') account.close(); return; } if (report.open) return;
   if (bag.mode) { if (['Escape', 'KeyB', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); bag.close(); } return; }
   if (ride.open) { if (['Escape', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); ride.hide(); } return; }
   if (petBoard.open) { if (['Escape', 'KeyP', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); petBoard.close(); } return; }
@@ -1083,7 +1087,7 @@ const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound,
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; nameBox.dataset.typed = ''; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; stance.off(); clearGhosts(); dressUp(); $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+function play() { playing = true; report.begin(); stance.off(); clearGhosts(); dressUp(); $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
   if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; fight.woes = {}; monsters.calm(); $('place').classList.remove('on');
@@ -1249,7 +1253,7 @@ let last = 0, frames = 0, here = '';
 const clock = makeClock(step);
 function frame(ms) {
   requestAnimationFrame(frame);
-  const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
+  const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms; if (!paused()) pace += (real - pace) * (pace ? .03 : 1);
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
   const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); guns.show(dt, k); fury.show(dt, shown, playing && kind === 'berserker'); showRage(); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   bag.paint(); if (!playing) customizer.paint();
@@ -1273,7 +1277,7 @@ function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; ride.waitAt(landOf(me.p.x)); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
   hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); renderer.compile(scene, camera); // everything is prepared now, so the first skill, drop or piece of armour does not make a phone stop for a moment
-  window.lanternReady = true; account.begin(); $('play').disabled = false; requestAnimationFrame(frame);
+  window.lanternReady = true; account.begin(); report.begin(); $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));

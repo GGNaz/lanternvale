@@ -53,6 +53,10 @@ export const ACCOUNTS = { url: 'https://abcdefgh.supabase.co', key: 'sb_publisha
 
 These two are meant to be public. The **secret** key (also called `service_role`) and the database password are not: never put them in the game.
 
+## 7. The admin panel
+
+The separate repository `lanternvale-admin` has a private page with players, feedback and announcements. Its `database/admin.sql` also holds the functions the game uses to count visits, take feedback and show the announcement. Until it has been run in this Supabase project, the game plays as usual but feedback cannot be sent.
+
 ## Good to know
 
 - **Lost passwords.** A username account has no email, so nobody can get a reset link. You can set a new password in the SQL Editor once you are sure who is asking:

@@ -26,7 +26,7 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
   });
   const check = ({ data, error }) => { if (error) throw error; return data; };
   const words = e => {
-    const c = e?.code || ''; if (c === 'invalid_credentials') return 'Wrong username or password.'; if (c === 'user_already_exists' || c === 'email_exists') return 'That username is taken. Try another one.';
+    const c = e?.code || ''; if (c === 'user_banned') return 'This account is blocked.'; if (c === 'invalid_credentials') return 'Wrong username or password.'; if (c === 'user_already_exists' || c === 'email_exists') return 'That username is taken. Try another one.';
     if (c === 'weak_password') return 'That password is too easy. Use at least 8 characters.'; if (e?.status === 429) return 'Too many tries. Wait a few minutes.';
     if (e?.status === 0 || e?.name === 'AuthRetryableFetchError' || e instanceof TypeError || !navigator.onLine) return 'No connection. You can keep playing; it saves on this device.'; return 'That did not work. Try again later.';
   };
@@ -138,6 +138,8 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
   return {
     on, get open() { return !sheet.hidden; }, get who() { return who; }, get state() { return state; }, get dirty() { return dirty(); }, close, sync,
     first: () => clean(stored()),
+    // the login of the player for a message to the game's maker; guests have none
+    async token() { if (!who) return null; try { await load(); const { session } = check(await online.auth.getSession()); return session?.user.id === who.id ? session.access_token : null; } catch { return null; } },
     // after every change in the game
     keep() { store(); if (who && !timer && !running && dirty()) timer = setTimeout(sync, WAIT); },
     // once the game stands: back from Google, or a player who was logged in before
