@@ -1,6 +1,6 @@
 # Lanternvale
 
-An original 3D fantasy adventure that runs in the browser. Explore a magic kingdom, create a swordsman, an archer or a wizard, and fight monsters and bosses.
+An original 3D fantasy adventure that runs in the browser. Explore a magic kingdom, create a swordsman, an archer, a wizard, a gunner or a berserker, and fight monsters and bosses.
 
 ## Run it
 
@@ -21,7 +21,7 @@ Then open http://localhost:8000. There is no build step. Three.js and the fonts 
 | Zoom | Scroll | Pinch |
 | Sprint | Shift | Sprint button |
 | Jump | Space | Jump button |
-| Attack | Click or J | Attack button |
+| Attack | Click or J | Attack button | Two magic pistols: right, left, then both | Great axe: slow, heavy and wide |
 | Skills | 1 to 4 | Four buttons around Attack |
 | Bag | B | Bag button |
 | Shop | E near 7 Evelyn | Shop button |
@@ -36,16 +36,18 @@ iPhone browsers do not allow full screen for games. Open the game in Safari, tap
 
 ## Characters
 
-Choose a character, then a face, a hairstyle and a skin color (six of each), type a name and create it. You can change these later on the same screen. Your browser keeps one character of each kind, with its own looks, level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** (under the gear) takes you back to this screen; everything is saved first, except loot still on the ground.
+Choose a character, then a face, a hairstyle and a skin color (six of each), type a name and create it. The look cannot be changed after that. Your browser keeps one character of each kind, with its own looks, level, pesos and bag. Characters you already have show **Continue** and **Delete** instead of the name box. While playing, **Characters** (under the gear) takes you back to this screen; everything is saved first, except loot still on the ground.
 
-| | Swordsman | Archer | Wizard |
-|---|---|---|---|
-| Health at level 1 | 110 | 90 | 85 |
+| | Swordsman | Archer | Wizard | Gunner | Berserker |
+|---|---|---|---|---|---|
+| Health at level 1 | 110 | 90 | 85 | 88 | 125 |
 | Attack | Longsword, up close | Arrows of light, from a distance and on the move | Staff sparks, from a distance |
-| Skill 1 | Crescent Wave: flying slash that cuts through a line of foes | Piercing Thorn: arrow that goes through a line of foes | Firefly Flare: homing fire |
-| Skill 2 | Whirlwind Cut: spin that hits three times | Vine Snare: roots that hold foes in place | Frost Bloom: ice that freezes foes |
-| Skill 3 | Gale Dash: dash through foes unharmed | Wind Step: leap back unharmed while shooting three arrows | Storm Call: lightning on up to five foes |
-| Skill 4 | Skyfall Strike: leap and slam the ground | Rain of Petals: arrows fall over a wide area | Hearth Glow: heals 40% of health |
+| Skill 1 | Crescent Wave: flying slash that cuts through a line of foes | Piercing Thorn: arrow that goes through a line of foes | Firefly Flare: homing fire | Rapid Fire: eight quick bullets at one foe | Savage Cleave: wide cut that hits everyone in front and builds Rage |
+| Skill 2 | Whirlwind Cut: spin that hits three times | Vine Snare: roots that hold foes in place | Frost Bloom: ice that freezes foes | Shadow Roll: roll back unharmed while shooting, then dodge half of all hits for a moment | Blood Rush: charge through foes unharmed; smaller ones are stunned |
+| Skill 3 | Gale Dash: dash through foes unharmed | Wind Step: leap back unharmed while shooting three arrows | Storm Call: lightning on up to five foes | Explosive Shot: bullet that blows up and hurts all foes around | Blood Frenzy: faster, stronger and healed by every hit, but hurt more |
+| Skill 4 | Skyfall Strike: leap and slam the ground | Rain of Petals: arrows fall over a wide area | Hearth Glow: heals 40% of health | Deadeye Barrage: locks on to up to five foes and fires fourteen shots | Apocalypse Slam: leap, smash the ground and send out a ring that throws foes back |
+
+The berserker also has **Rage**, the red ring around the attack button. Every blow given or taken fills it, and a full ring adds 25% damage. It drains after six seconds without fighting. Blood Frenzy uses it up: the fuller the ring, the longer the frenzy lasts (6 to 12 seconds).
 
 ## Graphics
 
@@ -129,7 +131,7 @@ Each comes as a blade, bow or staff. Pesos and the bag are saved for each charac
 
 ## Armor
 
-Every slot has one piece of each rarity, and each character has their own designs: plate for the swordsman, light leaf-shaped armor for the archer, hats and robes for the wizard. Defense is taken off all damage you receive.
+Every slot has one piece of each rarity, and each character has their own designs: plate for the swordsman, light leaf-shaped armor for the archer, hats and robes for the wizard, a long coat, hat and goggles for the gunner, and fur, straps and horned iron for the berserker. Defense is taken off all damage you receive.
 
 | Rarity | Set | Helmet | Gloves | Top | Bottom | Shoes | Full set |
 |---|---|---|---|---|---|---|---|
@@ -234,7 +236,7 @@ Players can go on with the same characters on every device by logging in with Go
 - `rig.js`: joins all parts of a hero, villager or monster into one mesh that follows its joints, and shares equal corners
 - `blobs.js`: the soft spots under everyone that take the place of shadows on Low graphics
 - `ART.md`: art direction and limits for every new model
-- `hero.js`: the wizard, and how all three characters move
+- `hero.js`: the wizard, and how all characters move
 - `looks.js`: the six faces, hairstyles and skin colors, the shirt and shorts, and the faded figures on the creation screen
 - `customize.js`: the rows of the creation screen, only for characters that do not exist yet
 - `stance.js`: how each character poses on that screen
@@ -243,8 +245,12 @@ Players can go on with the same characters on every device by logging in with Go
 - `flourish.js`: the richer skill effects, used on High graphics only
 - `archer.js`: the archer, a young woman of the forest
 - `bow.js`: the archer's arrows and skills
-- `arms.js`: the 18 weapon models, their glow and their pictures
-- `armor.js`: the armor of all three characters, and fitting it to the body
+- `gunner.js`: the gunner, a wandering bounty hunter
+- `guns.js`: the gunner's bullets and skills
+- `berserker.js`: the berserker, a painted warrior
+- `fury.js`: the berserker's Rage and skills
+- `arms.js`: the 30 weapon models, their glow and their pictures
+- `armor.js`: the armor of all characters, and fitting it to the body
 - `rarity.js`: the six rarities and their colors
 - `quests.js`: the festival quests and their rules, without any drawing
 - `festa.js`: the lantern strings, sky lanterns, thatched stores, flower arch and flower crates of Lantern Village

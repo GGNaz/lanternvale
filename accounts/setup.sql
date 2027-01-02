@@ -4,12 +4,15 @@
 -- one saved character of each kind for every player
 create table if not exists public.heroes (
   player   uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  kind     text not null check (kind in ('sword', 'archer', 'wizard')),
+  kind     text not null check (kind in ('sword', 'archer', 'wizard', 'gunner', 'berserker')),
   data     jsonb not null check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 20000),
   rev      uuid not null,                       -- changes with every save, so two devices notice each other
   saved_at timestamptz not null default now(),
   primary key (player, kind)
 );
+-- databases made before the gunner and the berserker existed learn to accept them
+alter table public.heroes drop constraint if exists heroes_kind_check;
+alter table public.heroes add constraint heroes_kind_check check (kind in ('sword', 'archer', 'wizard', 'gunner', 'berserker'));
 
 -- every player can read and change only their own characters; visitors who are not logged in see nothing
 alter table public.heroes enable row level security;

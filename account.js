@@ -40,7 +40,10 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
   }
   const take = (kind, hero, rev) => { if (busy() === kind) { leave(); show('Newer progress from your other device was loaded.'); } put(kind, hero); if (hero) base[kind] = { rev, text: canon(hero) }; else delete base[kind]; };
   const ask = (kind, here, there, guest) => new Promise(done => { if (busy()) leave(); asking = { kind, here, there, guest, done }; show(); }).finally(() => { asking = null; });
+  // a database set up before a character existed refuses it. That one then stays on this device, and the others are still saved
+  let refused = []; const offer = async (kind, was) => { try { return await send(kind, was); } catch (e) { if (e?.code !== '23514') throw e; console.warn('accounts/setup.sql needs to be run again for:', kind); delete base[kind]; refused.push(kind); return true; } };
   async function round(mine) {
+    refused = [];
     const list = check(await rows().select('kind,data,rev')); if (who?.id !== mine) return;
     for (const kind of kinds) {
       const row = list.find(r => r.kind === kind), fresh = row && heroOf(kind, row.data), there = fresh ? { data: fresh, rev: row.rev } : undefined; if (row && !fresh) continue; // not readable by this version: leave it alone
@@ -50,7 +53,7 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
       if (todo === 'adopt') base[kind] = { rev: there.rev, text: canon(here) };
       else if (todo === 'pull') take(kind, fresh, there.rev); else if (todo === 'drop') take(kind, null);
       else if (todo === 'erase') { check(await rows().delete().eq('kind', kind).eq('rev', there.rev)); delete base[kind]; }
-      else if (todo === 'add' || todo === 'update') { if (!await send(kind, todo === 'update' && there.rev)) again = true; }
+      else if (todo === 'add' || todo === 'update') { if (!await offer(kind, todo === 'update' && there.rev)) again = true; }
       else if (!here) delete base[kind];
       if (who?.id !== mine) return; store();
     }
@@ -65,7 +68,7 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
     clearTimeout(timer); timer = 0; if (!on || !who) return Promise.resolve(false); if (running) { again = true; return running; } const mine = who.id;
     return running = (async () => {
       tell('Saving…');
-      try { await load(); const { session } = check(await online.auth.getSession()); if (session?.user.id !== mine) { tell('Log in again to save online'); return false; } let n = 0; do { again = false; await round(mine); } while (again && who?.id === mine && ++n < 4); if (who?.id === mine) tell('Saved online'); return !again; }
+      try { await load(); const { session } = check(await online.auth.getSession()); if (session?.user.id !== mine) { tell('Log in again to save online'); return false; } let n = 0; do { again = false; await round(mine); } while (again && who?.id === mine && ++n < 4); if (who?.id === mine) tell(refused.length ? `Saved online, but the ${refused.map(k => titles[k]).join(' and ')} only on this device` : 'Saved online'); return !again; }
       catch (e) { console.warn('saving online:', e); if (who?.id === mine) tell(e?.status === 401 || e?.code === 'PGRST301' ? 'Log in again to save online' : 'Saved on this device only'); return false; }
       finally { running = null; draw(); if (/online$/.test(state) && dirty() && !timer) timer = setTimeout(sync, WAIT); }
     })();

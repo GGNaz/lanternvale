@@ -69,6 +69,9 @@ function silver() { // the wizard's own: short and tousled, brushed to one side,
 }
 const beard = () => [...Array.from({ length: 7 }, (_, j) => { const i = j - 3, k = Math.abs(i); return lock([[i * .032, .1 + k * .016, .142 - k * .014], [i * .034, .02, .176 - k * .016], [i * .024, -.1 + k * .02, .182 - k * .01], [i * .008, -.2 + k * .035, .165]], .034, .6, 7, 6); }), ...both(s => [lock([[0, .128, .172], [s * .04, .124, .17], [s * .085, .085, .158]], .017, .8, 5, 6)])];
 const one = (name, color, make, brow = color) => ({ name, color, brow, make: () => [[color, make()]] });
+const mohawk = () => [cap(.985), ...steps(15, u => { const a = -.95 + u * 2.75, n = V(0, cos(a), -sin(a)), b = onHead(n, -.012), h = .15 - Math.abs(u - .4) * .09; return lock([b, [(u * 15 % 2 < 1 ? 1 : -1) * .01, b[1] + n.y * h * .6 + .01, b[2] + n.z * h * .6 - .01], [0, b[1] + n.y * h + .012, b[2] + n.z * h - .05]], .034, .75, 7, 6); })]; // shaved sides and a tall crest
+const mane = () => [cap(1.03, -.66, 1.85), ...field({ n: 110, len: .1, w: .04, flow: (v, i) => [v.x * .5 + sin(i * 2.1) * .5, -.3, -.9], lift: (t, v) => .008 + .05 * t * Math.max(.35, v.y) }), ...curtain(15, 1.05, 2 * PI - 1.05, -.1, .05, 1.1), ...curtain(9, 1.7, 2 * PI - 1.7, -.2, .05, 1.16)]; // wild, to the shoulders
+const braids = () => [...slick(.5), ...both(s => Array.from({ length: 9 }, (_, i) => new THREE.SphereGeometry(1, 10, 8).scale(.025 - i * .0008, .027, .023).rotateZ(s * .4).translate(s * (.172 + sin(i * .5) * .014), .17 - i * .04, .075 + i * .011)))];
 export const HAIRS = {
   sword: [one('Buzz cut', '#6b4a38', buzz), one('Side part', '#5a3826', parted), one('Spiky', '#e3ae3c', spiky, '#a8742a'), one('Quiff', '#8a5632', quiff), one('Curls', '#2b2322', curls, '#2b2020'), one('Slicked back', '#3f2a20', slick)],
   archer: [{ name: 'Long with braids', color: '#4b332f', brow: '#4b332f', make: longDark }, one('Bob', '#8e3f2b', () => [cap(1.03, -.66, 1.85), ...bangs(), ...curtain(17, .72, 2 * PI - .72, .04, .05, 1.04)], '#6b2f22'),
@@ -77,21 +80,24 @@ export const HAIRS = {
     { name: 'Twin tails', color: '#c2592f', brow: '#8a3d22', make: () => [['#c2592f', [cap(1.03, -.66, 1.85), ...bangs(), ...slick(.5), ...both(s => tail(s * .185, .225, -.07, .42))]], ['#2f9a8f', both(s => [tie(s * .195, .228, -.085)])]] },
     one('Pixie', '#e9dcc0', () => [...messy(.35), ...bangs()], '#a8946e')],
   wizard: [{ name: 'Silver', color: '#d3c9ee', brow: '#8f7fbd', make: silver }, one('Elder with beard', '#f1ede4', () => [cap(1.02, -.72, 1.8), ...slick(.5), ...curtain(15, 1, 2 * PI - 1, -.12, .05), ...beard()], '#cfc8ba'), one('Side part', '#2b2733', parted), one('Spiky', '#e3ae3c', spiky, '#a8742a'), one('Messy', '#7a4a2e', () => messy(.1)), one('Slicked back', '#8c3327', () => slick(.3), '#6b2a22')],
+  gunner: [one('Messy', '#4a2f22', () => messy(.15)), one('Slicked back', '#2b2322', () => slick(.3)), one('Curls', '#7a4a2e', curls), one('Side part', '#c9863a', parted, '#8f5c26'),
+    { name: 'Low tail', color: '#8c3327', brow: '#6b2a22', make: () => [['#8c3327', [...slick(.5), ...tail(0, .15, -.17, .34, 8)]], ['#c98a54', [tie(0, .15, -.18, .034)]]] }, one('Grey and short', '#a9a49a', buzz, '#7d786e')],
+  berserker: [one('Wild mane', '#7a2f1f', mane, '#4a1d16'), one('Mohawk', '#2b2322', mohawk), { name: 'Braids and beard', color: '#c9863a', brow: '#8f5c26', make: () => [['#c9863a', [...braids(), ...beard()]]] }, one('Shaved', '#3a2a24', buzz), one('Ash spikes', '#b9b0a4', spiky, '#8a8278'), one('Dark mane, bearded', '#2b2733', () => [...mane(), ...beard()])],
 };
 // what a character looked like before there was a choice, and what a new one starts with
-export const OWN = { sword: { face: 0, hair: 4, skin: 4 }, archer: { face: 0, hair: 0, skin: 2 }, wizard: { face: 0, hair: 0, skin: 0 } }, FRESH = { sword: { face: 3, hair: 2, skin: 2 }, archer: OWN.archer, wizard: OWN.wizard };
+export const OWN = { sword: { face: 0, hair: 4, skin: 4 }, archer: { face: 0, hair: 0, skin: 2 }, wizard: { face: 0, hair: 0, skin: 0 }, gunner: { face: 3, hair: 0, skin: 2 }, berserker: { face: 5, hair: 0, skin: 4 } }, FRESH = { sword: { face: 3, hair: 2, skin: 2 }, archer: OWN.archer, wizard: OWN.wizard, gunner: OWN.gunner, berserker: OWN.berserker };
 export const lookFrom = (l, kind) => Object.fromEntries(Object.entries(OWN[kind]).map(([k, v]) => [k, Number.isInteger(l?.[k]) && l[k] >= 0 && l[k] < 6 ? l[k] : v]));
 
 // hair as meshes. `high` holds what would come through a hat or a closed cap
 const fits = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > .3 && Math.hypot(p.getX(i), p.getZ(i) + .012) > .219 - .27 * (p.getY(i) - .305)) return false; return true; }, made = {};
 export function makeHair(kind, i, { mat, ink }) {
-  const sets = made[kind + i] ??= (() => { const all = HAIRS[kind][i].make(), low = all.map(([c, l]) => [c, l.filter((g, n) => !n || !i || fits(g))]), high = all.map(([c, l]) => [c, l.filter((g, n) => n && i && !fits(g))]); return [low, high].map(s => s.filter(q => q[1].length).map(([c, l]) => [c, join(l)])); })();
+  const sets = made[kind + i] ??= (() => { const trim = !i && ['sword', 'archer', 'wizard'].includes(kind), /* made to lie under a hat already */ all = HAIRS[kind][i].make(), low = all.map(([c, l]) => [c, l.filter((g, n) => !n || trim || fits(g))]), high = all.map(([c, l]) => [c, l.filter((g, n) => n && !trim && !fits(g))]); return [low, high].map(s => s.filter(q => q[1].length).map(([c, l]) => [c, join(l)])); })();
   const root = new THREE.Group(), parts = sets.map(s => { const g = new THREE.Group(); root.add(g); if (!s.length) return g; for (const [c, geo] of s) { const m = new THREE.Mesh(geo, mat(c)); m.castShadow = m.receiveShadow = true; g.add(m, new THREE.Mesh(geo, ink)); } return g; });
   return { root, high: parts[1] };
 }
 
 // ───────── shirt and shorts ─────────
-const WEAR = { sword: { a: '#2f8a5b', b: '#f4efe2', shorts: '#7d5f42', shoes: '#8a7763' }, archer: { a: '#e08a3c', b: '#f6ead0', shorts: '#8a6644', shoes: '#8a5a38' }, wizard: { a: '#6a4aa8', b: '#efe8f6', shorts: '#54606e', shoes: '#6d5a4c' } };
+const WEAR = { sword: { a: '#2f8a5b', b: '#f4efe2', shorts: '#7d5f42', shoes: '#8a7763' }, archer: { a: '#e08a3c', b: '#f6ead0', shorts: '#8a6644', shoes: '#8a5a38' }, wizard: { a: '#6a4aa8', b: '#efe8f6', shorts: '#54606e', shoes: '#6d5a4c' }, gunner: { a: '#7a4a30', b: '#ead8b4', shorts: '#4a4038', shoes: '#4c3528' }, berserker: { a: '#9a2f2a', b: '#eadfca', shorts: '#4f4540', shoes: '#5a4232' } };
 export const CLOTH = Object.values(WEAR).flatMap(w => [w.a, w.b, w.shorts]), ALL_HAIR = Object.values(HAIRS).flat().map(h => h.color).concat('#a8683a');
 // a smooth turned form cut into level bands, with the two colours taking turns
 function striped(rows, sx, sz, band, sides = 20) {

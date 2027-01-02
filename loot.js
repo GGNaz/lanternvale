@@ -28,7 +28,7 @@ const BETA = 1.2; // beta test: every weapon chance below is multiplied by this;
 const BOSS = { duwende: [.3, .05, .01], tiyanak: [.35, .08, .02], shokoy: [.4, .12, .03], tikbalang: [.45, .18, .05], kapre: [.38, .1, .025], pugot: [.42, .14, .04] };
 // a normal monster: uncommon 3% and rare 0.6% at level 1, 6% and 2.5% at level 20
 export const oddsFor = (type, level, boss) => { const l = Math.min(level, 30); return (boss ? [0, 0, 0, ...BOSS[type]] : [0, .03 + .0015 * l, .005 + .001 * l]).map(v => v * BETA); };
-export const NOUN = { sword: { weapon: 'Blade', helmet: 'Helm', gloves: 'Gauntlets', top: 'Cuirass', bottom: 'Greaves', shoes: 'Sabatons' }, archer: { weapon: 'Bow', helmet: 'Crest', gloves: 'Bracers', top: 'Jerkin', bottom: 'Leggings', shoes: 'Boots' }, wizard: { weapon: 'Staff', helmet: 'Hat', gloves: 'Gloves', top: 'Mantle', bottom: 'Robe', shoes: 'Shoes' } };
+export const NOUN = { sword: { weapon: 'Blade', helmet: 'Helm', gloves: 'Gauntlets', top: 'Cuirass', bottom: 'Greaves', shoes: 'Sabatons' }, archer: { weapon: 'Bow', helmet: 'Crest', gloves: 'Bracers', top: 'Jerkin', bottom: 'Leggings', shoes: 'Boots' }, wizard: { weapon: 'Staff', helmet: 'Hat', gloves: 'Gloves', top: 'Mantle', bottom: 'Robe', shoes: 'Shoes' }, gunner: { weapon: 'Pistols', helmet: 'Hat', gloves: 'Gloves', top: 'Coat', bottom: 'Trousers', shoes: 'Boots' }, berserker: { weapon: 'Greataxe', helmet: 'Warhelm', gloves: 'Bracers', top: 'Harness', bottom: 'Warkilt', shoes: 'Warboots' } };
 // what a piece does, for labels: damage for a weapon, defense for armour
 export const gain = id => `+${Math.round((ITEMS[id].bonus ?? ITEMS[id].guard) * 100)}%`, effect = id => `${ITEMS[id].slot ? 'Defense' : 'Damage'} ${gain(id)}`;
 export const itemName = (kind, id) => `${ITEMS[id].name} ${NOUN[kind][ITEMS[id].slot ?? 'weapon']}`, placeOf = id => ITEMS[id].slot ?? 'weapon', sellPrice = id => Math.round(ITEMS[id].price * .4);
@@ -66,7 +66,7 @@ export function makeLoot({ armory, scene, surface, blocked, sound, fx, onGold, o
 
   function lay(id, x, y, z, kind) {
     const s = stands[id] ??= makeStand(id); Object.assign(s, { on: true, age: 0, x, y, z }); s.root.position.set(x, y, z); s.root.visible = true; if (s.kind === kind) return;
-    s.gear?.root.removeFromParent(); s.kind = kind; s.gear = ITEMS[id].slot ? armory.tailor.still(kind, id) : armory.make(kind, ITEMS[id].tier); if (!ITEMS[id].slot) s.gear.root.position.y = { sword: -.44, archer: 0, wizard: -.1 }[kind]; s.float.add(s.gear.root);
+    s.gear?.root.removeFromParent(); s.kind = kind; s.gear = ITEMS[id].slot ? armory.tailor.still(kind, id) : armory.make(kind, ITEMS[id].tier); if (!ITEMS[id].slot) s.gear.root.position.y = { sword: -.44, archer: 0, wizard: -.1, gunner: -.1, berserker: -.12 }[kind]; s.float.add(s.gear.root);
   }
   // h: the defeated monster, as told by monsters.hurt
   function drop(h, kind, plenty = 1) { // plenty: more pesos, thanks to a pet

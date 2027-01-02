@@ -39,13 +39,13 @@ Bright red names and crowns belong to monsters. Yellow is for buttons and reward
 - Joints: hips, chest, head, and two for each arm and leg. `pose()` in `game.js` moves them all, so a new figure walks without extra work.
 - Villagers come from the wardrobe in `folk.js`: hair, hat and clothes are mixed by name. Add new clothes there so everyone can wear them.
 - Faces, hairstyles and skin colors that players choose are in `looks.js`, always six of each. A hairstyle is a list of locks around the head; those that would come through a hat are found by `fits()`. New skin colors go in `SKINS`, never straight into a model.
-- Each playable class needs its own outline from behind: broad shoulder plates, long hair with a quiver and bow, or a tall hat.
+- Each playable class needs its own outline from behind: broad shoulder plates, long hair with a quiver and bow, a tall hat, a long coat under a wide brim, or bare arms with fur shoulders and a great axe.
 
 ## Weapons
 
 - Six rarities, each with its own colour: Common grey, Uncommon green, Rare blue, Epic violet, Legendary gold, Mythical crimson. `RARITY` in `rarity.js` holds them.
-- A new weapon is one more function in `SWORDS`, `BOWS` or `STAVES` in `arms.js`. The higher the rarity, the bolder the outline and the more it glows; Common never glows.
-- Limits: 9,000 triangles and eight draws with everything on. Movement happens in shaders, never by changing geometry each frame.
+- A new weapon is one more function in `SWORDS`, `BOWS`, `STAVES`, `PISTOLS` or `AXES` in `arms.js`. The pistols are old magic artifacts, never modern guns. The higher the rarity, the bolder the outline and the more it glows; Common never glows.
+- Limits: 9,000 triangles and eight draws with everything on (ten draws for a pair of pistols). Movement happens in shaders, never by changing geometry each frame.
 
 ## Armor
 

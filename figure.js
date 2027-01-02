@@ -50,6 +50,11 @@ function mouth(g, line, { mouth: m, man }) {
 function face(mood, look, size) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.scale(size / 512, size / 512); g.lineCap = g.lineJoin = 'round';
   const soft = BROWS[look.mood] ?? BROWS.soft, line = (w, col, ...p) => { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) g.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); g.stroke(); };
+  if (look.war) { // war paint: a band across the eyes, claw marks down one cheek and an old scar on the other
+    g.fillStyle = look.war; g.globalAlpha = .88; g.beginPath(); g.moveTo(66, 236); g.quadraticCurveTo(160, 206, 256, 226); g.quadraticCurveTo(352, 206, 446, 236); g.quadraticCurveTo(440, 268, 448, 292); g.quadraticCurveTo(350, 300, 256, 276); g.quadraticCurveTo(162, 300, 64, 292); g.quadraticCurveTo(72, 262, 66, 236); g.fill();
+    for (const [x, l] of [[128, 92], [154, 104], [180, 84]]) { g.beginPath(); g.moveTo(x - 8, 284); g.lineTo(x + 8, 284); g.quadraticCurveTo(x + 6, 284 + l * .6, x - 6, 284 + l); g.quadraticCurveTo(x - 10, 284 + l * .5, x - 8, 284); g.fill(); } g.globalAlpha = 1;
+    line(9, '#7a2f26', 372, 176, 352, 250, 366, 352); line(4.5, '#f0cdb6', 372, 180, 353, 250, 365, 348);
+  }
   for (const s of [-1, 1]) {
     const b = g.createRadialGradient(256 + s * 122, 322, 4, 256 + s * 122, 322, 46); b.addColorStop(0, '#e8745a44'); b.addColorStop(1, '#e8745a00'); g.fillStyle = b; g.fillRect(0, 250, 512, 150);
     g.save(); g.translate(256 + s * 96, 262); g.scale(s * (look.man ? .76 : 1), look.man ? .66 : 1);

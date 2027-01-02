@@ -37,7 +37,7 @@ export function makeSpells({ surface, blast, scene, ground, blocked, monsters, s
   const soft = canvasTexture(128, (g, c) => { const r = g.createRadialGradient(c, c, 0, c, c, c); r.addColorStop(0, '#fff'); r.addColorStop(.25, '#ffffff88'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
   const halo = (color, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color, ...add })); s.scale.setScalar(size); s.visible = false; scene.add(s); return s; };
 
-  const flares = Array.from({ length: 4 }, () => ({ life: 0, big: halo('#ff9a2e', 1.7), small: halo('#fff3c4', .7) })), flash = halo('#fff', 1); let flashLife = 0;
+  const flares = Array.from({ length: 4 }, () => ({ life: 0, big: halo('#ff9a2e', 1.7), small: halo('#fff3c4', .7) })), flash = halo('#fff', 1); flash.material.depthTest = false; let flashLife = 0; // drawn over the ground, which would cut it off in a straight line
   const burst = (x, y, z, color, size) => { flash.position.set(x, y, z); flash.material.color.set(color); flash.userData.size = size; flashLife = 1; };
 
   // ice crystals

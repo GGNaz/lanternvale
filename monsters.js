@@ -477,12 +477,12 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     if (s.hp <= 0) { r.burst = true; s.dead = s.boss ? 90 : s.type === 'duwende' ? 14 : 20; s.state = 'idle'; if (s.boss) { zones.length = 0; powers.free(s); s.ward = 0; } thaw(s); s.root.visible = s.bar.visible = s.tag.visible = false; splash(s, s.boss ? 60 : 22); } return r;
   }
   const thaw = s => { s.frozen = 0; s.mat.color.set('#ffffff'); };
-  function strike(p, face, reach, heavy) {
+  function strike(p, face, reach, heavy, might = 1) {
     const hits = [];
     for (const s of all) {
       if (s.dead) continue; const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz); if (d > reach + s.size * .5 || Math.abs(s.y - p.y) > 2 + (s.kind.sink ?? 0)) continue;
       if (d > .9 && (dx * Math.sin(face) + dz * Math.cos(face)) / d < .15) continue;
-      const crit = Math.random() < .16; hits.push(hurt(s, Math.round((heavy ? 19 + Math.random() * 6 : 9 + Math.random() * 4) * (crit ? 1.7 : 1)), crit, dx, dz, 5.5));
+      const crit = Math.random() < .16; hits.push(hurt(s, Math.round((heavy ? 19 + Math.random() * 6 : 9 + Math.random() * 4) * might * (crit ? 1.7 : 1)), crit, dx, dz, 5.5));
     }
     return hits;
   }

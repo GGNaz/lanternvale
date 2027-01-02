@@ -24,6 +24,8 @@ import { PETS, petsFrom, makeFollower } from './pets.js';
 import { makePetModels } from './petmodels.js';
 import { buildPetShop, makePetBoard } from './petshop.js';
 import { makeShots, SHOTS } from './bow.js';
+import { TRICKS, makeGuns } from './guns.js';
+import { FURIES, RAGE, makeFury } from './fury.js';
 import { makeSpells, SPELLS } from './spells.js';
 import { makeArts, ARTS } from './blades.js';
 import { makeFlourish } from './flourish.js';
@@ -637,12 +639,15 @@ function pose(p, phase, pace, air, wade, t, dt) {
   p.head.rotation.x = -p.chest.rotation.x * .7; p.chest.scale.y = 1 + Math.sin(t * 1.7) * .008;
   p.scarf.forEach(([o, i, s]) => { o.rotation.x = (i ? .03 : .12) + pace * (i ? .06 : 1.25) + Math.sin(t * (2.5 + pace * 9) - i * .9 + s) * (.04 + pace * .13); o.rotation.z = s * (i ? 0 : .12) + Math.sin(t * 2 - i + s) * .04; });
 }
-// the three characters a player can create; nimble: how much of her speed she keeps while attacking
+// the five characters a player can create; nimble: how much of their speed they keep while attacking; rate: how fast they attack
 const CLASSES = {
   sword: { title: 'Swordsman', skills: ARTS, hp: 110, grow: 13, mana: 6 },
   wizard: { title: 'Wizard', skills: SPELLS, hp: 85, grow: 10, mana: 9 },
   archer: { title: 'Archer', skills: SHOTS, hp: 90, grow: 11, mana: 9, nimble: .75 },
+  gunner: { title: 'Gunner', skills: TRICKS, hp: 88, grow: 11, mana: 9, nimble: .8, rate: 1.35 },
+  berserker: { title: 'Berserker', skills: FURIES, hp: 125, grow: 14, mana: 7, nimble: .35, rate: .84 },
 };
+const FAR = { wizard: 14, archer: 17, gunner: 15 }; // how far those who shoot can see a target; the others fight up close
 const armory = makeArmory({ Batch, sky: () => NOON, time, rich: () => level !== 'low' }), heroes = {}; let kind = 'sword', hero = heroes.sword = makeHero(scene, 'sword', armory);
 const folk = [
   [6.6, 94, 1.2, { hair: '#3c2a21', top: '#d9512f', trim: '#fff0cf', hat: 'bandana', wear: ['apron'], skin: '#e8b083' }], [-6.4, 63.6, -1.2, { hair: '#4a3020', top: '#6f8f4e', trim: '#ffd873', hat: 'salakot', wear: ['vest'], skin: '#c98d62' }],
@@ -761,7 +766,7 @@ const shown = { p: new THREE.Vector3(0, 0, 146), face: Math.PI };
 const cam = { yaw: 0, pitch: .2, dist: 5.6, now: 5.6, idle: 9, free: 9, drag: 0 }; // free: seconds since the player last turned the view on purpose
 const input = { keys: new Set(), jx: 0, jy: 0, sprint: false, jump: false };
 let playing = false;
-const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0), woes: {} }; // woes: what a boss has done to the hero, each { t: seconds left, k: strength }
+const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0), woes: {}, evade: 0, rage: 0, frenzy: 0 }; // woes: what a boss has done to the hero, each { t: seconds left, k: strength }
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
 const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, reach: () => gfx.foes, painted, tell: (...a) => pop(...a), blind: () => fight.woes.miss ? .4 : 0, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
@@ -779,16 +784,16 @@ showHealth();
 function attack() { if (fight.cast || ride.riding || fight.woes.stun || fight.woes.fear) return; if (kind === 'sword' && fight.t < 0 && fight.ready <= 0) sound.draw(); if (fight.t < 0) beginSwing(fight.ready > 0 ? (fight.combo + 1) % 3 : 0); else if (fight.t > .3) fight.next = true; }
 function beginSwing(combo) {
   Object.assign(fight, { t: 0, combo, next: false, struck: false, ready: 1.1 });
-  const far = { wizard: 14, archer: 17 }[kind], s = monsters.nearest(me.p, far ?? 4.2); if (!far) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
+  const far = FAR[kind], axe = kind === 'berserker', s = monsters.nearest(me.p, far ?? (axe ? 4.8 : 4.2)); if (axe) sound.heave(); else if (!far) sound.swing(combo === 2); if (s) me.face = Math.atan2(s.x - me.p.x, s.z - me.p.z); // turn to whatever is closest
   if (!far && me.ground && !me.swim) { me.vx += Math.sin(me.face) * 5; me.vz += Math.cos(me.face) * 5; }
 }
 function combat(dt) {
   for (const k in fight.woes) if ((fight.woes[k].t -= dt) <= 0) delete fight.woes[k]; me.weak = fight.hp < maxHp() * .35;
-  fight.safe = Math.max(0, fight.safe - dt); if (playing && kind === 'sword' && fight.t < 0 && fight.ready > 0 && fight.ready <= dt) sound.sheathe(); fight.ready = Math.max(0, fight.ready - dt); fight.shake = Math.max(0, fight.shake - dt * 5);
+  fight.safe = Math.max(0, fight.safe - dt); fight.evade = Math.max(0, fight.evade - dt); if (playing && kind === 'sword' && fight.t < 0 && fight.ready > 0 && fight.ready <= dt) sound.sheathe(); fight.ready = Math.max(0, fight.ready - dt); fight.shake = Math.max(0, fight.shake - dt * 5);
   if (fight.t >= 0) {
-    fight.t += dt / SWING[fight.combo];
+    fight.t += dt / SWING[fight.combo] * (CLASSES[kind].rate ?? 1) * (fight.frenzy > 0 ? RAGE.speed : 1);
     if (!fight.struck && fight.t > .34) {
-      fight.struck = true; if (kind === 'wizard') spells.spark(me); if (kind === 'archer') shots.loose(me, fight.combo); const hits = kind !== 'sword' ? [] : monsters.strike(me.p, me.face, fight.combo === 2 ? 2.9 : 2.5, fight.combo === 2); if (kind === 'sword') world.blast(me.p.x, me.p.y + .5, me.p.z, 2, fight.combo === 2 ? 190 : 120, Math.sin(me.face), Math.cos(me.face));
+      fight.struck = true; if (kind === 'wizard') spells.spark(me); if (kind === 'archer') shots.loose(me, fight.combo); if (kind === 'gunner') guns.loose(me, fight.combo); const axe = kind === 'berserker', hits = FAR[kind] ? [] : monsters.strike(me.p, me.face, (fight.combo === 2 ? 2.9 : 2.5) + (axe ? .5 : 0), fight.combo === 2, axe ? 1.35 : 1); if (!FAR[kind]) world.blast(me.p.x, me.p.y + .5, me.p.z, 2, fight.combo === 2 ? 190 : 120, Math.sin(me.face), Math.cos(me.face));
       if (hits.length) { fight.shake = fight.combo === 2 ? .8 : .45; hits.forEach(landed); fight.mana = Math.min(100, fight.mana + 4); }
     }
     if (fight.t >= 1) { fight.t = -1; fight.ready = 1.1; if (fight.next) beginSwing((fight.combo + 1) % 3); }
@@ -847,7 +852,7 @@ const accept = () => { const o = offer(); if (o === 'shop') bag.open('shop'); if
 const expNeeded = () => Math.round(50 * 1.32 ** (fight.level - 1));
 function showExp() { const p = Math.min(99, Math.floor(fight.exp / expNeeded() * 100)), b = $('exp'); b.style.setProperty('--full', p / 100); b.setAttribute('aria-valuenow', p); $('expText').textContent = `Level ${fight.level} · ${p}%`; setPower(); }
 const defense = () => WEAR.reduce((sum, s) => sum + (ITEMS[fight.worn[s]]?.guard ?? 0), 0);
-const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.worn.weapon]?.bonus ?? 0)) * (1 + buff('power')), buff('crit'));
+const setPower = () => monsters.setPower((1 + .08 * (fight.level - 1)) * (1 + (ITEMS[fight.worn.weapon]?.bonus ?? 0)) * (1 + buff('power')) * (kind === 'berserker' ? fury.might() : 1), buff('crit'));
 // on the creation screen a new character wears a shirt and shorts, and nobody a helmet, so the face and hair show
 const dressUp = () => hero.dress(playing ? fight.worn : saves[kind]?.name ? { ...fight.worn, helmet: '' } : {});
 // the weapon in hand and the bag button
@@ -878,6 +883,7 @@ function landed(h) { // any hit, from sword or spell
   if (!playing) return; // something still in flight when the player left
   if (h.miss) { sound.fizzle(); return pop(h.x, h.y, h.z, h.miss, 'miss'); }
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
+  if (kind === 'berserker') { fury.gain(RAGE.blow); if (fury.raging()) { fight.hp = Math.min(maxHp(), fight.hp + Math.min(maxHp() * .05, h.dmg * RAGE.drink)); showHealth(); } }
   if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); const exp = Math.round(h.exp * (1 + buff('exp'))); pop(h.x, h.y - .5, h.z, `+${exp} EXP`, 'exp'); gainExp(exp); quests.kill(h.type); loot.drop(h, kind, 1 + buff('pesos')); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
@@ -888,7 +894,7 @@ const loot = makeLoot({ armory, scene, surface, blocked: world.inside, sound, fx
   onFull() { sound.fizzle(); say('Your bag is full', 2500); },
   onGold(n) { fight.gold += n; save(); showLoot(); pop(me.p.x, me.p.y + 2.1, me.p.z, `+₱${n}`, 'gold'); },
   onWeapon(id) { if (!bag.hasRoom(id)) return false; const better = bag.take(id); sound.levelUp(); say(better ? `${ITEMS[id].rarity}! ${itemName(kind, id)}, ${effect(id).toLowerCase()}` : `${itemName(kind, id)} is in your bag`, 5000); return true; } });
-const shots = makeShots({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), moves = { sword: arts, archer: shots };
+const shots = makeShots({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast }), guns = makeGuns({ flair, surface, scene, ground, blocked: world.inside, monsters, sound, fx: spells.fx, blast: world.blast, evade(t) { fight.evade = t; } }), fury = makeFury({ flair, surface, scene, monsters, sound, fx: spells.fx, blast: world.blast, fight }), moves = { sword: arts, archer: shots, gunner: guns, berserker: fury };
 function castSpell(i) {
   const spell = CLASSES[kind].skills[i]; if (!playing || fight.cast || ride.riding || fight.woes.stun || fight.woes.fear) return;
   if (fight.t >= 0 && fight.t < .6) return; // finish the sword swing first
@@ -899,6 +905,12 @@ function castSpell(i) {
 }
 const spellButtons = [...document.querySelectorAll('#spells button')];
 spellButtons.forEach((b, i) => { b.addEventListener('pointerdown', e => { e.preventDefault(); castSpell(i); }); b.addEventListener('click', e => { if (!e.detail) castSpell(i); }); b.addEventListener('animationend', () => b.classList.remove('no')); });
+// the red ring round the attack button, and everything else that follows the berserker's Rage
+let rageSeen = -1, mightSeen = 1;
+function showRage() {
+  const mine = playing && kind === 'berserker'; hero.rage?.(mine && fury.raging()); if (!mine) return; const v = Math.round(fury.raging() ? 100 : fight.rage), m = fury.might(); if (m !== mightSeen) { mightSeen = m; setPower(); }
+  if (v !== rageSeen) { rageSeen = v; $('hit').style.setProperty('--rage', v / 100); $('hit').setAttribute('aria-label', `Attack. Rage ${v}%`); } $('hit').classList.toggle('frenzy', fury.raging());
+}
 const drawn = []; // only touch the page when a value really changes
 function magic(dt) {
   fight.mana = Math.min(100, fight.mana + CLASSES[kind].mana * (1 + buff('mana')) * dt);
@@ -927,9 +939,10 @@ const WOES = { slow: 'Slowed', miss: 'Cursed: blows may miss', stun: 'Stunned', 
 // woe: list of [what, seconds, strength]; push: how hard it throws; drip: a small loss that neither throws nor gives a moment of safety. Returns whether it landed
 function bumped(x, z, level, mult = 1, { push = 7, woe, drip } = {}) {
   if (fight.safe > 0 && !drip || fight.cast?.guard || !playing || ride.riding) return false;
+  if (fight.evade > 0 && !drip && Math.random() < .5) { fight.safe = .5; pop(me.p.x, me.p.y + 2, me.p.z, 'Dodge', 'miss'); return false; } // quick feet after Shadow Roll
   for (const [what, t, k = 1] of woe ?? []) { const w = fight.woes[what]; if (w) w.t = Math.max(w.t, t); else { fight.woes[what] = { t, k, x, z }; if (!drip) pop(me.p.x, me.p.y + 2.5, me.p.z, WOES[what].split(':')[0], 'miss'); } }
-  if (!mult) return true; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult * (1 - buff('guard')) * (1 - defense())); fight.hp = Math.max(0, fight.hp - dmg); fight.rest = 0; if (drip) fight.shake = Math.max(fight.shake, .25); else { fight.safe = 1.5; fight.shake = 1; me.vx = x * push; me.vz = z * push; me.vy = 3.6; me.ground = false; me.late = 0; } sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
-  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.woes = {}; fight.safe = 3; fight.t = -1; fight.cast = null; { const { x, z } = spawnOf(landOf(me.p.x)); me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
+  if (!mult) return true; const dmg = Math.round(range(14, 22) * (1 + .12 * (level - 1)) * mult * (1 - buff('guard')) * (1 - defense()) * (fight.frenzy > 0 ? RAGE.taken : 1)); if (kind === 'berserker') fury.gain(drip ? 1 : RAGE.hurt); fight.hp = Math.max(0, fight.hp - dmg); fight.rest = 0; if (drip) fight.shake = Math.max(fight.shake, .25); else { fight.safe = 1.5; fight.shake = 1; me.vx = x * push; me.vz = z * push; me.vy = 3.6; me.ground = false; me.late = 0; } sound.hurt(); pop(me.p.x, me.p.y + 2, me.p.z, `−${dmg}`, 'ouch');
+  if (fight.hp <= 0) { fight.hp = maxHp(); monsters.calm(); fight.woes = {}; fury.clear(); fight.evade = 0; fight.safe = 3; fight.t = -1; fight.cast = null; { const { x, z } = spawnOf(landOf(me.p.x)); me.p.set(x, ground(x, z), z); } me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; sound.faint(); say('You wake beside the road'); }
   me.weak = fight.hp < maxHp() * .35; showHealth(); return fight.safe < 3; // false when the hero fell
 }
 const ways = [...document.querySelectorAll('.way')];
@@ -1025,10 +1038,10 @@ addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear'))
 addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
 const customizer = makeCustomizer({ $, renderer, sky: () => NOON, onPick(l) { if (saves[kind]) return; hero.look(l); drafts[kind] = l; } }), stance = makeStance({ calm: matchMedia('(prefers-reduced-motion:reduce)').matches });
-// the other two characters stand faded behind the chosen one. They are made one at a time, once the screen is quiet, and not at all on Low
+// two of the other characters stand faded behind the chosen one. They are made one at a time, once the screen is quiet, and not at all on Low
 let ghosts = [], ghostTimer; const clearGhosts = () => { clearTimeout(ghostTimer); for (const g of ghosts) g.free(); ghosts = []; };
 function haunt() {
-  clearGhosts(); if (playing || level === 'low') return; const todo = Object.keys(CLASSES).filter(k => k !== kind).map((k, i) => [k, i ? 1 : -1]);
+  clearGhosts(); if (playing || level === 'low') return; const all = Object.keys(CLASSES), i = all.indexOf(kind), todo = [[all.at(i - 1), -1], [all[(i + 1) % all.length], 1]];
   const next = () => {
     if (playing || level === 'low') return; if (customizer.busy) { ghostTimer = setTimeout(next, 200); return; } const [k, side] = todo.shift(), h = heroes[k] ??= makeHero(scene, k, armory); h.root.visible = true; h.look(lookOf(k)); h.dress({}); h.wear(0); for (let i = 0; i < 20; i++) { h.rest(); pose(h, 0, 0, false, false, 0, .05); h.act(null, null, false, 0, .05); } h.rest();
     const g = makeGhost(h.root); h.root.visible = false; const s = aside(), off = (s / 4.4 + side * .27) * 5.9 - s, x = shown.p.x + Math.cos(.42) * off + Math.sin(.42) * 1.5, z = shown.p.z + Math.sin(.42) * off - Math.cos(.42) * 1.5; g.root.position.set(x, ground(x, z), z); g.root.rotation.y = -.42 - Math.atan(s / 4.4) * .7; scene.add(g.root); ghosts.push(g); if (todo.length) ghostTimer = setTimeout(next, 250);
@@ -1038,7 +1051,7 @@ function haunt() {
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
   stance.off(); stance.start(); kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter(); hero.look(lookOf(k)); if (!s) customizer.show(k, hero, lookOf(k)); haunt();
-  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', quests: questsFrom(s), t: -1, cast: null, mana: 100 }); quests.reset(); marks.clear(); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.quest = ''; drawn.mana = -1; showExp(); showHealth(); showLoot();
+  Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', quests: questsFrom(s), t: -1, cast: null, mana: 100, evade: 0 }); fury.clear(); rageSeen = -1; quests.reset(); marks.clear(); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.quest = ''; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
   picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.${s ? '' : ' The look cannot be changed after creating.'}`;
@@ -1103,14 +1116,14 @@ function readMove(dt) { // once a frame; the steps that follow use what it finds
 // ───────── one step of the game, always 1/60 s ─────────
 function step(dt) {
   world.begin(); me.was = me.face; if (ride.riding) input.jump = false; else walk(dt); ride.step(dt); combat(dt); if (playing) magic(dt);
-  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); shots.step(dt); loot.step(dt, me); if (playing) quests.step(dt); roam(dt); world.solve(); follower.step(dt, me, !playing || !fight.pet || ride.riding);
+  monsters.step(dt, me, bumped); spells.step(dt); arts.step(dt); shots.step(dt); guns.step(dt); fury.step(dt, me); loot.step(dt, me); if (playing) quests.step(dt); roam(dt); world.solve(); follower.step(dt, me, !playing || !fight.pet || ride.riding);
   me.speed = Math.hypot(me.p.x - me.px, me.p.z - me.pz) / dt; if (me.speed > 60 || ride.riding) me.speed = 0; // woke up somewhere else
 }
 function walk(dt) {
   const { slow, stun, fear, turned } = fight.woes, can = playing && !stun && !fear, way = turned ? -1 : 1, ix = can ? move.x * way : 0, iy = can ? move.y * way : 0; if (!can) input.jump = false; const mag = Math.min(1, Math.hypot(ix, iy));
   const sn = Math.sin(cam.yaw), cs = Math.cos(cam.yaw), top = (me.swim ? 3.2 * (1 + buff('swim')) : (move.sprint ? 10.5 : 6) * (1 + buff('speed'))) * (fight.t >= 0 ? CLASSES[kind].nimble ?? .3 : fight.cast ? .45 : 1) * (slow?.k ?? 1);
   const tx = fear ? fear.x * 5 : (ix * cs + iy * sn) * top, tz = fear ? fear.z * 5 : (-ix * sn + iy * cs) * top, k = damp(me.ground ? 11 : 3, dt);
-  me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; me.ghost = fight.cast?.pose === 'dash';
+  me.vx += (tx - me.vx) * k; me.vz += (tz - me.vz) * k; me.ghost = ['dash', 'rush', 'roll'].includes(fight.cast?.pose);
   if ((mag > .05 || fear) && fight.t < 0 && !fight.cast) { let d = Math.atan2(tx, tz) - me.face; d = Math.atan2(Math.sin(d), Math.cos(d)); me.face += d * damp(12, dt); }
   const feet = me.p.y; world.move(me, me.vx * dt, me.vz * dt);
   let f = world.support(me, feet); const w = waterAt(me.p.x, me.p.z) - 1.15; me.swim = f < w && me.p.y < w + .3; if (me.swim) f = w + Math.sin(time.value * 2.4) * .05;
@@ -1237,7 +1250,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms;
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
-  const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); guns.show(dt, k); fury.show(dt, shown, playing && kind === 'berserker'); showRage(); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position);

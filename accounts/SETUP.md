@@ -10,7 +10,7 @@ The game has no login until the two values in `account-config.js` are filled in.
 ## 2. Add the table and its rules
 
 1. Open **SQL Editor** and start a new query.
-2. Paste everything from `accounts/setup.sql` and press **Run**. It should answer "Success". Running it again is safe.
+2. Paste everything from `accounts/setup.sql` and press **Run**. It should answer "Success". Running it again is safe. Do that whenever this file changes, for example after a new kind of character is added: until then the new kind is only saved on the player's own device.
 
 ## 3. Settings for usernames
 
