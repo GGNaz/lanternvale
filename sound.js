@@ -101,7 +101,7 @@ export const sound = {
   charge: go(t => { note('sawtooth', 180, t, .3, .05, .2, fx, 2.6); note('sine', 360, t, .3, .1, .2, fx, 2.6); }),
   lock: go(t => [0, 1, 2].forEach(i => { note('square', 1180, t + i * .06, .035, .06, .002, fx); note('sine', 1770, t + i * .06, .07, .08, .002, fx); })),
   heave: go(t => { hiss(t + .04, .36, .62, 420, 2300, 'bandpass', 1.4); note('sine', 95, t + .04, .26, .22, .05, fx, .7); }),
-  roar: go(t => { for (const [f, v] of [[92, .3], [138, .2], [185, .12]]) note('sawtooth', jitter(f), t, .75, v * .5, .08, fx, .62); hiss(t, .8, .42, 900, 260, 'bandpass', 1.1); note('sine', 60, t + .1, .8, .4, .05, fx, .7); }),
+  rage: go(t => { for (const [f, v] of [[92, .3], [138, .2], [185, .12]]) note('sawtooth', jitter(f), t, .75, v * .5, .08, fx, .62); hiss(t, .8, .42, 900, 260, 'bandpass', 1.1); note('sine', 60, t + .1, .8, .4, .05, fx, .7); }),
   quake: go(t => { note('sine', 90, t, .95, .9, .003, fx, .28); hiss(t, .9, .7, 1600, 70, 'lowpass'); hiss(t + .12, .7, .35, 500, 120, 'lowpass'); note('square', 1100, t, .1, .08, .002, fx, .6); }),
   vine: go(t => { hiss(t, .5, .4, 300, 1500, 'bandpass', 1.1); [0, 1, 2, 3].forEach(i => note('triangle', jitter(150 + i * 45), t + i * .07, .14, .18, .01, fx, 1.6)); note('sine', 80, t, .35, .4, .01, fx, .7); }),
   petals: go(t => [86, 83, 90, 81, 88, 78, 85, 81].forEach((n, i) => note('sine', hz(n), t + .3 + i * .13, .5, .07, .004, fx))),

@@ -31,7 +31,7 @@ export function makeFury({ surface, scene, monsters, sound, fx, blast, flair, fi
     cast.hit = new Set(); cast.beat = 0;
     if (i === 0) { sound.heave(); flair.play('cleave', me); }
     if (i === 1) { sound.heave(); fx.spray(me.p.x, me.p.y + .3, me.p.z, 26, '#ff6a4a', 4, .26, .5); fx.ring(me.p.x, surface(me.p.x, me.p.z), me.p.z, RED, 5); flair.play('rush', me); }
-    if (i === 2) sound.roar();
+    if (i === 2) sound.rage();
     if (i === 3) { me.vy = 11; me.ground = false; sound.heave(); fx.spray(me.p.x, me.p.y + .1, me.p.z, 20, DUST, 4, .3, .6); flair.play('rise', me); }
   }
   // runs every step while a skill is under way; returns true to hold the move where it is
