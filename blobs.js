@@ -11,11 +11,11 @@ export function makeBlobs({ scene, ground, most = 48 }) {
   const moving = many(most); let trees = null, all = null, px = 1e9, pz = 1e9;
   return {
     off() { moving.visible = false; if (trees) trees.visible = false; },
-    // plants: lists of [x, z, size]; they never move. bodies: [x, y, z, radius]
+    // plants: lists of [x, z, size], or null when they have real shadows; they never move. bodies: [x, y, z, radius]
     show(plants, bodies) {
-      if (!trees) { all = plants.flat(); trees = many(200); }
-      const [[hx, , hz]] = bodies; if (Math.hypot(hx - px, hz - pz) > 6) { px = hx; pz = hz; let k = 0; for (const [x, z, s] of all) if (k < 200 && Math.hypot(x - hx, z - hz) < 75) put(trees, k++, x, z, 2 * s, .07); trees.count = k; trees.instanceMatrix.needsUpdate = true; } // only those nearby
-      moving.visible = trees.visible = true; let n = 0;
+      if (plants && !trees) { all = plants.flat(); trees = many(200); }
+      const [[hx, , hz]] = bodies; if (plants && Math.hypot(hx - px, hz - pz) > 6) { px = hx; pz = hz; let k = 0; for (const [x, z, s] of all) if (k < 200 && Math.hypot(x - hx, z - hz) < 75) put(trees, k++, x, z, 2 * s, .07); trees.count = k; trees.instanceMatrix.needsUpdate = true; } // only those nearby
+      moving.visible = true; if (trees) trees.visible = !!plants; let n = 0;
       for (const [x, y, z, r] of bodies) { if (n >= most) break; const up = y - ground(x, z); if (up < -.6 || up > 4) continue; put(moving, n++, x, z, r * (1 - up * .18), .05); }
       moving.count = n; moving.instanceMatrix.needsUpdate = true;
     },

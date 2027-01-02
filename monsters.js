@@ -399,7 +399,7 @@ function shokoyParts(Batch, king) {
   return p;
 }
 
-export function makeMonsters({ scene, surface, ground, open, world, sound, Batch, LiteBatch, detail, painted, tell, blind }) {
+export function makeMonsters({ scene, surface, ground, open, world, sound, Batch, LiteBatch, detail, reach = () => 75, painted, tell, blind }) {
   const mesh = (p, g, m, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
   const all = [];
   const forms = {}, form = (type, boss, kind, B = Batch) => forms[type + boss + (kind.look || '') + (B === LiteBatch)] ??= Object.fromEntries(Object.entries({ duwende: duwendeParts, tiyanak: tiyanakParts, tikbalang: tikbalangParts, shokoy: shokoyParts, kapre: kapreParts, pugot: pugotParts }[type](B, boss, kind)).map(([k, [b, x, y, z]]) => [k, [b.geometry(), x, y, z]]));
@@ -557,7 +557,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
         s.active = false; s.dead -= dt; if (s.dead > 0) continue; if (Math.hypot(me.x - s.hx, me.z - s.hz) < 6) { s.dead = .01; continue; }
         Object.assign(s, { dead: 0, hp: s.max, x: s.hx, z: s.hz, y: stand(s.kind, s.hx, s.hz), vx: 0, vz: 0, squash: 1, state: 'idle', skill: 2, rage: 0, fell: false, shown: false }); if (s.up !== undefined) s.up = 1; s.px = s.x; s.py = s.y; s.pz = s.z;
       }
-      const perch = s.boss && s.type === 'kapre', dx = me.x - s.x, dz = me.z - s.z, d = perch && s.up > 0 ? Math.hypot(me.x - s.hx, me.z - s.hz) : Math.hypot(dx, dz); s.active = d < 75; if (!s.active) continue; // too far away to matter
+      const perch = s.boss && s.type === 'kapre', dx = me.x - s.x, dz = me.z - s.z, d = perch && s.up > 0 ? Math.hypot(me.x - s.hx, me.z - s.hz) : Math.hypot(dx, dz); s.edge = s.boss ? 75 : reach(); s.active = d < s.edge; if (!s.active) continue; // too far away to matter
       const away = Math.hypot(s.x - s.hx, s.z - s.hz), hunt = d < (s.boss ? 18 : s.kind.sight ?? 8.5) && Math.hypot(me.x - s.hx, me.z - s.hz) < (s.boss ? 19 : 20);
       if (hunt || s.state === 'skill') danger = 1; if (s.boss) { if (hunt || s.state === 'skill') foe = s; else if (s.hp < s.max) s.hp = Math.min(s.max, s.hp + s.max * .12 * dt); }
       if (perch) { s.up ??= 1; if (s.up > 0 || !hunt && s.state === 'idle' && away < 4.5 && s.hp >= s.max) { climb(s, dt, me, hunt && d < 15); continue; } }
@@ -585,7 +585,7 @@ export function makeMonsters({ scene, surface, ground, open, world, sound, Batch
     for (const s of all) {
       if (!s.active || s.dead) { s.root.visible = s.bar.visible = s.tag.visible = false; continue; }
       between(s, k, at); if (s.wake) { const deep = surface(at.x, at.z) - at.y; s.wake.forEach((m, i) => { const u = (now * (.45 + s.speed * .12) + i * .5 + s.hx) % 1; m.position.y = deep + .05; m.scale.setScalar(s.size * (.3 + u * .55)); m.material.opacity = (1 - u) * .5; }); at.y += Math.sin(now * 1.8 + s.hx) * .05; }
-      s.root.visible = true; const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly || s.up > 0, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
+      s.root.visible = true; s.root.scale.setScalar(s.boss ? 1 : Math.min(1, Math.max(.05, (s.edge - Math.hypot(me.x - at.x, me.z - at.z)) / 6))); const icy = s.frozen > 0, leap = s.state === 'skill' && s.fly || s.up > 0, d = Math.hypot(me.x - at.x, me.z - at.z); if (!icy) animate(s, dt, s.speed);
       const far = d > detail() * (s.boss ? 1.6 : 1) + (s.far ? -2 : 2); if (far !== s.far) { s.far = far; s.skin.geometry = s.models[+far]; s.skin.castShadow = !far; }
       s.squash *= Math.exp(-7 * dt); s.flash = Math.max(0, s.flash - dt * 6);
       const wob = icy ? 0 : leap ? -.08 : s.squash * .14 * Math.cos((1 - s.squash) * 9) + Math.sin((now + s.hx) * 2.4) * .012; s.body.scale.set(s.size * (1 + wob * .6), s.size * (1 - wob), s.size * (1 + wob * .6));

@@ -130,11 +130,11 @@ await part(.4, 'Mixing the paint…');
 const canvas = $('view');
 // graphics settings. sharp: most pixels per screen pixel; shadow: shadow map size, cast up to `reach` metres; grass: blades;
 // blades: how far (metres) grass keeps all its strokes; trees and monsters: how far away (metres) they keep their detailed model; small: how far flowers and pebbles are drawn
-// plain: how much is painted without bumps and reflections (paint.js); shadow 0: round spots in place of shadows; people, ink: how far villagers are drawn, and their outlines; lamps, land, woods: how far lanterns, the ground and plants keep their detail; tiny: shapes left out, in metres for each metre of distance; hide: how far trees are drawn at all; calm: how far grass sways and keeps all its tufts
+// plain: how much is painted without bumps and reflections (paint.js); shadow 0: round spots in place of shadows; people, ink: how far villagers are drawn, and their outlines; lamps, land, woods: how far lanterns, the ground and plants keep their detail; tiny: shapes left out, in metres for each metre of distance; hide: how far trees are drawn at all; calm: how far grass sways and keeps all its tufts; see: the radius in which anything at all is drawn, mist hides its edge; foes: how far away monsters wake up (bosses always 75)
 const LEVELS = {
-  low: { sharp: 1, plain: 2, shadow: 0, reach: 26, grass: 2600, blades: 6, trees: 18, monsters: 10, small: 45, people: 45, ink: 7, lamps: 9, land: 35, tiny: .016, woods: 45, hide: 170, calm: 14 },
-  medium: { sharp: 1.5, plain: 1, shadow: 1024, reach: 30, grass: 8000, blades: 11, trees: 32, monsters: 19, small: 80, people: 70, ink: 14, lamps: 20, land: 55, tiny: .008, woods: 80, hide: 240, calm: 24 },
-  high: { sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250, plain: 0, people: touch ? 90 : 130, ink: 26, lamps: 1e9, land: 1e9, tiny: 0, woods: 1e9, hide: 900, calm: 1e9 },
+  low: { see: 90, foes: 40, sharp: 1, plain: 2, shadow: 0, reach: 26, grass: 2600, blades: 6, trees: 18, monsters: 10, small: 45, people: 45, ink: 7, lamps: 9, land: 35, tiny: .016, woods: 45, hide: 90, calm: 14 },
+  medium: { see: 140, foes: 55, sharp: 1.5, plain: 1, shadow: 1024, reach: 30, grass: 8000, blades: 11, trees: 32, monsters: 19, small: 80, people: 70, ink: 14, lamps: 20, land: 55, tiny: .008, woods: 80, hide: 140, calm: 24 },
+  high: { see: 1300, foes: 75, sharp: 2, shadow: touch ? 1536 : 2048, reach: 42, grass: touch ? 22000 : 30000, blades: touch ? 14 : 24, trees: 75, monsters: 40, small: 250, plain: 0, people: touch ? 90 : 130, ink: 26, lamps: 1e9, land: 1e9, tiny: 0, woods: 1e9, hide: 900, calm: 1e9 },
 };
 let level = touch ? 'medium' : 'high', gfx = LEVELS[level], choice = 'auto'; try { const c = localStorage.getItem('lanternvale-graphics'); if (LEVELS[c]) { choice = level = c; gfx = LEVELS[c]; } } catch {}
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -143,7 +143,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate 
 const scene = new THREE.Scene();
 renderer.toneMapping = THREE.NeutralToneMapping;
 const HAZE = new THREE.Color('#cfe5e6');
-scene.fog = new THREE.Fog(HAZE, 130, 640);
+scene.fog = new THREE.Fog(HAZE, 130, 640); THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogDepth=length(mvPosition.xyz);\n#endif'; // the mist is a circle around the player, so nothing shows up when the view turns
+const mist = { value: new THREE.Vector2(130, 640) }, close = { value: 0 }; // for the water and the sky; close: 1 when the sight is short, and the horizon is misty too
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 1300);
 const skylight = new THREE.HemisphereLight('#cfe2ff', '#a9a36a', 1.05); scene.add(skylight);
 const sun = new THREE.DirectionalLight('#ffe2b0', 3.5), SUN = new THREE.Vector3(-.55, .75, .42).normalize(), DISC = SUN.clone(); // where the light comes from, and where the sun is seen
@@ -154,17 +155,17 @@ scene.add(sun, sun.target);
 const time = { value: 0 };
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, uniforms: { haze: { value: HAZE }, sunDir: { value: DISC }, dusk: { value: 0 } },
-  vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 haze,sunDir;uniform float dusk;void main(){vec3 n=normalize(d);
+  side: THREE.BackSide, depthWrite: false, uniforms: { haze: { value: HAZE }, sunDir: { value: DISC }, dusk: { value: 0 }, close },
+  vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.999999;}', // always behind everything, however short the sight
+  fragmentShader: `varying vec3 d;uniform vec3 haze,sunDir;uniform float dusk,close;void main(){vec3 n=normalize(d);
     vec3 c=mix(haze,vec3(.13,.40,.74),smoothstep(.0,.7,n.y));float s=max(dot(n,sunDir),0.);
     c+=vec3(1.,.8,.45)*(pow(s,24.)*.25+smoothstep(.9985,.9992,s));
     vec3 e=mix(mix(haze,vec3(.80,.31,.20),smoothstep(.0,.20,n.y)),vec3(.15,.12,.33),smoothstep(.16,.58,n.y));
-    e+=vec3(.9,.36,.06)*pow(s,9.)*.32+vec3(1.,.62,.18)*pow(s,110.)*.45+vec3(1.6,1.35,.8)*smoothstep(.9966,.9974,s);gl_FragColor=vec4(mix(c,e,dusk),1.);
+    e+=vec3(.9,.36,.06)*pow(s,9.)*.32+vec3(1.,.62,.18)*pow(s,110.)*.45+vec3(1.6,1.35,.8)*smoothstep(.9966,.9974,s);gl_FragColor=vec4(mix(mix(c,e,dusk),haze,close*(1.-smoothstep(.02,.4,n.y))),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }` }));
-scene.add(sky);
+sky.frustumCulled = false; scene.add(sky);
 // the light of that sky on something that faces up or down, worked out once; the plain surfaces use it
 const skyLight = dusk => {
   const S = new THREE.Vector3(...(dusk ? [-.2, .19, -1] : SUN.toArray())).normalize(), H = new THREE.Color(dusk ? '#f6b877' : '#cfe5e6').toArray(), d = new THREE.Vector3(), mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
@@ -316,9 +317,9 @@ const FIELD = `uniform highp sampler2D field;
 
 // ───────── water ─────────
 const waterMat = new THREE.ShaderMaterial({
-  transparent: true, uniforms: { field: { value: fieldTex }, time, haze: { value: HAZE }, sunDir: { value: DISC }, dusk: sky.material.uniforms.dusk },
+  transparent: true, uniforms: { field: { value: fieldTex }, time, haze: { value: HAZE }, sunDir: { value: DISC }, dusk: sky.material.uniforms.dusk, mist },
   vertexShader: 'varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-  fragmentShader: `precision highp float;varying vec3 w;uniform float time,dusk;uniform vec3 haze,sunDir;${FIELD}
+  fragmentShader: `precision highp float;varying vec3 w;uniform float time,dusk;uniform vec2 mist;uniform vec3 haze,sunDir;${FIELD}
     void main(){float d=w.y-land(w.xz).x;if(d<0.)discard;
     float r=sin(w.x*.9+time*1.1+sin(w.z*.7+time*.6)*1.6)+sin(w.z*1.3-time*.9+sin(w.x*.5)*2.);
     vec3 n=normalize(vec3(cos(w.x*.9+time*1.1+sin(w.z*.7+time*.6)*1.6)*.10+sin(w.x*3.1+w.z*2.3+time*2.)*.05,1.,cos(w.z*1.3-time*.9+sin(w.x*.5)*2.)*.12+cos(w.z*3.7-w.x*1.7+time*1.6)*.05));
@@ -327,7 +328,7 @@ const waterMat = new THREE.ShaderMaterial({
     c=mix(c,mix(vec3(.50,.72,.80),vec3(.95,.52,.38),dusk),f*.75);c*=mix(vec3(1.),vec3(.92,.74,.80),dusk);c+=vec3(1.,.88,.62)*pow(max(dot(reflect(-sunDir,n),v),0.),120.)*1.6;
     c=mix(c,vec3(.62,.84,.84),smoothstep(1.45,1.95,r)*.35);
     float rim=.16+.08*sin(time*1.5+w.x*.8+w.z*.6);c=mix(c,vec3(.93,.95,.90),smoothstep(rim+.09,rim-.05,d)*.85);
-    float dist=distance(w,cameraPosition);c=mix(c,haze,smoothstep(130.,640.,dist));
+    float dist=distance(w,cameraPosition);c=mix(c,haze,smoothstep(mist.x,mist.y,dist));
     gl_FragColor=vec4(c,mix(.72,.94,smoothstep(0.,1.8,d)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -523,10 +524,10 @@ function island(x, y, z, r) {
 island(-70, 62, -110, 13); island(78, 80, -160, 17); island(-150, 74, -30, 15); island(165, 70, 40, 14); island(-40, 95, -215, 18);
 {
   const isl = island(LAKE.x + 6, 44, LAKE.z - 10, 15); drift.pop();
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 46, 1, 1), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { time },
-    vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 u;uniform float time;void main(){float s=sin(u.x*34.+sin(u.y*9.+time*3.))+sin(u.y*26.+time*9.+u.x*11.);
-      gl_FragColor=vec4(mix(vec3(.45,.8,.92),vec3(1.),smoothstep(.2,.7,s)),.86*smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(6, 46, 1, 1), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { time, mist },
+    vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 v=modelViewMatrix*vec4(position,1.);d=length(v.xyz);gl_Position=projectionMatrix*v;}',
+    fragmentShader: `varying vec2 u;varying float d;uniform vec2 mist;uniform float time;void main(){float s=sin(u.x*34.+sin(u.y*9.+time*3.))+sin(u.y*26.+time*9.+u.x*11.);
+      gl_FragColor=vec4(mix(vec3(.45,.8,.92),vec3(1.),smoothstep(.2,.7,s)),.86*smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x)*smoothstep(mist.y,mist.x,d));
       #include <tonemapping_fragment>
     #include <colorspace_fragment>
       }` }));
@@ -541,7 +542,8 @@ const balloons = [['#e4573d', 60, 48, 40, .02], ['#ffb52e', 110, 66, -20, .013],
 {
   const b = new Batch();
   for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283 + range(-.1, .1), d = range(430, 720), y = range(120, 250), s = range(16, 34); for (let k = 0; k < 6; k++) b.ball('#ffffff', s * range(.5, 1), Math.cos(a) * d + range(-1.6, 1.6) * s, y + range(0, .5) * s, Math.sin(a) * d + range(-1.6, 1.6) * s, .55); }
-  const m = b.mesh(painted({ vertexColors: true, fog: false, emissive: '#b9cbdc', emissiveIntensity: .42 }, { strength: .5 }), false); drift.clouds = m;
+  const m = b.mesh(painted({ vertexColors: true, fog: false, emissive: '#b9cbdc', emissiveIntensity: .42 }, { strength: .5 }), false), paint = m.material.onBeforeCompile, name = m.material.customProgramCacheKey; drift.clouds = m; m.frustumCulled = false;
+  m.material.onBeforeCompile = (s, r) => { paint(s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z=gl_Position.w*(.9998+.00019*min(1.,-mvPosition.z/2000.));'); }; m.material.customProgramCacheKey = () => 'clouds' + name(); // in the sky, so also beyond a short sight
 }
 
 await part(.66, 'Planting the trees…');
@@ -731,7 +733,7 @@ landMask.needsUpdate = fieldTex.needsUpdate = true;
 const HOMES = [[LAIR, AIR.lair, lair], [GROVE, AIR.grove, grove], [HOLLOW, AIR.hollow, hollow], [DEEP, AIR.deep, deep], [CANOPY, AIR.canopy, canopy], [PALACE, AIR.palace, palace]], DAY = { ...AIR.day, haze: AIR.day.haze.clone(), sky: AIR.day.sky.clone(), warm: new THREE.Color('#ffe2b0') }, CLEAR = DAY.warm.clone(), HIGH = SUN.clone(), FROM = SUN.clone(); let dim = [null, 0];
 function shade(air, k) {
   if (air === dim[0] && Math.abs(k - dim[1]) < .002) return; dim = [air, k]; const a = air ?? DAY;
-  HAZE.copy(DAY.haze).lerp(a.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(DAY.near, a.near, k); scene.fog.far = mix(DAY.far, a.far, Math.sqrt(k));
+  HAZE.copy(DAY.haze).lerp(a.haze, k); scene.fog.color.copy(HAZE); scene.fog.near = mix(DAY.near, a.near, k); scene.fog.far = mix(DAY.far, a.far, Math.sqrt(k)); if (gfx.see < 900) { scene.fog.far = Math.min(scene.fog.far, gfx.see); scene.fog.near = Math.min(scene.fog.near, gfx.see * .45); } mist.value.set(scene.fog.near, scene.fog.far);
   sun.intensity = mix(DAY.sun, a.sun, k); sun.color.copy(DAY.warm).lerp(CLEAR, k); SUN.copy(FROM).lerp(HIGH, k).normalize(); skylight.intensity = mix(DAY.light, a.light, k); skylight.color.copy(DAY.sky).lerp(a.sky, k); scene.environmentIntensity = mix(DAY.glow, a.glow, k);
 }
 function breathe(t) { renderer.toneMappingExposure = 1 - .5 * monsters.night; let air = null, most = 0; for (const [place, a, home] of HOMES) { const k = gloom(shown.p.x, shown.p.z, place); if (k > most) { most = k; air = a; } home.update(t, k, level !== 'low', renderer.domElement.height); } shade(air, most); }
@@ -747,6 +749,7 @@ function setMap(land) {
 }
 
 await part(.82, 'Waking the monsters…');
+const built = new Set(scene.children); let stale = true; // built: the world itself; what comes after it can move. stale: the held shadows must be drawn again
 
 // ───────── player state and input ─────────
 const me = { // the hero's body; `p` is where physics has him, `shown.p` is where he is drawn
@@ -760,7 +763,7 @@ let playing = false;
 const fight = { t: -1, combo: 0, next: false, struck: false, ready: 0, hp: 100, safe: 0, rest: 0, level: 1, exp: 0, gold: 0, bag: [], worn: {}, pets: [], pet: '', quests: questsFrom({}), shake: 0, mana: 100, cast: null, waits: SPELLS.map(() => 0), woes: {} }; // woes: what a boss has done to the hero, each { t: seconds left, k: strength }
 const SWING = [.42, .42, .58];
 const surface = (x, z) => Math.max(ground(x, z), waterAt(x, z)); // top of the ground or of the water over it
-const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, painted, tell: (...a) => pop(...a), blind: () => fight.woes.miss ? .4 : 0, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
+const monsters = makeMonsters({ scene, surface, ground, world, sound, Batch, LiteBatch, detail: () => gfx.monsters, reach: () => gfx.foes, painted, tell: (...a) => pop(...a), blind: () => fight.woes.miss ? .4 : 0, open: (x, z) => ground(x, z) > .2 && pathDist(x, z) > 4 && !nearSolid(x, z, 1) });
 me.p.y = ground(me.p.x, me.p.z); world.actor(me);
 
 const stage = $('stage'), joy = $('joy'), knob = $('knob'), hud = $('hud');
@@ -940,10 +943,10 @@ function resize() {
   home = [px('--l') + Math.max(ring + 26, W * .1), H - foot - ring - 26]; if (joyId === null) setJoy(...home);
 }
 // how sharp the picture is within the chosen level; what this device settled on is remembered
-const FLOOR = { low: .55, medium: .68, high: .55 }; let learned = {}; try { learned = JSON.parse(localStorage.getItem('lanternvale-sharp-2')) || {}; } catch {}
+const FLOOR = { low: .75, medium: .68, high: .55 }; let learned = {}; try { learned = JSON.parse(localStorage.getItem('lanternvale-sharp-2')) || {}; } catch {}
 let tuner, quality = 1; const tune = () => { quality = clamp(+learned[level] || 1, FLOOR[level], 1); tuner = makeTuner({ quality, floor: FLOOR[level] }); };
 function setLevel(name) {
-  level = name; gfx = LEVELS[name]; tune(); setPlain(gfx.plain); { const soft = gfx.plain ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (soft !== renderer.shadowMap.type) { renderer.shadowMap.type = soft; scene.traverse(o => { for (const m of [o.material ?? []].flat()) m.needsUpdate = true; }); } } sun.castShadow = gfx.shadow > 0; const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow || 512); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
+  level = name; gfx = LEVELS[name]; tune(); camera.far = gfx.see; close.value = +(gfx.see < 900); dim = [0, 0]; stale = true; setPlain(gfx.plain); { const soft = gfx.plain ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (soft !== renderer.shadowMap.type) { renderer.shadowMap.type = soft; scene.traverse(o => { for (const m of [o.material ?? []].flat()) m.needsUpdate = true; }); } } sun.castShadow = gfx.shadow > 0; const s = sun.shadow, r = gfx.reach; s.mapSize.setScalar(gfx.shadow || 512); s.map?.dispose(); s.map = null; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix();
   grass.thick(gfx.grass); sorted.x = 1e9;
 }
 const NAMED = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' }, showGraphics = () => { $('graphics').lastElementChild.textContent = `Graphics: ${NAMED[choice]}`; };
@@ -1212,8 +1215,22 @@ function standing() { // everyone near enough to need a dark spot under the feet
   const l = [[shown.p.x, shown.p.y, shown.p.z, .55]], near = (x, z) => Math.hypot(x - shown.p.x, z - shown.p.z) < 38;
   for (const s of monsters.all) if (s.root.visible && near(s.x, s.z)) l.push([s.x, s.root.position.y, s.z, Math.max(.45, s.r * 1.7)]); for (const { root } of folk) if (root.visible && near(root.position.x, root.position.z)) l.push([root.position.x, root.position.y, root.position.z, .5]);
   for (const { m } of beasts) if (near(m.position.x, m.position.z)) { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); l.push([m.position.x, m.position.y, m.position.z, (g.boundingBox.max.z - g.boundingBox.min.z) * .5]); }
+  if (near(ride.at.x, ride.at.z)) l.push([ride.at.x, ground(ride.at.x, ride.at.z), ride.at.z, 2.4]);
   const pet = petBodies[fight.pet]?.root; if (pet?.visible) l.push([pet.position.x, pet.position.y, pet.position.z, .4]); return l;
 }
+// Shadows. Computers, and High anywhere, draw them anew for every picture. Phones on Medium draw only those of still things, and again only after a few steps;
+// whoever moves gets a soft spot instead. Never draw them for every second picture: a running body would be shaded by where it was before, and flicker.
+const still = new Set(), held = {
+  at: new THREE.Vector3(), since: 0, sun: new THREE.Vector3(), hidden: [], x: new THREE.Vector3(), y: new THREE.Vector3(), p: new THREE.Vector3(), on: () => touch && level === 'medium',
+  ask() {
+    const { x, y, p } = held, fresh = !held.on() || stale || !sun.shadow.map || held.at.distanceTo(me.p) > 2 || held.sun.distanceTo(SUN) > .002 || frames - held.since > 90 || frames < held.since;
+    renderer.shadowMap.needsUpdate = fresh && gfx.shadow > 0; if (!fresh) return; stale = false; held.at.copy(me.p); held.sun.copy(SUN); held.since = frames;
+    x.set(0, 1, 0).cross(SUN).normalize(); y.copy(SUN).cross(x); const dot = 2 * gfx.reach / (gfx.shadow || 512), snap = v => Math.round(v / dot) * dot; // moves in whole dots of the shadow picture, so edges do not crawl
+    sun.target.position.copy(x).multiplyScalar(snap(me.p.dot(x))).addScaledVector(y, snap(me.p.dot(y))).addScaledVector(SUN, Math.round(me.p.dot(SUN))); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
+  },
+  done() { for (const o of held.hidden) o.visible = true; held.hidden.length = 0; },
+};
+{ const s = sun.shadow, aim = s.updateMatrices; s.updateMatrices = function (light) { aim.call(this, light); if (held.on()) for (const o of scene.children) if (o.visible && !still.has(o)) { o.visible = false; held.hidden.push(o); } }; } // three.js has already listed what the picture shows, so this only takes them out of the shadows
 let last = 0, frames = 0, here = '';
 const clock = makeClock(step);
 function frame(ms) {
@@ -1223,8 +1240,8 @@ function frame(ms) {
   const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
-  sky.position.copy(camera.position); sun.target.position.set(Math.round(me.p.x), Math.round(me.p.y), Math.round(me.p.z)); sun.position.copy(sun.target.position).addScaledVector(SUN, 110);
-  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position, gfx.lamps); look(camera.position, gfx.tiny, gfx.land); stream(t, shown.p, gfx.plain ? 15 : 60); if (gfx.shadow) blobs.off(); else blobs.show(shaded, standing()); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); renderer.shadowMap.needsUpdate = !touch || frames % 2 === 0 || !sun.shadow.map; renderer.render(scene, camera); // phones draw new shadows every second frame
+  sky.position.copy(camera.position);
+  festa.update(there === LANDS.home, t, level !== 'low', renderer.domElement.height, camera.position, gfx.lamps); look(camera.position, gfx.tiny, gfx.land, gfx.see); stream(t, shown.p, gfx.plain ? 15 : 60); if (gfx.shadow && !held.on()) blobs.off(); else blobs.show(gfx.shadow ? null : shaded, standing()); tundra.snowfall(there === TUNDRA, t, camera.position, renderer.domElement.height, { low: .4, medium: .7, high: 1 }[level]); breathe(t); sortGroves(); if (grass.visible) grass.update(camera); held.ask(); renderer.render(scene, camera); held.done();
   if (frames === 1) globalThis.loading?.(1); // the first pictures are the slow ones
   if (playing && frames % 3 === 0) {
     const o = offer(); if (drawn.offer !== o) { drawn.offer = o; $('visit').hidden = !o; if (o) $('visit').firstChild.data = OFFERS[o] + ' '; }
@@ -1236,7 +1253,7 @@ function frame(ms) {
     else if (r) { quality = tuner.quality; learned[level] = +quality.toFixed(2); try { localStorage.setItem('lanternvale-sharp-2', JSON.stringify(learned)); } catch {} resize(); }
   }
 }
-ride.park(); watch(renderer); cutLarge(scene, { side: N });
+ride.park(); watch(renderer); { const later = new Set(scene.children.filter(o => !built.has(o) || beasts.some(b => b.m === o))); cutLarge(scene, { side: N }); for (const o of scene.children) if (o.isMesh && !later.has(o)) still.add(o); }
 globalThis.loading?.(.88, 'Opening the gate…');
 function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');

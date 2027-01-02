@@ -88,17 +88,18 @@ export function cutLarge(scene, { side, least = 2500, wide = 45 } = {}) {
 }
 
 // tiny: shapes smaller than this many metres, for each metre of distance, are left out; land: metres at which the ground becomes simpler
-export function look(eye, tiny, land) {
+export function look(eye, tiny, land, see = AWAY) { // see: nothing further away than this is drawn
+  see = Math.min(AWAY, see + 3);
   if (warm) { const { m, count } = warm; m.geometry.drawRange.count = count; m.frustumCulled = true; warm = null; }
-  if (tiny === last.tiny && land === last.land && Math.hypot(eye.x - last.x, eye.z - last.z) < 3) return; Object.assign(last, { x: eye.x, z: eye.z, tiny, land });
+  if (tiny === last.tiny && land === last.land && see === last.see && Math.hypot(eye.x - last.x, eye.z - last.z) < 3) return; Object.assign(last, { x: eye.x, z: eye.z, tiny, land, see });
   queue.length = 0;
   for (const p of pieces) {
-    const { m, box, sizes } = p, far = box.distanceToPoint(eye); p.far = far; if (far > AWAY) { m.visible = false; continue; } if (!sizes) { m.visible = true; if (!m.geometry.loaded && far < RANGE) queue.push(p); continue; }
+    const { m, box, sizes } = p, far = box.distanceToPoint(eye); p.far = far; if (far > see) { m.visible = false; continue; } if (!sizes) { m.visible = true; if (!m.geometry.loaded && far < RANGE) queue.push(p); continue; }
     const least = tiny * far; let a = 0, b = sizes.length; if (least > sizes[b - 1]) { while (a < b) { const c = (a + b) >> 1; if (sizes[c] >= least) a = c + 1; else b = c; } } else a = b;
     m.geometry.setDrawRange(0, a * 3); m.visible = a > 0; if (a && !m.geometry.loaded && far < RANGE) queue.push(p);
   }
   queue.sort((a, b) => b.far - a.far);
-  for (const { m, models, box } of lands) { const far = box.distanceToPoint(eye); m.visible = far < AWAY; m.geometry = models[far > land ? 1 : 0]; }
+  for (const { m, models, box } of lands) { const far = box.distanceToPoint(eye); m.visible = far < see; m.geometry = models[far > land ? 1 : 0]; }
 }
 
 // Streaming. A model goes to the graphics chip when it is first drawn; pieces of the map a little earlier, one a frame while they are still out of
