@@ -3,7 +3,7 @@ import { KIND, painted, landscape, setPlain, ambient } from './paint.js';
 import { makeHero } from './hero.js';
 import { FRESH, lookFrom, makeGhost } from './looks.js';
 import { makeAccount } from './account.js';
-import { makeReport } from './report.js';
+import { makeReport, makeFresh } from './report.js';
 import { buildFesta } from './festa.js';
 import { makeCustomizer } from './customize.js';
 import { makeStance } from './stance.js';
@@ -879,6 +879,7 @@ const redraw = k => { for (const q in drafts) delete drafts[q]; if (!playing) ch
 const account = makeAccount({ $, kinds: Object.keys(CLASSES), titles: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.title])), heroOf: heroFrom, heroes: () => saves, busy: () => playing && kind, leave: () => leave(),
   put(k, hero) { if (hero) saves[k] = hero; else { delete saves[k]; if (saves.last === k) delete saves.last; } redraw(kind); }, swap(all) { saves = all; redraw(saves.last || kind); }, onToggle(open) { letGo(); hud.inert = $('title').inert = open; } });
 const keep = () => account.keep(); saves = account.first();
+const fresh = makeFresh({ $, idle: () => !playing && !account.open && !report.open && document.activeElement !== $('name') && !($('name').offsetParent && $('name').value && !saves[kind]) });
 let pace = 0; // seconds a frame takes, smoothed: the speed told in a player's message
 const report = makeReport({ $, account, state: () => ({ playing, kind, level: fight.level, graphics: level }), onToggle(open) { settings(false); letGo(); hud.inert = $('title').inert = open; },
   details: () => { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return { graphics: level, sharpness: +quality.toFixed(2), fps: pace ? Math.round(1 / pace) : null, gpu: String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : '').slice(0, 120), kind, level: fight.level, place: playing ? `${landOf(me.p.x).name} ${Math.round(me.p.x - landOf(me.p.x).x)}, ${Math.round(me.p.z)}` : 'First screen' }; } });
@@ -1094,7 +1095,7 @@ function leave() {
   me.p.set(0, ground(0, 146), 146); me.vx = me.vz = me.vy = 0; me.face = Math.PI; cam.yaw = 0; cam.pitch = .2; here = '';
   hud.hidden = $('leave').hidden = $('visit').hidden = true; $('title').hidden = false; $('again').hidden = !tutorial.done; choose(kind); $('play').focus();
 }
-$('leave').addEventListener('click', leave);
+$('leave').addEventListener('click', () => { leave(); fresh.go(); });
 let keysTimer; function hintKeys() { $('keys').hidden = false; $('keys').style.opacity = ''; clearTimeout(keysTimer); keysTimer = setTimeout(() => { $('keys').style.opacity = 0; }, 14000); }
 const showSound = () => { $('sound').lastElementChild.textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
 const flipSound = () => { sound.toggle(); showSound(); }; showSound();
@@ -1277,7 +1278,7 @@ function start(saved) {
   choose(CLASSES[saved?.kind] ? saved.kind : saves.last || 'sword');
   if (saved?.p) { me.p.fromArray(saved.p); me.face = saved.face; cam.yaw = saved.yaw; lesson = saved.lesson ?? 0; ride.waitAt(landOf(me.p.x)); if (saved.playing) enter(saved.name || CLASSES[kind].title); }
   hero.dress({ top: 'top5' }); renderer.compile(armory.make('sword', 5).root, camera, scene); renderer.compile(hero.root, camera, scene); renderer.compile(marks.root, camera, scene); dressUp(); renderer.compile(scene, camera); // everything is prepared now, so the first skill, drop or piece of armour does not make a phone stop for a moment
-  window.lanternReady = true; account.begin(); report.begin(); $('play').disabled = false; requestAnimationFrame(frame);
+  window.lanternReady = true; account.begin(); report.begin(); fresh.check(); $('play').disabled = false; requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ p: me.p.toArray(), face: me.face, yaw: cam.yaw, playing, kind, name: heroName, lesson: Math.max(0, tutorial.at) }));

@@ -45,3 +45,18 @@ export function makeReport({ $, account, state, details, onToggle }) {
   }
   return { get open() { return !sheet.hidden; }, begin() { if (on) ping(); } };
 }
+
+// A page that stays open, as in a Home Screen app, would keep an old game for days. This asks the website for its version when the player comes back,
+// and loads the new one as soon as idle() says that nobody is playing or typing. Each version is tried once, so a website that lags behind cannot make the page load forever.
+export const versionIn = page => page.match(/id="version">v(\d+\.\d+\.\d+)</)?.[1] ?? '';
+export function makeFresh({ $, idle }) {
+  const mine = versionIn($('version').outerHTML), TRIED = 'lanternvale-tried'; let next = '', asked = 0;
+  function go() {
+    if (!next || !idle()) return; try { if (sessionStorage.getItem(TRIED) === next) return; sessionStorage.setItem(TRIED, next); } catch { return; } location.reload();
+  }
+  async function check() {
+    if (window.top !== window || document.hidden) return; if (next || Date.now() - asked < 6e4) return go(); asked = Date.now();
+    try { const r = await fetch(location.pathname, { cache: 'no-cache' }), there = r.ok ? versionIn(await r.text()) : ''; if (there && there !== mine) next = there; } catch { /* no connection: another time */ } go();
+  }
+  document.addEventListener('visibilitychange', check); return { check, go };
+}
