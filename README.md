@@ -236,7 +236,8 @@ Players can go on with the same characters on every device by logging in with Go
 - `ART.md`: art direction and limits for every new model
 - `hero.js`: the wizard, and how all three characters move
 - `looks.js`: the six faces, hairstyles and skin colors, the shirt and shorts, and the faded figures on the creation screen
-- `customize.js`: the rows of the creation screen
+- `customize.js`: the rows of the creation screen, only for characters that do not exist yet
+- `stance.js`: how each character poses on that screen
 - `swordsman.js`: the body of the swordsman
 - `monsters.js`: duwendes, tiyanaks, tikbalangs, shokoys and bosses
 - `flourish.js`: the richer skill effects, used on High graphics only

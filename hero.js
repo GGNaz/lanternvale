@@ -148,5 +148,5 @@ export function makeHero(scene, type, armory) {
   function express(busy, t, dt) {
     blink -= dt; if (blink < -.12) blink = 1.8 + Math.random() * 3; const feel = busy ? 'fierce' : blink < 0 ? 'blink' : 'calm'; mood(feel);
   }
-  return { root, hips, chest, head, L, A, scarf, act, rest, wear, look: setLook, bust, dress(w = {}) { worn = w; suit.dress(w); cover(); } };
+  return { root, hips, chest, head, hand, L, A, scarf, act, rest, wear, look: setLook, bust, dress(w = {}) { worn = w; suit.dress(w); cover(); } };
 }

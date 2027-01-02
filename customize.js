@@ -4,6 +4,7 @@ import { snapshots } from './portraits.js';
 
 const ROWS = [['face', 'Face'], ['hair', 'Hair'], ['skin', 'Skin Color']];
 
+// Only for a character that does not exist yet: once created, the look stays.
 // onPick(look) is called when the player chooses something
 export function makeCustomizer({ $, renderer, sky, onPick }) {
   const box = $('looks'), shelf = {}; let kind = '', look = {}, todo = [], hero = null;

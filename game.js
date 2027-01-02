@@ -5,6 +5,7 @@ import { FRESH, lookFrom, makeGhost } from './looks.js';
 import { makeAccount } from './account.js';
 import { buildFesta } from './festa.js';
 import { makeCustomizer } from './customize.js';
+import { makeStance } from './stance.js';
 import { makePerson } from './folk.js';
 import { LAIR, GROVE, HOLLOW, DEEP, buildLair, level as levelled, lift as dais } from './lair.js';
 import { buildGrove, STANDS } from './grove.js';
@@ -1023,7 +1024,7 @@ $('gear').addEventListener('click', e => { if (e.detail) e.currentTarget.blur();
 addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear')) settings(false); }, true);
 addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
-const customizer = makeCustomizer({ $, renderer, sky: () => NOON, onPick(l) { hero.look(l); if (saves[kind]) { saves[kind].look = l; keep(); } else drafts[kind] = l; } });
+const customizer = makeCustomizer({ $, renderer, sky: () => NOON, onPick(l) { if (saves[kind]) return; hero.look(l); drafts[kind] = l; } }), stance = makeStance({ calm: matchMedia('(prefers-reduced-motion:reduce)').matches });
 // the other two characters stand faded behind the chosen one. They are made one at a time, once the screen is quiet, and not at all on Low
 let ghosts = [], ghostTimer; const clearGhosts = () => { clearTimeout(ghostTimer); for (const g of ghosts) g.free(); ghosts = []; };
 function haunt() {
@@ -1036,16 +1037,15 @@ function haunt() {
 }
 const picks = [...document.querySelectorAll('input[name=kind]')], nameBox = $('name');
 function choose(k) {
-  kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter(); hero.look(lookOf(k)); customizer.show(k, hero, lookOf(k)); haunt();
+  stance.off(); stance.start(); kind = k; hero.root.visible = false; hero = heroes[k] ??= makeHero(scene, k, armory); hero.root.visible = true; const s = saves[k], c = CLASSES[k], own = s ?? starter(); hero.look(lookOf(k)); if (!s) customizer.show(k, hero, lookOf(k)); haunt();
   Object.assign(fight, { level: s?.level ?? 1, exp: s?.exp ?? 0, gold: s?.gold ?? 0, bag: [...own.bag ?? []], worn: { ...own.worn }, pets: [...s?.pets ?? []], pet: s?.pet ?? '', quests: questsFrom(s), t: -1, cast: null, mana: 100 }); quests.reset(); marks.clear(); fight.hp = maxHp(); fight.waits.fill(0); drawn.length = 0; drawn.quest = ''; drawn.mana = -1; showExp(); showHealth(); showLoot();
   for (const c in CLASSES) stage.classList.toggle(c, c === k);
   c.skills.forEach((q, i) => { const b = spellButtons[i]; b.title = q.name; b.setAttribute('aria-label', q.name); b.innerHTML = ICONS[k][i]; });
-  picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.`;
-  if (k === 'sword' && !playing) fight.ready = 1.3; // shows the sword for a moment
+  picks.forEach(p => { p.checked = p.value === k; }); nameBox.value = s?.name || nameBox.dataset.typed || ''; showSaved(); $('hint').textContent = `${c.skills.map(q => q.name).join(', ')}.${s ? '' : ' The look cannot be changed after creating.'}`;
 }
 // a character that exists needs no name box: it can be continued or deleted
 function showSaved(asking = false) {
-  const s = saves[kind], known = !!s?.name; nameBox.hidden = known; $('saved').hidden = $('erase').hidden = !known; $('make').classList.toggle('asking', asking); if (known) nameBox.removeAttribute('aria-invalid');
+  const s = saves[kind], known = !!s?.name; nameBox.hidden = $('looks').hidden = known; $('customTitle').textContent = known ? 'Choose Your Character' : 'Create Your Character'; $('saved').hidden = $('erase').hidden = !known; $('make').classList.toggle('asking', asking); if (known) nameBox.removeAttribute('aria-invalid');
   if (known) $('saved').textContent = asking ? `Delete ${s.name} forever? Level, pesos, weapons and pets will be lost.` : `${s.name} · Level ${s.level} · ₱${s.gold.toLocaleString('en-US')}`;
   $('erase').textContent = asking ? 'Yes, delete' : 'Delete'; $('play').textContent = asking ? 'Keep' : known ? 'Continue' : 'Create';
   picks.forEach(p => { const o = saves[p.value]; p.parentNode.querySelector('span').textContent = o?.name ? `${o.name}, Lv ${o.level}` : ''; });
@@ -1069,7 +1069,7 @@ const tutorial = makeTutorial({ $, touch, me, cam, fight, monsters, move, sound,
 $('again').hidden = !tutorial.done; $('again').addEventListener('click', () => { tutorial.forget(); $('again').hidden = true; $('hint').textContent = 'The tutorial will start when you enter the kingdom.'; });
 function enter(name) { heroName = name; nameBox.dataset.typed = ''; saves.last = kind; save(); const who = $('who'); who.textContent = `${name} the ${CLASSES[kind].title}`; who.style.setProperty('--fit', Math.min(1, 19 / who.textContent.length)); play(); }
 nameBox.addEventListener('keydown', e => { if (e.key === 'Enter' && !$('play').disabled) create(); });
-function play() { playing = true; clearGhosts(); dressUp(); $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
+function play() { playing = true; stance.off(); clearGhosts(); dressUp(); $('title').hidden = true; hud.hidden = false; $('play').blur(); $('again').hidden = true; $('leave').hidden = false; if (tutorial.done) hintKeys(); else { $('keys').hidden = true; tutorial.start(lesson); } }
 // back to the start screen to pick, create or delete a character
 function leave() {
   if (!playing) return; settings(false); ride.cancel(); loot.clear(); save(); lesson = Math.max(0, tutorial.at); tutorial.stop(); playing = false; letGo(); input.jump = false; fight.woes = {}; monsters.calm(); $('place').classList.remove('on');
@@ -1125,8 +1125,8 @@ function show(dt, k) {
   between(me, k, shown.p); let turn = me.face - me.was; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); shown.face = me.face - turn * (1 - k);
   const pace = clamp(me.speed / 10.5, 0, 1), stride = Math.floor(me.phase / Math.PI); me.phase += me.speed * dt * mix(2.5, 1.35, pace);
   if (me.ground && me.speed > .6 && Math.floor(me.phase / Math.PI) !== stride) sound.step(me.swim || me.p.y < waterAt(me.p.x, me.p.z) ? 'water' : inCastle(me.p.x, me.p.z) || Math.abs(me.p.x) < 3.3 && Math.abs(me.p.z + 48) < 15.5 ? 'stone' : there === TUNDRA ? iceWay(me.p.x - TUNDRA.x, me.p.z) < 3.4 ? 'stone' : 'snow' : there.x || pathDist(me.p.x, me.p.z) < 3 ? 'dirt' : 'grass');
-  hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.42 - Math.atan(aside() / 4.4) * .7; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
-  hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
+  stance.off(); const posing = playing ? null : stance.plan(kind, dt); hero.root.position.copy(shown.p); hero.root.rotation.y = playing ? shown.face : -.42 - Math.atan(aside() / 4.4) * .7 + posing.turn; pose(hero, me.phase, pace, !me.ground, me.swim, time.value, dt);
+  if (posing) { hero.act(posing.swing, posing.cast, posing.ready, time.value, dt); stance.apply(hero, kind); } else hero.act(fight.t >= 0 ? { combo: fight.combo, u: fight.t } : null, fight.cast, fight.ready > 0 && !me.swim, time.value, dt);
   ride.display(k, time.value); if (ride.riding) { ride.sit(hero); hero.seated = true; } else if (hero.seated) { hero.seated = false; hero.root.scale.setScalar(1); }
   if (Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 60) driver.express(dt); driver.root.visible = Math.hypot(ride.at.x - me.p.x, ride.at.z - me.p.z) < 90;
   hero.root.visible = !(fight.safe > 0 && Math.sin(fight.safe * 32) > .35);
