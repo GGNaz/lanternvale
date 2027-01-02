@@ -1,12 +1,12 @@
-// All sound is made here with the Web Audio API: an original tune, a battle layer, effects and countryside ambience.
-let ctx, out, music, fx, drums, room, meter, noise, on = true, waiting = null, bar = 0, nextBar = 0, heat = 0, birds = 2, stream;
+// All sound is made here with the Web Audio API: an original tune, a battle layer, a boss theme, effects and countryside ambience.
+let ctx, out, music, road, war, growl, horns, fx, drums, room, meter, noise, on = true, waiting = null, bar = 0, nextBar = 0, heat = 0, birds = 2, stream;
 try { on = localStorage.getItem('lanternvale-sound') !== 'off'; } catch {}
 
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
 
 function begin() {
-  if (ctx) return ctx.resume();
+  if (ctx) return ctx.state === 'running' || document.hidden ? undefined : ctx.resume();
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 6; limit.connect(ctx.destination);
   meter = ctx.createAnalyser(); meter.fftSize = 2048; limit.connect(meter);
@@ -14,14 +14,17 @@ function begin() {
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const hall = ctx.createBuffer(2, ctx.sampleRate * 1.8, ctx.sampleRate); for (let c = 0; c < 2; c++) { const h = hall.getChannelData(c); for (let i = 0; i < h.length; i++) h[i] = (Math.random() * 2 - 1) * (1 - i / h.length) ** 3; }
   room = ctx.createConvolver(); room.buffer = hall; room.connect(gain(.3, out));
+  // the two tunes have their own volume, echo included, so one can fade into the other
+  road = gain(1, music); road.send = gain(1, room); war = gain(0, music); war.send = gain(0, room);
+  const dark = f => { const l = ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.connect(war); return l; }; growl = dark(620); horns = dark(2100); horns.connect(war.send);
   const wind = ctx.createBufferSource(), soft = ctx.createBiquadFilter(); wind.buffer = noise; wind.loop = true; soft.type = 'lowpass'; soft.frequency.value = 420; wind.connect(soft); soft.connect(gain(.035, out)); wind.start();
   const fall = ctx.createBufferSource(), band = ctx.createBiquadFilter(); fall.buffer = noise; fall.loop = true; band.type = 'bandpass'; band.frequency.value = 900; band.Q.value = .4; stream = gain(0, out); fall.connect(band); band.connect(stream); fall.start(.5);
   nextBar = ctx.currentTime + .15; waiting = setInterval(schedule, 120);
 }
 // one note: wave, pitch, start, length, loudness, attack, target
-function note(wave, f, t, len, v, attack = .01, to = music, bend = 0, wet = true) {
+function note(wave, f, t, len, v, attack = .01, to = road, bend = 0, wet = true) {
   const o = ctx.createOscillator(), g = ctx.createGain(); o.type = wave; o.frequency.setValueAtTime(f, t); if (bend) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * bend), t + len);
-  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g); g.connect(to); if (wet) g.connect(room); o.start(t); o.stop(t + len + .05); return o;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g); g.connect(to); if (wet) g.connect(to.send ?? room); o.start(t); o.stop(t + len + .05); return o;
 }
 function hiss(t, len, v, from, to, type = 'bandpass', q = 1.2, dest = fx) {
   const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
@@ -44,11 +47,12 @@ function schedule() {
   if (ctx.state !== 'running') return;
   if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + .05;
   while (nextBar < ctx.currentTime + .6) {
+    if (boss.on) { bossBar(nextBar, boss.bar++); continue; }
     const t = nextBar, i = bar % 16, round = Math.floor(bar / 16) % 3, c = CHORDS[i];
     note('triangle', hz(c[0] - 12), t, BAR * .95, .3, .02); for (const n of c.slice(1)) note('sine', hz(n), t, BAR * 1.15, .055, .35);
     PICK.forEach((k, j) => { const at = t + j * EIGHTH + Math.random() * .008, f = hz(c[k] + 12); note('triangle', f, at, .75, j % 3 ? .085 : .125, .004); note('sine', f * 2, at, .22, .03, .002); });
     if (round !== 2 || i >= 8) for (const [at, len, n] of TUNE[i]) { // a breathy flute
-      const s = t + at * EIGHTH, l = len * EIGHTH, o = note('sine', hz(n), s, l * 1.12, .19, .06), v = ctx.createOscillator(), depth = ctx.createGain(); note('triangle', hz(n), s, l, .04, .07); v.frequency.value = 5.2; depth.gain.value = hz(n) * .006; v.connect(depth); depth.connect(o.frequency); v.start(s + .12); v.stop(s + l * 1.2 + .1); hiss(s, .09, .02, hz(n) * 2, hz(n) * 2, 'bandpass', 5, music);
+      const s = t + at * EIGHTH, l = len * EIGHTH, o = note('sine', hz(n), s, l * 1.12, .19, .06), v = ctx.createOscillator(), depth = ctx.createGain(); note('triangle', hz(n), s, l, .04, .07); v.frequency.value = 5.2; depth.gain.value = hz(n) * .006; v.connect(depth); depth.connect(o.frequency); v.start(s + .12); v.stop(s + l * 1.2 + .1); hiss(s, .09, .02, hz(n) * 2, hz(n) * 2, 'bandpass', 5, road);
     }
     // battle layer, always in time but only heard near enemies
     for (const j of [0, 3, 5]) { note('sine', j ? 95 : 120, t + j * EIGHTH, .28, j ? .5 : .85, .003, drums, .42, false); hiss(t + j * EIGHTH, .07, .2, 500, 200, 'lowpass', 1, drums); }
@@ -58,12 +62,46 @@ function schedule() {
   }
 }
 
+// ───────── "King of the Dark": the boss theme, 16 fast bars in D minor after 2 bars of drums. Below half health it gets faster and fuller ─────────
+const boss = { on: false, low: false, bar: 0, left: 0 };
+const MARCH = [[38, 62, 65, 69], [38, 62, 65, 69], [34, 58, 62, 65], [36, 60, 64, 67], [38, 62, 65, 69], [41, 60, 65, 69], [43, 58, 62, 67], [45, 61, 64, 69],
+  [34, 58, 62, 65], [36, 60, 64, 67], [38, 62, 65, 69], [38, 62, 65, 69], [43, 58, 62, 67], [39, 58, 63, 67], [45, 61, 64, 69], [45, 61, 64, 67]];
+// melody: [sixteenth, length, pitch]
+const CRY = [
+  [[0, 6, 74], [6, 2, 76], [8, 4, 77], [12, 4, 76]], [[0, 8, 74], [8, 4, 69], [12, 4, 72]], [[0, 6, 74], [6, 2, 77], [8, 8, 82]], [[0, 6, 79], [6, 2, 77], [8, 4, 76], [12, 4, 72]],
+  [[0, 6, 77], [6, 2, 79], [8, 4, 81], [12, 4, 77]], [[0, 8, 84], [8, 4, 81], [12, 4, 77]], [[0, 4, 82], [4, 4, 81], [8, 4, 79], [12, 4, 82]], [[0, 12, 81], [12, 4, 73]],
+  [[0, 3, 86], [3, 3, 82], [6, 2, 77], [8, 8, 82]], [[0, 3, 84], [3, 3, 79], [6, 2, 76], [8, 8, 79]], [[0, 3, 81], [3, 3, 77], [6, 2, 74], [8, 4, 77], [12, 4, 81]], [[0, 14, 86]],
+  [[0, 6, 82], [6, 2, 81], [8, 4, 79], [12, 4, 74]], [[0, 6, 79], [6, 2, 77], [8, 4, 75], [12, 4, 70]], [[0, 4, 76], [4, 4, 73], [8, 4, 76], [12, 4, 79]], [[0, 10, 81], [10, 2, 79], [12, 4, 76]],
+];
+const GONGS = [0, 3, 6, 8, 11, 14], BASS = [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15];
+function horn(n, t, len, v) { // a brass note that holds until its end
+  for (const cents of [-7, 7]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(n); o.detune.value = cents; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.linearRampToValueAtTime(v * .7, t + len * .8); g.gain.linearRampToValueAtTime(.0001, t + len); o.connect(g); g.connect(horns); o.start(t); o.stop(t + len + .02); }
+}
+function bossBar(t, n) {
+  const S = boss.low ? .09 : .0965, i = (n + 14) % 16, intro = n < 2, c = intro ? MARCH[0] : MARCH[i], at = k => t + k * S;
+  if (n === 0 || !intro && i % 8 === 0) { hiss(t, 1.8, .2, 9000, 4000, 'highpass', .7, war); note('sine', 75, t, 1.1, .8, .004, war, .45); }
+  for (const k of [0, 4, 8, 12]) note('sine', 135, at(k), .2, .95, .002, war, .34, false); // war drums
+  for (const k of n % 4 === 3 || n === 1 ? [6, 10, 12, 13, 14, 15] : [6, 10, 14]) { note('triangle', 185 - k * 5, at(k), .2, .5, .002, war, .5, false); hiss(at(k), .06, .16, 900, 300, 'lowpass', 1, war); }
+  for (const k of [4, 12]) { hiss(at(k), .15, .5, 2600, 1100, 'bandpass', .7, war); note('triangle', 210, at(k), .1, .25, .002, war, .6, false); }
+  for (let k = 0; k < 16; k += boss.low ? 1 : 2) hiss(at(k), .035, k % 4 ? .07 : .14, 8000, 7000, 'highpass', 1, war);
+  for (const k of BASS) note('sawtooth', hz(c[0] + (k % 8 === 7 ? 12 : 0)), at(k), S * 1.7, k % 4 ? .32 : .44, .004, growl, 0, false); // a galloping bass
+  if (intro) return void (nextBar = at(16));
+  for (let k = 0; k < 16; k += 2) note('sawtooth', hz(c[1 + [0, 1, 2, 1][k / 2 % 4]] + (i >= 8 ? 12 : 0)), at(k), S * 1.8, .1, .005, horns, 0, false); // strings
+  for (const k of GONGS) { const f = hz(c[1 + k % 3] + 12); note('sine', f, at(k), .5, .12, .002, war); note('sine', f * 2.76, at(k), .16, .035, .001, war, 0, false); } // small gongs
+  for (const [k, l, p] of CRY[i]) { horn(p - 12, at(k), l * S * .96, .23); if (boss.low || i >= 8) note('triangle', hz(p), at(k), l * S, .14, .01, war); }
+  nextBar = at(16);
+}
+function fanfare(on) { // from one tune to the other
+  if (boss.on === on) return; boss.on = on; boss.bar = 0; bar = 0; const t = ctx.currentTime, fade = (g, v, s) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(v, t, s); };
+  for (const g of [road, road.send]) fade(g, on ? 0 : 1, on ? .12 : .5); for (const g of [war, war.send]) fade(g, on ? 1 : 0, on ? .02 : .35); nextBar = t + (on ? .12 : 1.6);
+}
+
 const ping = { up: 0, last: 0 }; // coins picked up quickly climb a scale
 const go = f => (...a) => { if (ctx && on && ctx.state === 'running') f(ctx.currentTime, ...a); };
 const jitter = v => v * (.93 + Math.random() * .14);
 export const sound = {
   begin, get on() { return on; },
-  toggle() { on = !on; try { localStorage.setItem('lanternvale-sound', on ? 'on' : 'off'); } catch {} if (ctx) out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .05); return on; },
+  toggle() { on = !on; try { localStorage.setItem('lanternvale-sound', on ? 'on' : 'off'); } catch {} if (ctx) out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .05); if (on) begin(); return on; },
   sleep(hidden) { if (ctx) hidden ? ctx.suspend() : ctx.resume(); },
   level() { if (!ctx) return 0; const d = new Float32Array(2048); meter.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); },
   draw: go(t => { hiss(t, .22, .22, 2500, 7500, 'bandpass', 3); note('sine', 2900, t + .08, .5, .05, .01, fx, 1.03); }),
@@ -77,6 +115,13 @@ export const sound = {
   boom: go(t => { note('sine', 170, t, .35, .6, .003, fx, .3); hiss(t, .4, .45, 1800, 180, 'lowpass'); }),
   frost: go(t => { hiss(t, .5, .28, 7500, 2500, 'highpass', 1); [98, 95, 91, 103, 100, 96, 105].forEach((n, i) => note('sine', hz(n), t + i * .045, .7, .075, .002, fx)); note('triangle', 160, t, .25, .3, .004, fx, .6); }),
   thunder: go(t => { hiss(t, .09, .7, 6500, 1500, 'highpass', .7); hiss(t + .02, .75, .5, 800, 70, 'lowpass', .8); note('sawtooth', 95, t, .3, .22, .002, fx, .4); }),
+  // the start screen: a wooden tap, a small choice, a new account or a login, a new character
+  tap: go(t => { note('triangle', jitter(520), t, .07, .16, .002, fx, .7, false); hiss(t, .03, .12, 2400, 1200, 'bandpass', 1.5); }),
+  choice: go((t, i = 0) => { note('sine', hz(81 + [0, 2, 4, 7, 9][i % 5]), t, .3, .1, .003, fx); note('triangle', hz(69 + [0, 2, 4, 7, 9][i % 5]), t, .14, .08, .003, fx); }),
+  joined: go(t => [69, 74, 78, 81].forEach((n, i) => { note('triangle', hz(n), t + i * .11, i === 3 ? 1.1 : .4, .17, .008, fx); note('sine', hz(n + 12), t + i * .11, .8, .08, .008, fx); })),
+  born: go(t => { [[0, 62], [.13, 66], [.26, 69], [.42, 74], [.42, 78], [.42, 81]].forEach(([at, n]) => { note('triangle', hz(n), t + at, at > .4 ? 1.6 : .35, .15, .01, fx); note('sine', hz(n + 12), t + at, at > .4 ? 1.4 : .35, .07, .01, fx); }); hiss(t + .4, .9, .1, 5000, 9000, 'highpass', 1); }),
+  // a boss fell: its theme stops at once
+  victory: go(t => { boss.left = 0; fanfare(false); note('sine', 90, t, .9, .7, .004, fx, .4); [[.1, 62], [.1, 69], [.28, 74], [.46, 74], [.64, 78], [.64, 81], [.64, 86]].forEach(([at, n]) => { const l = at > .6 ? 1.9 : .3; note('sawtooth', hz(n), t + at, l, .05, .015, fx); note('triangle', hz(n), t + at, l, .17, .01, fx); }); }),
   heal: go(t => [62, 66, 69, 74, 78, 81].forEach((n, i) => { note('sine', hz(n + 12), t + i * .075, 1, .12, .02, fx); note('triangle', hz(n), t + i * .075, .7, .07, .02, fx); })),
   levelUp: go(t => [62, 66, 69, 74, 69, 74, 78].forEach((n, i) => { const at = t + [0, .1, .2, .3, .5, .6, .7][i], l = i === 6 ? 1.3 : .35; note('triangle', hz(n), at, l, .2, .01, fx); note('sine', hz(n + 12), at, l, .09, .01, fx); })),
   whimper: go((t, big) => { for (let i = 0; i < 2; i++) { const f = jitter(big ? 330 : 520), at = t + i * .2; note('triangle', f, at, .18, .2, .03, fx, 1.28); note('sawtooth', f, at, .18, .035, .03, fx, 1.28); } }),
@@ -114,10 +159,11 @@ export const sound = {
   land: go(t => { note('sine', 110, t, .12, .3, .003, fx, .5); hiss(t, .1, .16, 700, 250, 'lowpass'); }),
   step: go((t, ground) => { if (ground === 'water') hiss(t, .2, .16, jitter(900), 1700, 'bandpass', 1); else if (ground === 'stone') { hiss(t, .045, .2, jitter(2100), 1300, 'bandpass', 2); note('sine', 150, t, .05, .12, .002, fx, .6, false); } else if (ground === 'snow') { hiss(t, .13, .17, jitter(1500), 700, 'bandpass', 1.4); hiss(t + .05, .07, .1, jitter(3200), 1400, 'bandpass', 2); } else hiss(t, ground === 'grass' ? .1 : .07, .13, jitter(ground === 'grass' ? 2600 : 900), 500, 'bandpass', .8); }),
   giggle: go((t, big) => [0, 3, 1, 5].forEach((n, i) => note('triangle', jitter(big ? 210 : 560) * 2 ** (n / 12), t + i * .075, .07, big ? .22 : .13, .006, fx, 1.12))),
-  // called every frame: danger 0..1, distance to falling water
-  tick(dt, danger, water) {
+  // called every frame: danger 0..1, distance to falling water, how healthy the boss in the fight is (0..1, or null without one)
+  tick(dt, danger, water, king = null) {
     if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime; heat += (danger - heat) * (1 - Math.exp(-dt * (danger > heat ? 2.5 : .5)));
-    drums.gain.setTargetAtTime(heat * .55, t, .1); stream.gain.setTargetAtTime(.22 * Math.max(0, 1 - water / 60) ** 2, t, .2);
+    if (king != null) { boss.left = 3; boss.low = king < .5; fanfare(true); } else if (boss.on && (boss.left -= dt) <= 0) fanfare(false); // a few steps away do not end the theme
+    drums.gain.setTargetAtTime(boss.on ? 0 : heat * .55, t, .1); stream.gain.setTargetAtTime(.22 * Math.max(0, 1 - water / 60) ** 2, t, .2);
     if ((birds -= dt) < 0) { birds = 2.5 + Math.random() * 6; const f = 2300 + Math.random() * 1500, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) note('sine', f * (1 + (i % 2) * .13), t + i * .12, .09, .025, .012, out, 1.22); }
   },
 };

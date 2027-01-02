@@ -277,4 +277,4 @@ Players can go on with the same characters on every device by logging in with Go
 - `blades.js`: the swordsman's skills
 - `icons.js`: skill button artwork, drawn as SVG
 - `paint.js`: hand-painted textures and materials, made in code
-- `sound.js`: music and sound effects, made in code
+- `sound.js`: the two tunes (the road, and the boss theme, which gets faster below half health) and the sound effects, made in code

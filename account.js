@@ -9,7 +9,7 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)) ?? null
 
 // heroOf(kind, raw): a clean character from a saved one, or null. heroes(): the characters in the game now, by kind.
 // put(kind, hero or null): the game takes this one over. swap(all): the game takes over another set. busy(): being played now. leave(): back to the start screen
-export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy, leave, onToggle }) {
+export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy, leave, onToggle, sound }) {
   const on = !!(ACCOUNTS.url && ACCOUNTS.key) && window.top === window, sheet = $('account'), button = $('login');
   let who = on ? read(WHO) : null, base = {}, online = null, state = '', timer = 0, running = null, again = false, asking = null, sure = false, working = false, back = null;
   const clean = all => { const out = Object.fromEntries(kinds.map(k => [k, all?.[k] && heroOf(k, all[k])]).filter(([, s]) => s)); if (out[all?.last]) out.last = all.last; return out; };
@@ -82,7 +82,7 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
   // ── logging in and out ──
   async function enter(user) {
     await running; if (who?.id === user.id) { who.name = nameOf(user); write(WHO, who); } else { if (busy()) leave(); who = { id: user.id, name: nameOf(user) }; write(WHO, who); swap(clean(stored())); }
-    say('Loading your characters…'); draw(); await sync(); show(state === 'Saved online' ? 'You are logged in. Your characters are saved online.' : '');
+    say('Loading your characters…'); draw(); await sync(); show(state === 'Saved online' ? 'You are logged in. Your characters are saved online.' : ''); if (!asking) sound?.joined();
   }
   async function byName(make) { // make: a new account
     const name = $(make ? 'newName' : 'userName').value.trim().toLowerCase(), password = $(make ? 'newPass' : 'userPass').value;
@@ -110,10 +110,10 @@ export function makeAccount({ $, kinds, titles, heroOf, heroes, put, swap, busy,
     if (busy()) leave(); await running; await load(); check(await online.rpc('delete_my_account')); const old = who.id; try { await online.auth.signOut({ scope: 'local' }); } catch {}
     who = null; base = {}; write(WHO, null); write(boxOf(old), null); swap(clean(stored())); tell(''); show('Your account and its characters were deleted.');
   });
-  async function work(text, job) { if (working) return; working = true; sure = false; say(text); draw(); try { await job(); } catch (e) { console.warn('account:', e); say(words(e)); } finally { working = false; draw(); } }
+  async function work(text, job) { if (working) return; working = true; sure = false; say(text); draw(); try { await job(); } catch (e) { console.warn('account:', e); say(words(e)); sound?.fizzle(); } finally { working = false; draw(); } }
 
   // ── the window ──
-  const say = t => { $('accountSay').textContent = t; }, FIELDS = ['userName', 'userPass', 'newName', 'newPass', 'newPass2'], SECRET = ['userPass', 'newPass', 'newPass2'], fault = (t, id) => { say(t); $(id).setAttribute('aria-invalid', 'true'); $(id).focus(); };
+  const say = t => { $('accountSay').textContent = t; }, FIELDS = ['userName', 'userPass', 'newName', 'newPass', 'newPass2'], SECRET = ['userPass', 'newPass', 'newPass2'], fault = (t, id) => { say(t); sound?.fizzle(); $(id).setAttribute('aria-invalid', 'true'); $(id).focus(); };
   const line = s => `${s.name}, Level ${s.level}, ₱${s.gold.toLocaleString('en-US')}`;
   function draw() {
     if (!on) return; button.lastElementChild.textContent = who ? /again|only/.test(state) ? 'Not online' : 'Account' : 'Log in'; button.title = who ? `${who.name}: ${state}` : 'Save your progress online';

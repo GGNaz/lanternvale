@@ -876,7 +876,7 @@ const packed = s => { // before the weapon slot, the weapon in hand lay in the b
 };
 const heroFrom = (k, s) => s?.level >= 1 && s.exp >= 0 ? { name: String(s.name || '').slice(0, 14), look: lookFrom(s.look, k), level: Math.floor(s.level), exp: +s.exp, gold: Math.max(0, Math.floor(+s.gold || 0)), ...packed(s), ...petsFrom(s), quests: questsFrom(s) } : null;
 const redraw = k => { for (const q in drafts) delete drafts[q]; if (!playing) choose(k); };
-const account = makeAccount({ $, kinds: Object.keys(CLASSES), titles: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.title])), heroOf: heroFrom, heroes: () => saves, busy: () => playing && kind, leave: () => leave(),
+const account = makeAccount({ $, kinds: Object.keys(CLASSES), titles: Object.fromEntries(Object.entries(CLASSES).map(([k, c]) => [k, c.title])), heroOf: heroFrom, heroes: () => saves, busy: () => playing && kind, leave: () => leave(), sound,
   put(k, hero) { if (hero) saves[k] = hero; else { delete saves[k]; if (saves.last === k) delete saves.last; } redraw(kind); }, swap(all) { saves = all; redraw(saves.last || kind); }, onToggle(open) { letGo(); hud.inert = $('title').inert = open; } });
 const keep = () => account.keep(); saves = account.first();
 const fresh = makeFresh({ $, idle: () => !playing && !account.open && !report.open && document.activeElement !== $('name') && !($('name').offsetParent && $('name').value && !saves[kind]) });
@@ -889,7 +889,7 @@ function landed(h) { // any hit, from sword or spell
   if (h.miss) { sound.fizzle(); return pop(h.x, h.y, h.z, h.miss, 'miss'); }
   sound.hit(h.crit); pop(h.x, h.y, h.z, h.crit ? h.dmg + '!' : h.dmg, h.crit ? 'crit' : '');
   if (kind === 'berserker') { fury.gain(RAGE.blow); if (fury.raging()) { fight.hp = Math.min(maxHp(), fight.hp + Math.min(maxHp() * .05, h.dmg * RAGE.drink)); showHealth(); } }
-  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); const exp = Math.round(h.exp * (1 + buff('exp'))); pop(h.x, h.y - .5, h.z, `+${exp} EXP`, 'exp'); gainExp(exp); quests.kill(h.type); loot.drop(h, kind, 1 + buff('pesos')); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.levelUp(); spells.celebrate(me); } }
+  if (h.burst) { sound.burst(); fight.mana = Math.min(100, fight.mana + 12); const exp = Math.round(h.exp * (1 + buff('exp'))); pop(h.x, h.y - .5, h.z, `+${exp} EXP`, 'exp'); gainExp(exp); quests.kill(h.type); loot.drop(h, kind, 1 + buff('pesos')); if (h.boss) { say(`${h.boss.name} is defeated!`, 4000); sound.victory(); spells.celebrate(me); } }
 }
 const landHit = h => { landed(h); fight.shake = Math.max(fight.shake, .5); };
 const flair = makeFlourish({ scene, surface, rich: () => level === 'high', hero: () => hero.root }); // the richer skill effects of High graphics
@@ -1043,7 +1043,7 @@ $('gear').addEventListener('click', e => { if (e.detail) e.currentTarget.blur();
 addEventListener('pointerdown', e => { if (!e.target.closest?.('#tools, #gear')) settings(false); }, true);
 addEventListener('keydown', e => { if (e.code === 'Escape') settings(false); });
 // ───────── choosing and creating a character ─────────
-const customizer = makeCustomizer({ $, renderer, sky: () => NOON, onPick(l) { if (saves[kind]) return; hero.look(l); drafts[kind] = l; } }), stance = makeStance({ calm: matchMedia('(prefers-reduced-motion:reduce)').matches });
+const customizer = makeCustomizer({ $, renderer, sky: () => NOON, onPick(l) { if (saves[kind]) return; hero.look(l); drafts[kind] = l; sound.choice(Object.values(l).reduce((a, b) => a + b, 0)); } }), stance = makeStance({ calm: matchMedia('(prefers-reduced-motion:reduce)').matches });
 // two of the other characters stand faded behind the chosen one. They are made one at a time, once the screen is quiet, and not at all on Low
 let ghosts = [], ghostTimer; const clearGhosts = () => { clearTimeout(ghostTimer); for (const g of ghosts) g.free(); ghosts = []; };
 function haunt() {
@@ -1072,15 +1072,18 @@ function showSaved(asking = false) {
 $('erase').addEventListener('click', () => {
   if (!$('make').classList.contains('asking')) { showSaved(true); $('play').focus(); return; }
   const name = saves[kind].name; delete saves[kind]; delete drafts[kind]; if (saves.last === kind) delete saves.last; keep(); try { localStorage.removeItem('lanternvale-hero'); } catch {} // the oldest kind of save would bring the swordsman back
-  nameBox.dataset.typed = ''; choose(kind); $('hint').textContent = `${name} was deleted.`; if (!touch) nameBox.focus();
+  nameBox.dataset.typed = ''; choose(kind); $('hint').textContent = `${name} was deleted.`; sound.puff(); if (!touch) nameBox.focus();
 });
-picks.forEach(p => p.addEventListener('change', () => choose(p.value)));
+const CALLS = { sword: () => sound.draw(), wizard: () => sound.flare(), archer: () => sound.bow(true), gunner: () => sound.gun(false), berserker: () => sound.heave() };
+picks.forEach(p => p.addEventListener('change', () => { choose(p.value); CALLS[p.value]?.(); }));
+// a tap on every other button of the start screen and its windows
+document.addEventListener('click', e => { const b = e.target.closest?.('button'); if (!playing && b && !b.closest('#looks') && b.id !== 'play') sound.tap(); }, true);
 nameBox.addEventListener('input', () => { nameBox.dataset.typed = nameBox.value; nameBox.removeAttribute('aria-invalid'); });
 nameBox.addEventListener('blur', () => setTimeout(resize, 250));
 function create() {
   if ($('make').classList.contains('asking')) return showSaved();
-  const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; nameBox.focus(); return; }
-  nameBox.blur(); sound.begin(); if (touch && !filled()) fullscreen(true); enter(name);
+  const name = nameBox.value.trim().replace(/\s+/g, ' '); if (!name) { nameBox.setAttribute('aria-invalid', 'true'); $('hint').textContent = 'Type a name for your character first.'; sound.fizzle(); nameBox.focus(); return; }
+  nameBox.blur(); sound.begin(); if (touch && !filled()) fullscreen(true); if (saves[kind]) sound.choice(4); else sound.born(); enter(name);
 }
 const move = { x: 0, y: 0, sprint: false }; // what the player is asking for
 let lesson = 0; // where to pick the tutorial up after the page was updated
@@ -1100,10 +1103,10 @@ let keysTimer; function hintKeys() { $('keys').hidden = false; $('keys').style.o
 const showSound = () => { $('sound').lastElementChild.textContent = sound.on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', sound.on); };
 const flipSound = () => { sound.toggle(); showSound(); }; showSound();
 $('sound').addEventListener('click', e => { e.currentTarget.blur(); flipSound(); });
-addEventListener('keydown', e => { if (e.code === 'KeyM' && e.target !== $('name') && !e.repeat && !e.ctrlKey && !e.metaKey) flipSound(); });
+addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.target.closest?.('input:not([type=radio]), textarea') && !e.repeat && !e.ctrlKey && !e.metaKey) flipSound(); });
 document.addEventListener('visibilitychange', () => sound.sleep(document.hidden));
 // browsers only allow sound after a tap or key press
-for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (playing) sound.begin(); });
+for (const t of ['pointerup', 'keydown']) addEventListener(t, () => { if (sound.on) sound.begin(); });
 $('play').addEventListener('click', create);
 
 function readMove(dt) { // once a frame; the steps that follow use what it finds
@@ -1256,7 +1259,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const real = Math.min(.25, (ms - last) / 1000 || .016); last = ms; if (!paused()) pace += (real - pace) * (pace ? .03 : 1);
   const dt = Math.min(real, .1), t = time.value += dt; if (playing && !paused()) readMove(dt);
-  const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); guns.show(dt, k); fury.show(dt, shown, playing && kind === 'berserker'); showRage(); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5));
+  const k = clock(paused() ? 0 : real); if (landOf(me.p.x) !== there) { setMap(landOf(me.p.x)); aimY = null; } show(dt, k); life(dt, t, k); placeCamera(dt, t); monsters.show(dt, k, shown.p, camera); spells.show(dt, k, shown, t, renderer.domElement.height * .9); arts.show(dt, k, shown); guns.show(dt, k); fury.show(dt, shown, playing && kind === 'berserker'); showRage(); shots.show(dt, k); flair.show(dt, shown.p); loot.show(dt, k); showPet(dt, k, t); showQuests(dt, t); props.show(k); showBoss(); floatPops(dt); tutorial.update(dt); sound.tick(dt, playing ? monsters.danger : 0, Math.hypot(me.p.x - LAKE.x - 6, me.p.z - LAKE.z - 5), playing && monsters.boss ? monsters.boss.hp / monsters.boss.max : null);
   bag.paint(); if (!playing) customizer.paint();
   const g = grass.userData.u; g.me.value.copy(shown.p); g.mid.value.set(shown.p.x - Math.sin(cam.yaw) * 22, shown.p.z - Math.cos(cam.yaw) * 22);
   sky.position.copy(camera.position);
